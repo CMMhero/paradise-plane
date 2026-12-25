@@ -1,5 +1,5 @@
-import { Button } from "../ui/button";
 import { Card } from "../ui/card";
+import { LoadError } from "../ui/load-state";
 import { PageHeader } from "../ui/page-header";
 import { usePlazaLocation } from "../../plaza-context";
 
@@ -26,11 +26,8 @@ export function GamePageFrame({ title, number, error, onRetry, children }: Props
         }
       />
       {error ? (
-        <Card className="flex flex-col items-start gap-3">
-          <p className="text-13">Didn't load.</p>
-          <Button variant="outline" onClick={onRetry}>
-            Try again
-          </Button>
+        <Card>
+          <LoadError onRetry={onRetry}>The game did not load.</LoadError>
         </Card>
       ) : (
         children

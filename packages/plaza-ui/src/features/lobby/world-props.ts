@@ -62,18 +62,6 @@ const reduced = () => playFrame()?.reducedMotion ?? false;
 /** Animation time: frozen under reduced motion. */
 const anim = (now: number) => (reduced() ? 0 : now);
 const you = () => playFrame()?.you ?? "anon";
-/** How hard the room's nearest running desk fan blows on `object`, 0..1 (by its rotor speed). */
-function fanNear(object: RoomObject, now: number): number {
-  let best = 0;
-  for (const other of playFrame()?.room.objects ?? []) {
-    if (other.bind !== "fan") continue;
-    const d = Math.hypot(other.x - object.x, other.y - object.y);
-    if (d < 160) best = Math.max(best, gadgets.fanPower(other.id) * (1 - d / 160));
-  }
-  void now;
-  return best;
-}
-
 const since = sinceUse;
 const start = markUse;
 
@@ -297,8 +285,18 @@ const drawPainting: Draw = (ctx, o, now) => {
 
 const drawTips: Draw = (ctx, o, now) => {
   const tip = TIPS[Math.floor(Date.parse(`${localDay(now)}T00:00:00Z`) / 86_400_000) % TIPS.length]!;
-  text(ctx, "TIP", o.x + 10, o.y + 8, 5, "#2d3557");
-  text(ctx, tip.length > 26 ? `${tip.slice(0, 25)}…` : tip, o.x + o.w / 2 + 4, o.y + o.h - 9, 4.2, "#2d3557", 600);
+  // The board's yellow end holds a bulb (prop-walls.ts `tipBoard`); the tip takes up to three lines beside it.
+  const lines: string[] = [];
+  for (const word of tip.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + word.length < 20) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  const shown = lines.slice(0, 3);
+  if (lines.length > 3) shown[2] = `${shown[2]}…`;
+  shown.forEach((line, n) =>
+    text(ctx, line, o.x + 18 + (o.w - 21) / 2, o.y + o.h / 2 + (n - (shown.length - 1) / 2) * 6.4, 5, "#3a3f58", 600),
+  );
 };
 
 const drawPiggy: Draw = gadgets.drawCoin;
@@ -339,8 +337,6 @@ const drawVane: Draw = (ctx, o, now) => {
   gadgets.drawVane(ctx, o, vaneAngle(reduced() ? 0 : now), now);
   text(ctx, "N", o.x + o.w / 2, o.y + 2, 5, "#c81e2c");
 };
-
-const drawFern: Draw = (ctx, o, now) => gadgets.drawFern(ctx, o, now, fanNear(o, now));
 
 const drawLavaLamp: Draw = gadgets.drawLavaLamp;
 
@@ -778,16 +774,12 @@ function propHandlers(): [Key, ObjectHandler][] {
     ],
     [
       "prop:fern",
-      local(
-        "Talk to the plant",
-        ({ object }, now) => {
-          start(object.id, now);
-          say(`🌿 ${pick(FERN, `${now}`)}`, over(object), 2_000, now);
-          share(object, String(now));
-          if (combo(`${object.id}:talk`, now, 5, 60_000)) foundSecret("plant-whisperer", over(object), now);
-        },
-        drawFern,
-      ),
+      local("Talk to the plant", ({ object }, now) => {
+        start(object.id, now);
+        say(`🌿 ${pick(FERN, `${now}`)}`, over(object), 2_000, now);
+        share(object, String(now));
+        if (combo(`${object.id}:talk`, now, 5, 60_000)) foundSecret("plant-whisperer", over(object), now);
+      }),
     ],
     [
       "prop:lavalamp",

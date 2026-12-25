@@ -58,7 +58,7 @@ export function replayProp(room: LobbyRoomDef, event: LobbyPropEvent, you: strin
   const object = objectById(room, event.object);
   // Someone at the arcade or the keyboard, or only a hand on a thing (panel-stations.ts, touch.ts).
   if (object && heardPanelStation(object, event.sub, event.seed, now)) return true;
-  if (object) noteTouch(event.sub, object, now);
+  if (object) noteTouch(event.sub, object, now, event.seed === TOUCH_ONLY ? String(event.at) : event.seed);
   if (event.seed === TOUCH_ONLY) return true;
   const replay = object ? replays.get(keyOf(object)) : undefined;
   if (!object || !replay) return false;

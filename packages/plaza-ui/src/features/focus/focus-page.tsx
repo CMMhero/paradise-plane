@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Button } from "../../components/ui/button";
 import { Card, Section } from "../../components/ui/card";
+import { LoadError, LoadingBlocks } from "../../components/ui/load-state";
 import { cn } from "../../lib/utils";
 import { useEmbedded } from "../lobby/apps/embedded";
 import { useOpenItems } from "../common/use-open-items";
@@ -26,16 +26,9 @@ export function FocusPage({ aside }: { aside?: ReactNode }) {
   useHeartbeat(me?.timer?.phase === "focus" && me.timer.status === "running");
 
   const status = query.isError ? (
-    <div className="flex items-center gap-3">
-      <p className="text-13 text-secondary">The timer did not load.</p>
-      <Button variant="outline" onClick={() => void query.refetch()}>
-        Try again
-      </Button>
-    </div>
+    <LoadError onRetry={() => void query.refetch()}>The timer did not load.</LoadError>
   ) : (
-    <p className="text-13 text-secondary" role="status">
-      Loading…
-    </p>
+    <LoadingBlocks count={1} className="h-56" />
   );
   const settingsKey = me
     ? `${me.settings.focus_min}-${me.settings.break_min}-${me.settings.long_break_min}-${me.settings.rounds}`

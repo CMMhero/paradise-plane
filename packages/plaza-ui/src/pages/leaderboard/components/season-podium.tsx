@@ -130,7 +130,7 @@ export function SeasonPodium({
   return (
     <section
       aria-labelledby="leaderboard-season"
-      className="flex flex-col gap-4 overflow-hidden rounded-2xl bg-layer-1 bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_oklab,var(--bg-accent-primary)_14%,transparent),transparent_70%)] p-4 @xl/page:p-5"
+      className="flex flex-col gap-4 overflow-hidden rounded-xl bg-layer-1 bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_oklab,var(--bg-accent-primary)_14%,transparent),transparent_70%)] p-4 @xl/page:p-5"
     >
       <div className="flex flex-col gap-3 @xl/page:flex-row @xl/page:items-start @xl/page:justify-between">
         <div className="flex min-w-0 flex-col gap-1">

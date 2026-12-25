@@ -312,13 +312,11 @@ export const BUBBLE_STYLES: Record<LobbyChatBubble, Style> = {
     out: 0.3,
     paint(ctx, b) {
       const { left, top, w, h, s, root, x } = b;
-      const fold = s * 0.75;
       const note = (dx: number, dy: number) => {
         ctx.beginPath();
         ctx.moveTo(left + dx, top + dy);
         ctx.lineTo(left + w + dx, top + dy);
-        ctx.lineTo(left + w + dx, top + h - fold + dy);
-        ctx.lineTo(left + w - fold + dx, top + h + dy);
+        ctx.lineTo(left + w + dx, top + h + dy);
         ctx.lineTo(root + s * 0.4 + dx, top + h + dy);
         ctx.lineTo(x + dx, top + h + s * 0.55 + dy);
         ctx.lineTo(root - s * 0.4 + dx, top + h + dy);
@@ -331,15 +329,9 @@ export const BUBBLE_STYLES: Record<LobbyChatBubble, Style> = {
       note(0, 0);
       ctx.fillStyle = BUBBLE_PALETTE.sticky.paper[0]!;
       ctx.fill();
-      // The glued strip along the top is a touch darker, the corner turns up.
+      // The glued strip along the top is a touch darker.
       ctx.fillStyle = BUBBLE_PALETTE.sticky.trim[0]!;
       ctx.fillRect(left, top, w, s * 0.34);
-      ctx.beginPath();
-      ctx.moveTo(left + w, top + h - fold);
-      ctx.lineTo(left + w - fold, top + h - fold * 0.92);
-      ctx.lineTo(left + w - fold, top + h);
-      ctx.fillStyle = BUBBLE_PALETTE.sticky.edge;
-      ctx.fill();
       // A push pin.
       const px = left + w / 2;
       ctx.fillStyle = "rgba(44,30,82,0.25)";

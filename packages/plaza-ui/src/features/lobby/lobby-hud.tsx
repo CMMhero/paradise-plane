@@ -1,4 +1,4 @@
-import { pomodoroAt, type LobbyRoomDef, type LobbyRoomId } from "@plaza/contracts";
+import { pomodoroAt, type LobbyRoomDef } from "@plaza/contracts";
 import { Maximize2, Minimize2, Wifi, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
@@ -8,7 +8,7 @@ import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
 import type { PanStore, ZoomStore } from "./camera";
 import type { LinkQuality } from "./lobby-session";
-import { RoomMenu } from "./room-picker";
+import { RoomControl, type RoomControlProps } from "./room-control";
 import { withKey } from "./shortcuts";
 import { overlayButton, RecenterButton, ZoomControls } from "./zoom-controls";
 
@@ -49,30 +49,23 @@ export type HudProps = {
   pan?: PanStore;
   /** Full screen, as a small button beside the zoom. */
   fullscreen: { on: boolean; toggle: () => void };
-  /** The room picker behind the room chip (R opens it too). */
-  rooms: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    counts: Partial<Record<LobbyRoomId, number>>;
-    onPick: (room: LobbyRoomId) => void;
-  };
+  /** The rooms and the map behind the room's name, and the minimap under it (room-control.tsx). */
+  rooms: Pick<RoomControlProps, "open" | "onToggle" | "minimap" | "startFolded">;
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
-  /** The status pill (command-chips.tsx), docked under the room chip: "Following Ana", a question. */
+  /** The status pill (command-chips.tsx), docked under the room control: "Following Ana", a question. */
   chips?: ReactNode;
-  /** Under the room chip and the pill: the minimap, which makes room for the pill. */
-  corner?: ReactNode;
   /** The toast goes under the top row instead of over the bar: a phone's thumbs and figure are down there. */
   toastOnTop?: boolean;
-  /** Over the mini golf layer, so zoom and the room chip keep working during a round. */
+  /** Over the mini golf layer, so zoom and the room control keep working during a round. */
   lifted?: boolean;
   /** Completed focus blocks today, from the focus timer. */
   todayBlocks: number | null;
 };
 
 /**
- * Everything drawn over the room in HTML: the room chip (a button that opens the room picker) top
- * left with the status pill and the minimap under it, zoom and full screen top right with the clock
+ * Everything drawn over the room in HTML: the room control (its name opens the rooms and
+ * the map, a minimap hangs under it) top left with the status pill under it, zoom and full screen top right with the clock
  * chips under them, and a line about what just happened. What you can do where you stand is not here: the
  * one prompt over the room (interact-prompt.tsx) offers it.
  */
@@ -94,16 +87,7 @@ export function LobbyHud(props: HudProps) {
         style={{ right: props.clearRight }}
       >
         <div className="relative flex w-full items-start justify-between gap-2">
-          <RoomMenu
-            room={room}
-            count={props.count}
-            current={room.id}
-            counts={props.rooms.counts}
-            open={props.rooms.open}
-            onOpenChange={props.rooms.onOpenChange}
-            onPick={props.rooms.onPick}
-            hints={props.hints}
-          />
+          <RoomControl room={room} count={props.count} hints={props.hints} {...props.rooms} />
           <div className="flex shrink-0 flex-col items-end gap-2">
             <div className="flex items-center gap-1.5">
               {props.pan && <RecenterButton pan={props.pan} hints={props.hints} />}
@@ -154,7 +138,6 @@ export function LobbyHud(props: HudProps) {
         </div>
         {props.chips}
         {props.toastOnTop && toast && <div className="flex w-full justify-center">{toast}</div>}
-        {props.corner}
       </div>
 
       {!props.toastOnTop && (

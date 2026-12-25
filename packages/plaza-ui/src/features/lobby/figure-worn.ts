@@ -51,6 +51,8 @@ export type Motion = {
   seated: boolean;
   /** The head's centre, from the torso's top. */
   headY: number;
+  /** What hangs lags behind a start, a stop or a turn by this much, radians. */
+  trail?: number;
 };
 
 type Hang = "torso" | "hand" | "off" | "head";
@@ -185,13 +187,14 @@ export const SWING_MAX = 0.42;
  */
 export function swingOf(m: Motion, view: View, hand: boolean, slotDir: number): number {
   const idle = m.t === 0 ? 0 : Math.sin(m.t / 1100 + m.seed) * 0.018;
-  if (m.stride <= 0.001) return idle;
+  const trail = m.trail ?? 0;
+  if (m.stride <= 0.001) return Math.max(-SWING_MAX, Math.min(SWING_MAX, idle + trail));
   const side = view === "near" || view === "far";
   const lag = m.phase - 0.75;
   let a: number;
   if (side) a = (hand ? -slotDir * Math.cos(m.phase - 0.35) * 0.24 : Math.sin(lag * 2) * 0.07) + (hand ? 0.12 : 0.16);
   else a = Math.sin(lag) * (hand ? 0.13 : 0.1);
-  return Math.max(-SWING_MAX, Math.min(SWING_MAX, a * Math.min(1, m.stride) + idle));
+  return Math.max(-SWING_MAX, Math.min(SWING_MAX, a * Math.min(1, m.stride) + idle + trail));
 }
 
 /** The late bounce of something strapped on: up a beat after the body, never through it. */

@@ -1,6 +1,7 @@
-import { WALK_SPEED } from "@plaza/contracts";
+import { WALK_SPEED, type Point } from "@plaza/contracts";
 import { restPose, type FigurePose, type GestureKind } from "./figure-draw";
 import type { StationPose } from "./stations";
+import { goOf, lainAt, leanOf, posture, sitOf, stepPosture, type Posture, type PostureFrame } from "./posture";
 import { gait, smoothDamp, spring, stepGait, type Gait, type Spring } from "./procedural";
 
 /**
@@ -11,8 +12,7 @@ import { gait, smoothDamp, spring, stepGait, type Gait, type Spring } from "./pr
  * the jump when the server puts someone on a seat.
  *
  * It never fights interp.ts: positions come in already interpolated and are passed straight
- * through, except for a short glide that starts only on the frame a seat (or bed) is taken or
- * left, so it cannot pile onto the interpolation's own smoothing.
+ * through, except while someone sits down or gets up (posture.ts), when the body stays behind a little.
  *
  * Deterministic for the same sequence of frames; no clock of its own. Under reduced motion every
  * spring snaps to its target. A frame allocates nothing: the result object is reused per person.
@@ -21,7 +21,7 @@ import { gait, smoothDamp, spring, stepGait, type Gait, type Spring } from "./pr
  */
 
 /** A bed or hammock someone lies on, as the bed drawing needs it. */
-export type RestSpot = { x: number; y: number; kind: "bed" | "hammock"; index: number };
+export type RestSpot = { x: number; y: number; kind: "bed" | "hammock"; index: number; side?: number };
 
 /** Hand targets in figure space (feet at the origin). */
 export type HandTargets = { lx: number; ly: number; rx: number; ry: number };
@@ -62,6 +62,18 @@ export type FigureAnim = {
   /** 0 up and about .. 1 lying in `rest`. */
   lie: number;
   rest: RestSpot | null;
+  /** 0 on a seat or in a bed .. 1 on their feet, evenly in time (posture.ts), and the seat until they are. */
+  up: number;
+  seat: string | null;
+  /** The weight going forward over the feet as they get up or sit down, 0..1. */
+  weight: number;
+  /** The side of the bed they get out at, -1..1. */
+  side: number;
+  /** Out of the bed, feet on the floor. */
+  out: boolean;
+  /** Where the body really is, over to the edge of the bed included: for what hangs on it or follows it. */
+  bodyX: number;
+  bodyY: number;
 };
 
 type State = {
@@ -72,11 +84,8 @@ type State = {
   drawnX: number;
   drawnY: number;
   speed: Spring;
-  sit: Spring;
-  lie: Spring;
+  posture: Posture;
   seat: string | null;
-  glideX: Spring;
-  glideY: Spring;
   gestureK: Spring;
   reach: Spring;
   crouch: Spring;
@@ -86,17 +95,12 @@ type State = {
 };
 
 /** Smoothing times, seconds: about how long each takes to (nearly) arrive. */
-const SIT_S = 0.09;
-const LIE_S = 0.14;
-const GLIDE_S = 0.08;
 const GESTURE_IN_S = 0.05;
 const GESTURE_OUT_S = 0.08;
 const REACH_S = 0.06;
 /** Body motion follows its target within a frame or two: enough to smooth stepped motion. */
 const MOTION_S = 0.03;
 const MOTION_OUT_S = 0.08;
-/** A seat change further than this is a teleport (a door): no glide. */
-const GLIDE_MAX = 150;
 /** A frame-to-frame move further than this is a jump, not speed. */
 const JUMP = 40;
 /** Units walked per radian of stride at the usual pace (about 11 rad/s at walking speed). */
@@ -107,7 +111,23 @@ const states = new Map<string, State>();
 let sweepAt = 0;
 
 function create(input: AnimInput, seed: number): State {
-  const out: FigureAnim = { pose: restPose(), x: input.x, y: input.y, lift: 0, turn: 0, lie: 0, rest: null };
+  const on = input.rest?.kind ?? (input.seated ? "seat" : null);
+  const out: FigureAnim = {
+    pose: restPose(),
+    x: input.x,
+    y: input.y,
+    lift: 0,
+    turn: 0,
+    lie: 0,
+    rest: null,
+    up: on ? 0 : 1,
+    seat: input.seat,
+    weight: 0,
+    side: 1,
+    out: !input.rest,
+    bodyX: input.x,
+    bodyY: input.y,
+  };
   return {
     out,
     // Each person's stride starts at a phase of their own, like `walkStep`.
@@ -118,11 +138,8 @@ function create(input: AnimInput, seed: number): State {
     drawnY: input.y,
     speed: spring(0),
     // A new state starts in its pose: no blend from nothing on the first frame (a room just entered).
-    sit: spring(input.seated ? 1 : 0),
-    lie: spring(input.rest ? 1 : 0),
+    posture: posture(on),
     seat: input.seat,
-    glideX: spring(0),
-    glideY: spring(0),
     gestureK: spring(0),
     reach: spring(input.hands ? 1 : 0),
     crouch: spring(input.crouch),
@@ -132,6 +149,18 @@ function create(input: AnimInput, seed: number): State {
   };
 }
 
+const frame: PostureFrame = {
+  on: null,
+  switched: false,
+  dx: 0,
+  dy: 0,
+  mx: 0,
+  my: 0,
+  side: 1,
+  now: 0,
+  dt: 0,
+  still: false,
+};
 const settle = (s: Spring, target: number) => {
   s.x = target;
   s.v = 0;
@@ -159,7 +188,9 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
   const my = input.y - st.lastY;
   const jumped = Math.abs(mx) > JUMP || Math.abs(my) > JUMP;
   const raw = jumped || dt <= 0 ? 0 : Math.sqrt(mx * mx + my * my) / dt;
-  smoothDamp(st.speed, raw, 0.1, dt);
+  // Getting up, the feet go only as fast as the body does (posture.ts).
+  const go = goOf(st.posture);
+  smoothDamp(st.speed, raw * go, 0.1, dt);
   st.lastX = input.x;
   st.lastY = input.y;
 
@@ -169,48 +200,46 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
   if (still) {
     settle(st.gait.amount, 0);
   } else stepGait(st.gait, speed, moving, dt, UNITS_PER_RADIAN);
-  pose.stride = st.gait.amount.x;
+  pose.stride = st.gait.amount.x * go;
   pose.phase = st.gait.phase;
 
-  // A seat (or bed) taken or left: glide from where they were drawn. On that frame the figure is
-  // drawn exactly where it was; the glide eases out from the next.
-  let switched = false;
-  if (input.seat !== st.seat) {
-    st.seat = input.seat;
-    switched = true;
-    const gx = st.drawnX - input.x;
-    const gy = st.drawnY - input.y;
-    if (!still && Math.sqrt(gx * gx + gy * gy) < GLIDE_MAX) {
-      settle(st.glideX, gx);
-      settle(st.glideY, gy);
-    } else {
-      settle(st.glideX, 0);
-      settle(st.glideY, 0);
-    }
-  }
-  if (still) {
-    settle(st.glideX, 0);
-    settle(st.glideY, 0);
-  } else if (!switched) {
-    smoothDamp(st.glideX, 0, GLIDE_S, dt);
-    smoothDamp(st.glideY, 0, GLIDE_S, dt);
-    if (Math.abs(st.glideX.x) + Math.abs(st.glideY.x) < 0.02) {
-      settle(st.glideX, 0);
-      settle(st.glideY, 0);
-    }
-  }
-  out.x = input.x + st.glideX.x;
-  out.y = input.y + st.glideY.x;
+  // Sitting, lying and getting up. A seat (or bed) taken or left some way off: glide from where they were
+  // drawn. On that frame the figure is drawn exactly where it was.
+  const p = st.posture;
+  frame.on = input.rest?.kind ?? (input.seated ? "seat" : null);
+  frame.switched = input.seat !== st.seat;
+  st.seat = input.seat;
+  frame.dx = st.drawnX - input.x;
+  frame.dy = st.drawnY - input.y;
+  frame.mx = jumped ? 0 : mx;
+  frame.my = jumped ? 0 : my;
+  // In on the side they come from, out on the free one.
+  const bed = input.rest ?? out.rest;
+  const by = !bed || !input.rest ? 0 : bed.kind === "bed" ? out.x - bed.x : out.y - bed.y;
+  frame.side = Math.abs(by) > 4 ? Math.sign(by) : (bed?.side ?? 1);
+  frame.now = input.now;
+  frame.dt = dt;
+  frame.still = still;
+  stepPosture(p, frame);
+  out.x = input.x + p.x.x;
+  out.y = input.y + p.y.x;
   st.drawnX = out.x;
   st.drawnY = out.y;
-
-  // Sitting and lying.
-  ease(st.sit, input.seated ? 1 : 0, SIT_S, dt, still);
-  ease(st.lie, input.rest ? 1 : 0, LIE_S, dt, still);
-  pose.sit = st.sit.x;
-  out.lie = st.lie.x;
+  const lies = p.kind !== "seat";
+  pose.sit = lies ? 0 : sitOf(p.up);
+  out.up = p.up;
+  out.weight = lies ? 0 : leanOf(p.up);
+  out.side = p.side.x;
+  out.out = p.out;
+  // Only along the way out: the head on the pillow is the tag's own business (`tagLift`).
+  const lain = p.out ? null : lainAt(p.kind, p.up, p.side.x);
+  out.bodyX = out.x + (lain && p.kind === "bed" ? lain.x : 0);
+  out.bodyY = out.y + (lain && p.kind === "hammock" ? lain.y : 0);
+  out.lie = lies ? 1 - p.up : 0;
   if (input.rest) out.rest = input.rest;
   else if (out.lie <= 0) out.rest = null;
+  if (input.seat) out.seat = input.seat;
+  else if (p.up >= 1) out.seat = null;
 
   // A gesture blends in; a different one waits until the last has blended out.
   let gestureTarget = 0;
@@ -242,7 +271,7 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
   pose.crouch = st.crouch.x;
   ease(st.lift, input.lift, input.lift ? MOTION_S : MOTION_OUT_S, dt, still);
   ease(st.turn, input.turn, input.turn ? MOTION_S : MOTION_OUT_S, dt, still);
-  out.lift = st.lift.x;
+  out.lift = st.lift.x + p.pop.x;
   out.turn = st.turn.x;
   if (input.station) hold(st, input.station);
   else {
@@ -255,6 +284,9 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
     pose.legStretch = 1.15;
   }
 
+  pose.lk = pose.rk = pose.reach2 = pose.high = undefined;
+  pose.trail = 0;
+  pose.shut = false;
   st.seen = input.now;
   if (input.now >= sweepAt) {
     sweepAt = input.now + FORGET_MS / 2;
@@ -273,7 +305,7 @@ function hold(st: State, s: StationPose) {
   settle(st.lift, (out.lift = s.lift));
   settle(st.turn, (out.turn = s.turn));
   settle(st.crouch, (pose.crouch = s.crouch));
-  settle(st.sit, (pose.sit = s.ownSit ? s.sit : Math.max(pose.sit, s.sit)));
+  pose.sit = s.ownSit ? s.sit : Math.max(pose.sit, s.sit);
   pose.bow = s.bow;
   pose.armsFar = s.armsFar;
   pose.look = s.look;
@@ -308,6 +340,31 @@ function ease(s: Spring, target: number, smoothTime: number, dt: number, still: 
 /** How far into lying down `key` is drawn, 0..1 (`fallback` for someone not animated yet). */
 export function lieShown(key: string, fallback: number): number {
   return states.get(key)?.out.lie ?? fallback;
+}
+
+/** How far `key` has got up, 0 on the seat .. 1 standing (`fallback` for someone not animated yet). */
+export function upShown(key: string, fallback: number): number {
+  return states.get(key)?.out.up ?? fallback;
+}
+/** Between sitting and standing right now, or still catching up after it. */
+export function midRise(key: string): boolean {
+  const p = states.get(key)?.posture;
+  return p !== undefined && ((p.up > 0 && p.up < 1) || p.x.x !== 0 || p.y.x !== 0);
+}
+const NO_SHIFT = { x: 0, y: 0 };
+const shift = { x: 0, y: 0 };
+/** How far from their place `key`'s body is drawn, while it catches up (posture.ts). Reused. */
+export function bodyShift(key: string): Readonly<Point> {
+  const st = states.get(key);
+  if (!st) return NO_SHIFT;
+  shift.x = st.out.bodyX - st.lastX;
+  shift.y = st.out.bodyY - st.lastY;
+  return shift;
+}
+/** When `key` last got out of a bed or hammock (0: not lately). */
+export function outOfBed(key: string): number {
+  const p = states.get(key)?.posture;
+  return p && p.kind !== "seat" && p.up >= 1 ? p.upAt : 0;
 }
 
 /** Drops `key`'s animation (they left). */

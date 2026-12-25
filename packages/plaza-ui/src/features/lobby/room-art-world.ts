@@ -1,3 +1,14 @@
+import { celShade } from "./cel";
+import {
+  corkBoard,
+  cutawayPrint,
+  liftPortal,
+  projectorScreen,
+  sideDoorway,
+  tradeMap,
+  wallScreen,
+  whiteboard,
+} from "./prop-walls";
 import {
   doorSide,
   type LobbyRoomDef,
@@ -10,9 +21,7 @@ import {
 import {
   bigPlant,
   crate,
-  partPoster,
   plant,
-  rgba,
   rug,
   shade,
   SHADOW,
@@ -21,8 +30,12 @@ import {
   type Paint,
   type Palette,
   type PathPen,
+  hash,
 } from "./room-art-kit";
+import { warehouseMarkings, warehouseWallThings } from "./room-art-yard";
+import { binderCabinet, crateTower, hammock, palletRack, pipePile, singleBed } from "./prop-store";
 import { MACHINE_ART } from "./room-art-machines";
+import { paintCharger, paintLift, paintWasher, stillForklift } from "./room-art-garage";
 import { flowerBed, hedge as paintHedge, pond, shrub, stonePath, tree } from "./prop-green";
 import {
   bin,
@@ -31,7 +44,6 @@ import {
   espressoMachine,
   extinguisher,
   floorLamp,
-  forklift,
   fridge,
   microwave as paintMicrowave,
   picnicTable,
@@ -44,20 +56,9 @@ import {
 } from "./prop-appliances";
 import { deskMug } from "./prop-desk";
 import { consoleDesk, glassOf, sideTable, waterJug } from "./prop-furniture";
-import { OAK, PINE } from "./prop-kit";
+import { CHROME, OAK, PINE, panel, slab } from "./prop-kit";
 import { paintThing } from "./room-art-props";
-import {
-  crateRack,
-  blueBin,
-  crazyPaving,
-  deckWalk,
-  deskRun,
-  epoxyAisle,
-  hoseCabinet,
-  patternCarpet,
-  pipeStack,
-  terraceSet,
-} from "./room-art-site";
+import { blueBin, crazyPaving, deckWalk, deskRun, hoseCabinet, patternCarpet, terraceSet } from "./room-art-site";
 import { wallBoxes, type WallBox } from "./wall-slots";
 
 /**
@@ -74,10 +75,10 @@ export type WorldRoomId = Extract<LobbyRoomId, "pantry" | "rest" | "garden" | "o
 
 export const WORLD_PALETTES: Record<WorldRoomId, Palette> = {
   pantry: { floorA: "#f1ece2", floorB: "#e2dacb", wall: "#5fa8a0", wallTrim: "#43807a", window: "#e6f6f2" },
-  rest: { floorA: "#b7a9cf", floorB: "#ad9ec6", wall: "#3f4a73", wallTrim: "#2d3557", window: "#c9d6f2" },
+  rest: { floorA: "#c9b399", floorB: "#c5af95", wall: "#3f4a73", wallTrim: "#2d3557", window: "#c9d6f2" },
   garden: { floorA: "#8cc56b", floorB: "#84bd63", wall: "#4f8a3a", wallTrim: "#3f7330", window: "#d8ecf7" },
-  office: { floorA: "#c3c9d2", floorB: "#b9c0ca", wall: "#3b4656", wallTrim: "#2a3340", window: "#bcd9ee" },
-  training: { floorA: "#d9c9a9", floorB: "#cfbd99", wall: "#e8e2d4", wallTrim: "#b9ad94", window: "#dcecf7" },
+  office: { floorA: "#a9b2be", floorB: "#a0a9b6", wall: "#435064", wallTrim: "#2a3340", window: "#bcd9ee" },
+  training: { floorA: "#7f8594", floorB: "#777d8c", wall: "#e8e2d4", wallTrim: "#b9ad94", window: "#dcecf7" },
   warehouse: { floorA: "#aeafa8", floorB: "#a7a8a1", wall: "#7d8a96", wallTrim: "#5b6671", window: "#cfe0ea" },
 };
 
@@ -88,6 +89,8 @@ const WAREHOUSE_COLUMNS = [220, 760, 1180, 1440] as const;
 export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]>> = {
   pantry: [[360, 720]],
   rest: [[740, 860]],
+  // The trade map.
+  office: [[904, 1054]],
   // The two course posters.
   training: [[844, 972]],
   warehouse: [
@@ -135,6 +138,7 @@ export function paintSideDoor(p: Paint, room: LobbyRoomDef, door: RoomDoor, pale
   const left = doorSide(room, door) === "left";
   const { width } = room.size;
   const wallX = left ? 0 : width - 14;
+  if (p.rich) return sideDoorway(p, wallX, door.y, door.h, left, palette.wallTrim);
   p(wallX, door.y - 10, 14, door.h + 20, palette.wallTrim);
   p(wallX + (left ? 0 : 2), door.y, 12, door.h, "#2b2230");
   p(wallX + (left ? 2 : 4), door.y + 6, 8, door.h - 12, "#3b3042");
@@ -220,26 +224,8 @@ function screen(p: Paint, o: RoomObject) {
     case "wall":
     case "monitor": {
       if (p.rich) {
-        // A slim bezel on a wall bracket, a still chart so it is never blank (world-draw.ts animates it).
-        p.box(x, y, w, h, { v: ["#2a2f38", "#15181e"] }, 4, 3);
-        p.box(x + 5, y + 5, w - 10, h - 10, { v: ["#174060", "#0f2a40"] }, 2);
-        p.box(x + 10, y + 10, w * 0.3, 4, "#7ee0ff", 2);
-        for (let i = 0; i < 6; i++) {
-          const bh = 4 + ((i * 37) % 30);
-          p.box(
-            x + 12 + i * (w * 0.06),
-            y + h - 10 - bh,
-            w * 0.04,
-            bh,
-            { v: ["#5fd6a4", "#2f9e6e"] },
-            [1.5, 1.5, 0, 0],
-          );
-        }
-        p.box(x + w * 0.6, y + 12, w * 0.3, h * 0.45, "#1f4e6b", 2);
-        p.box(x + w * 0.62, y + 16, w * 0.22, 4, "#e9b824", 2);
-        p.rect(x + 1, y + 1, w - 2, 1, "rgba(255,255,255,0.12)");
-        p.box(x + w / 2 - 6, y + h, 12, 5, "#2a2f38", [0, 0, 2, 2]);
-        sheen(p, x + 5, y + 5, w - 10, h - 10, 0.09);
+        // Every one of them has something live on its glass (world-objects.ts).
+        wallScreen(p, o, 5);
         return;
       }
       p(x + 4, y + 5, w, h, SHADOW);
@@ -257,35 +243,8 @@ function screen(p: Paint, o: RoomObject) {
     }
     case "whiteboard": {
       if (p.rich) {
-        // An aluminium-framed whiteboard with marker notes and a pen tray. A portrait one stands on legs.
-        if (h > w) {
-          p.contact(x + w / 2, y + h + 20, w * 0.55, 5, 0.3);
-          for (const lx of [x + 8, x + w - 12]) {
-            p.box(lx, y + h - 8, 4, 28, { h: [STEEL_DARK, "#a9b1b8", STEEL_DARK] }, 2);
-            p.box(lx - 4, y + h + 17, 12, 3, INK, 1.5);
-          }
-        }
-        p.box(x, y, w, h - 4, { v: ["#d6dce1", "#a9b1b8"] }, 3, 3);
-        p.box(x + 4, y + 4, w - 8, h - 14, { v: ["#ffffff", "#f1f3f2"] }, 1.5);
-        p.stroke("#3c64b1", 2, (c) => {
-          c.moveTo(x + 14, y + 15);
-          c.lineTo(x + 14 + w * 0.4, y + 15);
-          c.moveTo(x + 14, y + 25);
-          c.lineTo(x + 14 + w * 0.55, y + 25);
-        });
-        p.stroke("#c81e2c", 2, (c) => {
-          c.moveTo(x + 14, y + 35);
-          c.lineTo(x + 14 + w * 0.3, y + 35);
-        });
-        p.stroke("#2f7d5b", 1.6, (c) =>
-          h > w
-            ? c.roundRect(x + 14, y + h * 0.42, w - 28, h * 0.3, 3)
-            : c.roundRect(x + w * 0.63, y + 14, w * 0.22, h * 0.34, 3),
-        );
-        p.box(x + 8, y + h - 9, w - 16, 4, { v: ["#9aa3ab", "#6b737a"] }, 2);
-        p.box(x + 16, y + h - 11, 10, 3, "#c81e2c", 1.5);
-        p.box(x + 30, y + h - 11, 10, 3, "#3c64b1", 1.5);
-        sheen(p, x + 4, y + 4, w - 8, h - 14, 0.14);
+        // Stickies are laid over the training room's; the meeting room's shows somebody's plan.
+        whiteboard(p, o, true);
         return;
       }
       p(x + 4, y + 5, w, h, SHADOW);
@@ -304,13 +263,7 @@ function screen(p: Paint, o: RoomObject) {
     }
     case "projector": {
       if (p.rich) {
-        // A pull-down screen from its roller case, with a weighted bottom bar.
-        p.shadow(x + 2, y + 6, w - 4, h - 10, 3);
-        p.box(x - 6, y, w + 12, 8, { v: ["#7a7f86", "#4a4e55"] }, 4);
-        p.rect(x, y + 6, w, h - 10, { v: ["#ffffff", "#eef2f6"] });
-        p.rect(x + 8, y + 12, w - 16, h - 24, { v: ["#e4edf5", "#d4e1ec"] });
-        p.box(x - 2, y + h - 6, w + 4, 4, { v: ["#6b7078", "#40444a"] }, 2);
-        p.ellipse(x + w / 2, y + h + 1, 2, 3, "#40444a");
+        projectorScreen(p, o);
         return;
       }
       p(x - 6, y, w + 12, 8, "#5b5f66");
@@ -321,6 +274,8 @@ function screen(p: Paint, o: RoomObject) {
       return;
     }
     case "board": {
+      // The bound ones have their own words and notes drawn live; the menu wears a few slips of its own.
+      if (p.rich) return corkBoard(p, o, o.bind === "cafe-menu" || o.bind === "gym-board" || o.bind === "garage-board");
       p(x + 4, y + 5, w, h, SHADOW);
       p(x, y, w, h, WOOD_DARK);
       p(x + 4, y + 4, w - 8, h - 8, "#c9a16b");
@@ -387,69 +342,12 @@ function stock(p: Paint, kind: string, x: number, y: number, w: number, h: numbe
   }
 }
 
-/** End-cap colours on the racked pipe, as on the real yard's stacks. */
-const CAPS = ["#2f6fb5", "#c8432f", "#e9b824"];
-
-/** The stock on one shelf in the rich build: pipe ends capped in colour, steel parts lit from above. */
-function richStock(p: Paint, kind: string, x: number, y: number, w: number, h: number) {
-  const steel = { v: ["#e6eaee", "#a9b1b8", "#6b737a"] } as const;
-  switch (kind) {
-    case "pipes":
-      for (let i = 0; i < 3; i++) {
-        const py = y + 1 + i * (h / 3);
-        const ph = h / 3 - 1.5;
-        p.box(x + 6, py, w - 12, ph, steel, ph / 2);
-        for (let cx = x + 8; cx < x + w - 10; cx += 46) p.ellipse(cx, py + ph / 2, 2.6, ph / 2, CAPS[(i + cx) % 3]!);
-      }
-      return;
-    case "flanges":
-      for (let fx = x + 14; fx < x + w - 14; fx += 24) {
-        p.ellipse(fx, y + h / 2, 9, h / 2 - 0.5, { v: ["#dfe3e6", "#8d959c"] });
-        p.ellipse(fx, y + h / 2, 3.2, 3, "#3a3f46");
-      }
-      return;
-    case "valves":
-      for (let fx = x + 8; fx < x + w - 24; fx += 30) {
-        p.box(fx, y + h / 2, 22, h / 2 - 1, steel, 2);
-        p.box(fx + 8, y + 3, 6, h / 2, "#5f6870", 1.5);
-        p.ellipse(fx + 11, y + 3, 9, 2.6, "#c8432f");
-      }
-      return;
-    case "gaskets":
-      for (let fx = x + 14; fx < x + w - 14; fx += 22) {
-        p.ellipse(fx, y + h / 2, 8, h / 2 - 0.5, "#24262a");
-        p.ellipse(fx, y + h / 2, 3.4, 3, "#e9e4d8");
-      }
-      return;
-    default:
-      // Elbows and fittings: in wooden crates with their stock showing, as in the crate racks.
-      for (let fx = x + 6, i = 0; fx + 40 < x + w; fx += 47, i++) {
-        p.box(fx, y, 42, h, { v: ["#d2a678", "#b8875a", "#94643c"] }, 2);
-        p.rect(fx + 2, y + 2, 38, h - 4, "#6e4a2e");
-        p.box(fx + 6, y + 3, 30, h - 6, steel, kind === "elbows" ? (h - 6) / 2 : 2);
-      }
-  }
-}
-
 /** A pallet rack seen from the front aisle: blue uprights, orange beams, two shelves of stock. */
 function rack(p: Paint, o: RoomObject) {
   const { x, y, w, h } = o;
   const kind = o.bind ?? "";
   if (p.rich) {
-    p.shadow(x, y, w, h, 8);
-    p.box(x, y, w, 12, { v: ["#d6dade", "#b3bac0"] }, 2);
-    p.rect(x, y + 10, w, 3, "#e07a2f");
-    const shelf = (h - 18) / 2;
-    for (let i = 0; i < 2; i++) {
-      const sy = y + 14 + i * shelf;
-      p.rect(x, sy, w, shelf - 4, { v: ["#3e444b", "#565d65"] });
-      richStock(p, kind, x, sy + 1, w, shelf - 6);
-      p.rect(x, sy + shelf - 4, w, 4, { v: ["#f08a3a", "#c8641e"] });
-    }
-    for (let ux = x; ux < x + w - 6; ux += w / 4) p.rect(ux, y, 6, h, { h: ["#2a5596", "#4f7fc3", "#2a5596"] });
-    p.rect(x + w - 6, y, 6, h, { h: ["#2a5596", "#4f7fc3", "#2a5596"] });
-    p.box(x + w / 2 - 22, y + h - 14, 44, 10, "#f4f1ea", 1.5);
-    p.rect(x + w / 2 - 18, y + h - 11, 36, 3, "#40464c");
+    palletRack(p, o, kind);
     return;
   }
   p(x + 4, y + h - 4, w, 10, SHADOW);
@@ -508,6 +406,7 @@ function bookshelf(p: Paint, o: RoomObject) {
 /** A lift in the top wall: a steel frame, two closed doors, a floor display and a call button. */
 function lift(p: Paint, o: RoomObject) {
   const { x, y, w, h } = o;
+  if (p.rich) return liftPortal(p, o);
   p(x - 10, y - 4, w + 20, h + 6, "#6b7178");
   p(x - 6, y, w + 12, h + 2, STEEL_DARK);
   p(x, y + 16, w, h - 14, "#c7ccd1");
@@ -556,6 +455,12 @@ export function paintObject(p: Paint, object: RoomObject) {
       return lift(p, object);
     case "bookshelf":
       return bookshelf(p, object);
+    case "evcharger":
+      return paintCharger(p);
+    case "carwash":
+      return paintWasher(p);
+    case "carlift":
+      return paintLift(p);
     case "fingerprint":
     case "facescan":
     case "filter":
@@ -582,59 +487,11 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
   const { x, y } = seat;
   switch (seat.kind) {
     case "bed": {
-      // A wooden bed: headboard, frame, mattress, a plump pillow and a folded-back blanket.
-      const blanket = beddingOf(index);
-      p.contact(x, y + 58, 40, 8, 0.32);
-      p.shadow(x - 32, y - 40, 64, 96, 4);
-      p.box(x - 34, y - 48, 68, 14, { v: [shade(WOOD, 0.08), WOOD_DARK] }, [7, 7, 2, 2]);
-      p.rect(x - 30, y - 46, 60, 1.2, "rgba(255,240,220,0.3)");
-      p.box(x - 32, y - 38, 64, 94, { v: [WOOD, shade(WOOD, -0.08)] }, 5);
-      p.box(x - 28, y - 36, 56, 88, { v: ["#fbf8f2", "#ebe5da"] }, 4);
-      p.box(x - 20, y - 32, 40, 18, { v: ["#ffffff", "#e6e2da"] }, 8);
-      p.stroke("rgba(160,150,135,0.5)", 0.8, (c) => {
-        c.moveTo(x - 14, y - 23);
-        c.quadraticCurveTo(x, y - 20, x + 14, y - 23);
-      });
-      p.box(x - 29, y + 2, 58, 50, { v: [shade(blanket, 0.06), blanket, shade(blanket, -0.1)] }, [3, 3, 5, 5]);
-      p.box(x - 29, y + 1, 58, 8, { v: ["#ffffff", "#e9e4da"] }, 3);
-      p.stroke(rgba(shade(blanket, -0.25), 0.4), 0.8, (c) => {
-        for (const fx of [x - 12, x + 10]) {
-          c.moveTo(fx, y + 14);
-          c.quadraticCurveTo(fx + 3, y + 30, fx - 1, y + 48);
-        }
-      });
+      singleBed(p, x, y, beddingOf(index));
       return true;
     }
     case "hammock": {
-      // Striped cloth slung on ropes from two posts (or the garden's trees), sagging in the middle.
-      const half = room === "garden" ? 84 : 62;
-      p.contact(x, y + 22, half - 10, 7, 0.22);
-      if (room !== "garden")
-        for (const px of [x - half - 4, x + half - 4]) {
-          p.contact(px + 4, y + 26, 8, 3, 0.3);
-          p.box(px, y - 32, 8, 58, { h: [shade(WOOD_DARK, 0.1), WOOD, WOOD_DARK] }, 3);
-          p.ellipse(px + 4, y - 32, 4, 2, WOOD_LIGHT);
-        }
-      p.stroke("#d9c3a0", 1.4, (c) => {
-        c.moveTo(x - half, y - 22);
-        c.quadraticCurveTo(x - 50, y - 18, x - 44, y - 12);
-        c.moveTo(x + half, y - 22);
-        c.quadraticCurveTo(x + 50, y - 18, x + 44, y - 12);
-      });
-      const cloth = (c: PathPen) => {
-        c.moveTo(x - 46, y - 14);
-        c.quadraticCurveTo(x, y - 6, x + 46, y - 14);
-        c.quadraticCurveTo(x + 40, y + 6, x + 30, y + 14);
-        c.quadraticCurveTo(x, y + 22, x - 30, y + 14);
-        c.quadraticCurveTo(x - 40, y + 6, x - 46, y - 14);
-        c.closePath();
-      };
-      p.shape({ x: x - 46, y: y - 16, w: 92, h: 36 }, { v: ["#ef6a55", "#e5533d", "#b83a28"] }, cloth);
-      p.clip(cloth, () => {
-        for (let i = 0; i < 5; i++)
-          p.rect(x - 48, y - 12 + i * 7, 96, 2.6, i % 2 ? "rgba(244,241,234,0.85)" : "rgba(233,184,36,0.9)");
-        p.rect(x - 48, y + 8, 96, 14, "rgba(60,10,0,0.18)");
-      });
+      hammock(p, x, y, room === "garden" ? 84 : 62, room !== "garden");
       return true;
     }
     case "podium": {
@@ -788,6 +645,11 @@ export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
   const hedge = (x: number, y: number, w: number, h: number) =>
     p.rich ? paintHedge(p, x, y, w, h, palette.wall) : p(x, y, w, h, palette.wallTrim);
   const gate = room.doors[0];
+  if (p.rich) {
+    // A bed of dark soil along the foot of the hedges, cut to the lawn with a spade's clean edge.
+    p.stroke("rgba(58,92,40,0.55)", 3, (c) => c.roundRect(37, 49, width - 74, height - 86, 6));
+    p.stroke("#7d6244", 12, (c) => c.roundRect(30, 42, width - 60, height - 72, 4));
+  }
   hedge(0, 0, width, 40);
   hedge(0, height - 28, width, 28);
   hedge(width - 28, 0, 28, height);
@@ -807,11 +669,12 @@ export type DecorPainter = (p: Paint, room: LobbyRoomDef, palette: Palette, wind
 
 /** A patch of terracotta tiles set into a tiled floor, on its grid (`size`), with a pale border. */
 function tileZone(p: Paint, x: number, y: number, w: number, h: number, size: number) {
-  p.rect(x - 4, y - 4, w + 8, h + 8, "#f8f4ea");
-  p.rect(x, y, w, h, "#b9785a");
+  p.rect(x - 4, y - 4, w + 8, h + 8, "#b7a58f");
+  p.rect(x - 3, y - 3, w + 6, h + 6, "#efe7d8");
+  p.rect(x, y, w, h, "#bf8a70");
   for (let ty = y, j = 0; ty < y + h; ty += size, j++)
     for (let tx = x, i = 0; tx < x + w; tx += size, i++)
-      p.rect(tx + 1, ty + 1, size - 2, size - 2, (i + j) % 2 ? "#d79a78" : "#cf8f6c");
+      p.rect(tx + 1, ty + 1, size - 2, size - 2, (i + j) % 2 ? "#d3a185" : "#ce9b7f");
 }
 
 export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
@@ -842,36 +705,61 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     ] as const) {
       const doors = Math.max(1, Math.round((to - from) / 45));
       const dw = (to - from) / doors;
-      p.box(from, 14, to - from, 32, { v: ["#f1ece0", "#dcd4c2"] }, 3, 3);
+      p.shadow(from, 14, to - from, 32, 5);
+      p.box(from, 14, to - from, 34, celShade("#ece5d6", 0.3), 1.6);
+      p.rect(from + 2, 46, to - from - 4, 1.4, "#fff1c9");
       for (let d = 0; d < doors; d++) {
-        p.box(from + d * dw + 2, 16, dw - 4, 28, { v: ["#f7f3ea", "#e6dfd0"] }, 2);
-        p.box(from + d * dw + (d % 2 ? 6 : dw - 8), 26, 2, 9, STEEL, 1);
+        const x = from + d * dw + 1;
+        panel(p, x, 14, dw - 2, 31, "#f4efe3", 1.4, 1.4);
+        p.stroke("rgba(120,104,80,0.34)", 0.8, (c) => c.roundRect(x + 3.6, 18, dw - 10, 22, 1));
+        p.box(d % 2 ? x + 3 : x + dw - 7.4, 31, 2, 9, CHROME, 1);
       }
     }
     for (const [from, to] of [
       [40, 200],
       [248, 708],
     ] as const) {
-      p.shadow(from, 98, to - from, 50, 3);
-      p.box(from, 104, to - from, 44, { v: ["#ece6da", "#d6cebe"] }, [0, 0, 3, 3]);
+      const w = to - from;
+      const door = "#eee7d8";
+      p.shadow(from, 98, w, 50, 3);
+      p.box(from + 3, 142, w - 6, 6, "#5b5348", 1);
+      p.box(from, 104, w, 40, celShade(door, 0.26), 1.4);
       for (let x = from + 4; x + 40 <= to; x += 48) {
         if (x > 436 && x < 508) continue;
-        p.box(x, 112, 42, 30, { v: ["#f7f3ea", "#e3dccd"] }, 2);
-        p.box(x + 18, 120, 6, 2, STEEL_DARK, 1);
+        p.box(x, 111, 44, 31, celShade(door, 0.14), 1.4);
+        p.box(x, 111, 43, 29.8, door, 1.4);
+        p.stroke("rgba(120,104,80,0.32)", 0.8, (c) => c.roundRect(x + 4, 121, 34.6, 16, 1));
+        p.box(x + 14, 114.6, 16, 2.4, celShade(CHROME, 0.3), 1.2);
+        p.box(x + 14, 114.6, 16, 1.4, CHROME, 0.8);
       }
-      p.rect(from, 144, to - from, 4, "rgba(40,30,20,0.25)");
-      p.box(from - 2, 96, to - from + 4, 9, { v: ["#bfc7c4", "#99a29f"] }, 2);
-      p.rect(from, 96.5, to - from, 1, "rgba(255,255,255,0.45)");
+      // A speckled stone worktop.
+      slab(p, from - 2, 94, w + 4, 10, 3.4, "#b9c2c1", 1.6);
+      p.stroke("rgba(70,80,86,0.34)", 1, (c) => {
+        for (let i = 0; i < w / 7; i++) {
+          const sx = from + 3 + hash(i, from) * (w - 7);
+          const sy = 95.6 + hash(i, from + 1) * 7;
+          c.moveTo(sx, sy);
+          c.lineTo(sx + 1, sy + 0.3);
+        }
+      });
     }
     // Sink and a swan-neck tap.
-    p.box(548, 97, 64, 8, { v: ["#c4cbd1", "#8d959c"] }, 3);
-    p.box(553, 98.5, 54, 5, { v: ["#5f6870", "#7d868e"] }, 2);
-    p.stroke("#b5bcc1", 2.2, (c) => {
-      c.moveTo(580, 98);
-      c.lineTo(580, 86);
-      c.quadraticCurveTo(580, 82, 584, 82);
-      c.quadraticCurveTo(588, 82, 588, 88);
-    });
+    p.box(546, 95.4, 68, 8, celShade(CHROME, 0.3), 2.4);
+    p.box(546, 95.4, 67, 6.6, "#dfe5ea", 2.4);
+    p.box(550, 97, 58, 5, "#6d7883", 1.8);
+    p.box(550, 99.4, 58, 2.6, "#8a95a0", 1.6);
+    p.ellipse(579, 100.6, 2, 0.8, "#3b434d");
+    for (const [colour, width] of [
+      [celShade(CHROME, 0.34), 3.2],
+      ["#eef2f5", 1.6],
+    ] as const)
+      p.stroke(colour, width, (c) => {
+        c.moveTo(580, 96);
+        c.lineTo(580, 82);
+        c.quadraticCurveTo(580, 76, 585, 76);
+        c.quadraticCurveTo(590, 76, 590, 84);
+      });
+    p.box(573, 96.2, 5, 2, CHROME, 1);
     // Fridge: two doors, long handles and a note under a magnet.
     fridge(p, { x: 440, y: 20, w: 64, h: 128 });
     // The floor under the tables changes to warm terracotta tiles, on the room's own 48-unit grid.
@@ -908,10 +796,6 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
         });
       else p.ellipse(sx, sy, 1.4, 1.4, gold ? "#f2d06b" : "#e9e4d8");
     }
-    p.box(760, 20, 80, 28, { v: ["#3a4468", "#262d4a"] }, 3, 2);
-    p.box(764, 24, 72, 20, { v: ["#dfe7f8", "#c9d6f2"] }, 2);
-    p.box(772, 29, 56, 3, "#3f4a73", 1.5);
-    p.box(772, 35, 40, 3, "#3f4a73", 1.5);
     for (const x of [180, 320, 460, 600]) {
       sideTable(p, x - 14, 148, 28, 34);
       tableLamp(p, x, 155);
@@ -995,7 +879,7 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // above the front row's chairs (v2.43: they sit behind their desks now).
     if (p.rich) {
       const band = (c: PathPen) => {
-        c.moveTo(620, 862);
+        c.moveTo(620, 846);
         c.lineTo(620, 280);
         c.quadraticCurveTo(620, 186, 520, 186);
         c.lineTo(250, 186);
@@ -1003,7 +887,7 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       p.stroke("rgba(120,110,95,0.35)", 30, band);
       p.stroke("#ddd5c4", 26, band);
       p.stroke("rgba(255,255,255,0.25)", 2, (c) => {
-        c.moveTo(611, 862);
+        c.moveTo(611, 846);
         c.lineTo(611, 280);
         c.quadraticCurveTo(611, 195, 520, 195);
         c.lineTo(250, 195);
@@ -1022,16 +906,9 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     ] as const)
       blueBin(p, x, y);
     // A low cabinet of ring binders under the wall screens.
-    p.shadow(1040, 106, 160, 36, 3);
-    p.box(1040, 104, 160, 38, { v: ["#d9c29a", "#b89c70"] }, 3);
-    for (let x = 1044, i = 0; x < 1194; x += 7, i++) {
-      const colour = ["#2e5aa8", "#2e5aa8", "#c0392b", "#2e5aa8", "#1f7a5a"][i % 5]!;
-      p.box(x, 107, 6, 15, { h: [shade(colour, 0.1), colour, shade(colour, -0.12)] }, 1);
-      p.ellipse(x + 3, 118, 1.3, 1.3, "#f4f1ea");
-    }
-    p.rect(1042, 123, 156, 2, "#9c8058");
-    p.box(1044, 127, 74, 13, { v: ["#e6d2ad", "#cdb68a"] }, 2);
-    p.box(1122, 127, 74, 13, { v: ["#e6d2ad", "#cdb68a"] }, 2);
+    binderCabinet(p, 1040, 104, 160, 38);
+    // Where the company buys and sells, over the print wall.
+    tradeMap(p, { x: 904, y: 8, w: 150, h: 72 });
     // The breakout corner: a rug under the two sofas and their coffee table, the aquarium beside it.
     rug(p, 1112, 650, 172, 144, ["#2f5d6b", "#3d7383", "#4a8596", "#dff0f2"], 14);
     woodTable(p, 1148, 742, 100, 30, OAK, 6);
@@ -1043,7 +920,6 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       [1140, "map"],
       [1262, "chart"],
     ]);
-    bigPlant(p, 1420, 220);
     bigPlant(p, 60, 840);
     bigPlant(p, 1420, 840);
   },
@@ -1058,48 +934,31 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     p.rect(292, 113, 696, 1.2, "rgba(255,255,255,0.4)");
     p.box(290, 276, 700, 12, { v: ["#b8996a", "#8a6c44"] }, [0, 0, 4, 4]);
     // The seats' carpet, its aisle in line with the TV.
-    rug(p, 378, 326, 524, 362, ["#3b3a4a", "#454456", "#4d4c60", "#c9c2d8"], 12);
+    rug(p, 378, 326, 524, 362, ["#333c4e", "#3c465a", "#455067", "#c8d2e0"], 12);
     // Side table with a water jug and glasses.
     woodTable(p, 1160, 300, 80, 34, OAK, 5);
     waterJug(p, 1180, 316);
     for (const gx of [1218, 1230]) glassOf(p, gx, 314);
     // The course material on the wall: pipe and valve.
-    partPoster(p, "pipe", 848, 18);
-    partPoster(p, "valve", 916, 18);
+    cutawayPrint(p, "pipe", { x: 848, y: 14, w: 56, h: 70 });
+    cutawayPrint(p, "valve", { x: 916, y: 14, w: 56, h: 70 });
     bigPlant(p, 1220, 200);
     bigPlant(p, 60, 200);
     plant(p, 1220, 780);
     plant(p, 60, 780);
   },
   warehouse(p, room) {
-    // Corrugated wall, lane markings, pallets and crates, the forklift and the loading bay.
+    // Floor and wall: room-art-yard.ts. Pallets and crates, the forklift and the loading bay.
     const { width, height } = room.size;
     // High-bay lamps pool light down the aisles at night.
     for (let x = 300; x < width - 200; x += 330)
       for (const y of [360, 700]) if (y < height) p.glow(x, y, 150, "#fff3d6", 0.24, 0.6);
-    for (let x = 0; x < width; x += 16) p(x, 0, 6, 96, "rgba(0,0,0,0.08)");
-    // Steel columns on the wall, yellow with blue base plates, as in the yard sheds.
-    if (p.rich)
-      for (const x of WAREHOUSE_COLUMNS) {
-        p.box(x, 4, 14, 92, { h: ["#c99a12", "#f2c94c", "#d4a418"] }, 2);
-        p.box(x - 3, 86, 20, 10, { v: ["#3a6fb5", "#2a5596"] }, 2);
-      }
-    // Teal-green epoxy aisles with yellow edge lines between the racks (the yard's crate aisle).
-    epoxyAisle(p, 780, 236, 60, 520);
-    epoxyAisle(p, 340, 362, 950, 60);
-    epoxyAisle(p, 340, 562, 950, 60);
-    for (let x = 340; x < 1290; x += 40) {
-      p(x, 232, 24, 4, "#e9b824");
-      p(x, 756, 24, 4, "#e9b824");
-    }
-    for (let y = 232; y < 740; y += 40) {
-      p(332, y, 4, 24, "#e9b824");
-      p(1288, y, 4, 24, "#e9b824");
-    }
+    warehouseWallThings(p, WAREHOUSE_COLUMNS);
+    warehouseMarkings(p);
     // The tall crate rack down the left wall, the pipe yard's stacks.
-    crateRack(p, WAREHOUSE_CRATE_RACK.x, WAREHOUSE_CRATE_RACK.y, WAREHOUSE_CRATE_RACK.w, WAREHOUSE_CRATE_RACK.h);
-    pipeStack(p, 380, 916, 320, 3, ["#2f6fb5", "#c8432f"]);
-    pipeStack(p, 740, 916, 320, 3, ["#e9b824", "#2f6fb5"]);
+    crateTower(p, WAREHOUSE_CRATE_RACK);
+    pipePile(p, 380, 916, 320, ["#2f74bd", "#d2453b"]);
+    pipePile(p, 740, 916, 320, ["#e9b93f", "#2f74bd"]);
     // Pallets with crates by the racks and in the bay.
     for (const [x, y] of [
       // Stacked above the garage door, out of its way.
@@ -1112,31 +971,24 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     }
     crate(p, 1444, 596, 40, 32);
     // The forklift.
-    forklift(p, 1328, 862);
-    // Loading bay: a striped edge and a roller shutter in the right wall.
-    for (let x = 1300; x < 1560; x += 24) {
-      p(x, 960, 12, 20, "#e9b824");
-      p(x + 12, 960, 12, 20, "#2b2b2b");
-    }
+    stillForklift(p, 1370, 860);
+    // Loading bay: a roller shutter in the right wall.
     p(width - 14, 720, 14, 200, "#5b6671");
     if (p.rich) {
       // The roller gate: grey slats with a dark bottom rail.
       p.rect(width - 13, 722, 12, 196, { h: ["#8d959c", "#c4cad0"] });
       for (let y = 726; y < 916; y += 6) p.rect(width - 13, y, 12, 1.4, "rgba(40,50,60,0.3)");
     } else for (let y = 724; y < 916; y += 8) p(width - 12, y, 10, 3, "#8d959c");
-    // A fire extinguisher and a safety sign.
+    // A fire extinguisher.
     extinguisher(p, 260, 44);
     // Part-family charts for the stock people: pipe, flange, fitting and valve.
     for (const [x, kind] of [
       [340, "pipe"],
       [410, "flange"],
       [480, "fitting"],
-      [660, "valve"],
+      [656, "valve"],
     ] as const)
-      partPoster(p, kind, x, 18);
-    p(560, 30, 60, 36, "#2f9e6e");
-    p(568, 38, 44, 6, "#f4f1ea");
-    p(568, 50, 30, 6, "#f4f1ea");
+      cutawayPrint(p, kind, { x, y: 14, w: 58, h: 70 });
     plant(p, 1540, 200);
   },
 };

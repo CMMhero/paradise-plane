@@ -108,7 +108,12 @@ function drawDirectory(ctx: CanvasRenderingContext2D, object: RoomObject) {
   ctx.fillStyle = "#f4efe2";
   ctx.font = "600 4px sans-serif";
   lines.forEach((line, i) => {
-    ctx.fillText(line, object.x + 18, object.y + 18 + i * row + (row - 3) / 2, object.w - 22);
+    // On the sign a room goes by its short name, and a long row is set smaller, never squeezed.
+    const sign = line.replace(/ (Room|Area)\b/g, "").replace(/\b(Focus|Monitor) /g, "");
+    ctx.font = "600 4.4px sans-serif";
+    const over = ctx.measureText(sign).width / (object.w - 23);
+    if (over > 1) ctx.font = `600 ${(4.4 / over).toFixed(2)}px sans-serif`;
+    ctx.fillText(sign, object.x + 18, object.y + 18 + i * row + (row - 3) / 2);
   });
 }
 

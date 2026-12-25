@@ -10,6 +10,7 @@ import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
+import { LoadingBlocks } from "../../components/ui/load-state";
 import { Label } from "../../components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { apiErrorCopy, clock, INPUT_ERROR_COPY, problemCopy, REFUSAL_COPY, remainingAllowance } from "./radio-format";
@@ -197,16 +198,14 @@ function StationsPicker({
           ),
       },
     );
-  if (presets.isLoading) return <p className="text-14 text-secondary">Loading…</p>;
+  if (presets.isLoading) return <LoadingBlocks />;
   if (enabled.length === 0) return <p className="text-14 text-secondary">No stations yet.</p>;
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1.5">
         {enabled.map((preset) => (
           <li key={preset.id} className="flex items-center gap-2 rounded-lg bg-layer-2 p-2">
-            <span aria-hidden className="grid size-9 shrink-0 place-items-center text-20">
-              {preset.emoji ?? "📻"}
-            </span>
+            <Thumb url={null} emoji={preset.emoji} live className="size-10" />
             <span className="min-w-0 flex-1 text-14">
               <span className="block truncate font-medium">{preset.name}</span>
               {preset.genre && <span className="block truncate text-12 text-secondary">{preset.genre}</span>}
@@ -275,7 +274,7 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
   const message = error ?? (flow.phase === "failed" ? flow.message : empty ? "Nothing found. Try other words." : null);
   const working = flow.phase === "working";
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
+    <section aria-labelledby={`${id}-heading`} className="min-w-0 rounded-xl bg-layer-1 p-4 sm:p-5">
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -284,17 +283,13 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
         }}
         className="gap-3"
       >
-        <div className="flex items-center gap-2">
-          <h2 id={`${id}-heading`} className="mr-auto text-16 font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={`${id}-heading`} className="text-14 font-semibold">
             Add music
           </h2>
-          <TabsList aria-label="Add music from" className="w-auto gap-2 bg-transparent p-0 @xl/page:w-auto">
+          <TabsList aria-label="Add music from" className="w-auto">
             {(["find", "stations"] as const).map((value) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="h-auto flex-none rounded-full bg-layer-transparent-hover px-3 py-1 font-regular text-primary transition-colors hover:bg-layer-transparent-active data-[state=active]:bg-accent-subtle data-[state=active]:font-medium data-[state=active]:text-accent-primary data-[state=active]:shadow-none sm:h-auto"
-              >
+              <TabsTrigger key={value} value={value}>
                 {value === "find" ? "Search" : "Stations"}
               </TabsTrigger>
             ))}

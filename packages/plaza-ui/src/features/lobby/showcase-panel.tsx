@@ -1,12 +1,11 @@
-import { SHOWCASE_MAX, type ShowcaseItem } from "@plaza/contracts";
+import type { ShowcaseItem } from "@plaza/contracts";
 import { Sparkles } from "lucide-react";
-import { showcaseCard } from "../../components/cards/card-ref";
-import { CardThumb } from "../../components/cards/card-thumb";
-import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
+import { useCollectionMe } from "../../lib/collection-api";
 import { cn } from "../../lib/utils";
+import { showcaseFacts } from "./item-facts";
+import { TipArea, tipKey } from "./item-tip";
 import { PanelHeader } from "./panel-header";
-import { ShowcaseArt } from "./showcase-art";
 import { SHOWCASE_NOTE, useShowcase } from "./showcase-api";
 import { ShowcaseItemView } from "./showcase-popover";
 
@@ -28,6 +27,8 @@ export function ShowcasePanel({
 }) {
   const mine = useShowcase();
   const items = mine.data?.items ?? [];
+  const collection = useCollectionMe().data;
+  const factsOf = (item: ShowcaseItem) => showcaseFacts(collection, item);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="showcase-panel">
       <PanelHeader icon={<Sparkles />} heading="Showcase" onClose={onClose} closeTitle={closeTitle} compact={compact} />
@@ -46,67 +47,27 @@ export function ShowcasePanel({
             Nothing to show yet. Open packs, climb levels and win seasons: your rarest finds land here.
           </p>
         ) : (
-          <ul className="flex flex-wrap items-start justify-center gap-5 py-2" data-testid="showcase-items">
-            {items.map((item) => (
-              <li key={`${item.kind}:${item.ref}`} className="flex justify-center">
-                <ShowcaseItemView item={item} name={name} />
-              </li>
-            ))}
-          </ul>
+          <TipArea
+            factsOf={(key) => {
+              const item = items.find((one) => `${one.kind}:${one.ref}` === key);
+              return item ? factsOf(item) : null;
+            }}
+          >
+            <ul className="flex flex-wrap items-start justify-center gap-5 py-2" data-testid="showcase-items">
+              {items.map((item) => (
+                <li
+                  key={`${item.kind}:${item.ref}`}
+                  {...tipKey(`${item.kind}:${item.ref}`)}
+                  className="flex max-w-60 flex-col items-center gap-0.5"
+                >
+                  <ShowcaseItemView item={item} name={name} />
+                  <p className="text-center text-12 text-secondary">{factsOf(item).how}</p>
+                </li>
+              ))}
+            </ul>
+          </TipArea>
         )}
       </div>
     </div>
-  );
-}
-
-/** The Look panel's showcase line: what shows beside you now, small, and a button into the full view. */
-export function ShowcaseSection({ onOpen }: { onOpen: () => void }) {
-  const mine = useShowcase();
-  const items = mine.data?.items ?? [];
-  return (
-    <section aria-labelledby="showcase-heading" className="flex flex-col gap-2 rounded-lg bg-layer-1 p-3">
-      <div className="flex items-start justify-between gap-3">
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <h3 id="showcase-heading" className="text-14 font-medium">
-            Showcase
-          </h3>
-          <span className="text-12 text-secondary">{SHOWCASE_NOTE}</span>
-        </span>
-        <Button variant="outline" size="sm" className="shrink-0 pointer-coarse:h-11" onClick={onOpen}>
-          View
-        </Button>
-      </div>
-      <ul className="flex flex-wrap gap-1.5" aria-label="Beside your figure now">
-        {Array.from({ length: SHOWCASE_MAX }, (_, i) => {
-          const item = items[i];
-          return (
-            <li
-              key={i}
-              data-slot-filled={item ? "true" : "false"}
-              className={cn(
-                "grid size-10 place-items-center rounded-full text-16",
-                item ? "bg-surface-1" : "bg-layer-transparent-hover",
-              )}
-            >
-              {item ? <ShowcaseDot item={item} /> : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** One filled slot in the summary row: a tiny card face for a card, the thing itself for the rest. */
-function ShowcaseDot({ item }: { item: ShowcaseItem }) {
-  const found = showcaseCard(item);
-  return found ? (
-    <span role="img" aria-label={item.label}>
-      <CardThumb card={found.card} finish={found.finish} className="w-5" />
-    </span>
-  ) : (
-    <span role="img" aria-label={item.label} className="grid place-items-center">
-      <ShowcaseArt item={item} size={32} />
-    </span>
   );
 }

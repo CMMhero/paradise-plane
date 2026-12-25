@@ -16,6 +16,18 @@ export const loadPages = (): Promise<Pages> =>
     throw error;
   }));
 
+type CollectionPages = typeof import("./plaza-collection");
+let loadingCollection: Promise<CollectionPages> | null = null;
+/** The Collection's own chunk, the same way. */
+export const loadCollection = (): Promise<CollectionPages> =>
+  (loadingCollection ??= import("./plaza-collection").catch((error: unknown) => {
+    loadingCollection = null;
+    throw error;
+  }));
+// Opened straight on the Collection: fetch its pages beside the sign-in check, not after it.
+if (typeof window !== "undefined" && /\/collection(\/|$)/.test(window.location.pathname))
+  void loadCollection().catch(() => {});
+
 /** Plaza was released while this tab was open, so its old chunk is gone (or the network is). */
 function PageUnavailable() {
   return (
@@ -28,10 +40,10 @@ function PageUnavailable() {
   );
 }
 
-const page = (name: keyof Pages): ReactNode => {
+const lazyPage = (load: () => Promise<ComponentType>): ReactNode => {
   const Page = lazy(() =>
-    loadPages().then(
-      (pages): { default: ComponentType } => ({ default: pages[name] as ComponentType }),
+    load().then(
+      (Loaded): { default: ComponentType } => ({ default: Loaded }),
       (): { default: ComponentType } => ({ default: PageUnavailable }),
     ),
   );
@@ -41,6 +53,9 @@ const page = (name: keyof Pages): ReactNode => {
     </Suspense>
   );
 };
+
+const page = (name: keyof Pages): ReactNode => lazyPage(async () => (await loadPages())[name] as ComponentType);
+const collectionPage = (name: keyof CollectionPages): ReactNode => lazyPage(async () => (await loadCollection())[name]);
 
 /** A route that shows `page` while `feature` is on, and the not-found page otherwise. */
 export const gated = (path: string, feature: PlazaFeature, page: ReactNode): RouteObject => ({
@@ -67,9 +82,9 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   gated("games/pipe-sort", "games", page("PipeSortPage")),
   gated("sap-lab/daily", "sap-lab", page("SapDailyPage")),
   gated("sap-lab/practice/:track", "sap-lab", page("SapPracticePage")),
-  gated("collection", "arena", page("CollectionPage")),
-  gated("collection/open", "arena", page("OpenPacksPage")),
-  gated("collection/shop", "arena", page("ItemShopPage")),
+  gated("collection", "arena", collectionPage("CollectionPage")),
+  gated("collection/open", "arena", collectionPage("OpenPacksPage")),
+  gated("collection/shop", "arena", collectionPage("ItemShopPage")),
   gated("wrapped", "arena", page("WrappedPage")),
   gated("wrapped/:year", "arena", page("WrappedPage")),
   { path: "focus", element: page("FocusArea") },

@@ -272,6 +272,10 @@ export const SpaceWorklog = z.object({
 });
 export type SpaceWorklog = z.infer<typeof SpaceWorklog>;
 
+/** `POST users/<id>/pack-reminder/` answer (2.48): `off` when their Plaza switch is off, `recent` within 7 days. */
+export const SpacePackReminder = z.object({ sent: z.boolean(), reason: z.enum(["off", "recent"]).nullish() });
+export type SpacePackReminder = z.infer<typeof SpacePackReminder>;
+
 /** A division or department in the work-year answer: the person's slice of what the unit finished. */
 const SpaceWorkUnit = z.object({
   id: z.string(),

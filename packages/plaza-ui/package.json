@@ -11,6 +11,7 @@
     ".": "./src/index.ts",
     "./dev": "./src/dev.ts",
     "./screensaver": "./src/screensaver/index.ts",
+    "./studio": "./src/studio/index.ts",
     "./theme/*": "./src/theme/*"
   },
   "dependencies": {

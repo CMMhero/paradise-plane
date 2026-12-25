@@ -122,6 +122,8 @@ export type CardCover = z.infer<typeof CardCover>;
 
 /** `GET /api/cards/me`. Runs the viewer's pack sweep first. */
 export const CardsMe = z.object({
+  /** When the 2.48 rules were switched on: packs that came with it are told in one message, not in a toast. */
+  rules_since: z.string().nullish(),
   /** Unopened packs, oldest first. */
   packs: z.array(
     z.object({

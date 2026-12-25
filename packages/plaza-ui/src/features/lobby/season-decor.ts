@@ -1,4 +1,4 @@
-import { doorSide, type LobbyRoomDef, type LobbyRoomId, type SeasonId } from "@plaza/contracts";
+import { doorSide, privateRoom, type LobbyRoomDef, type LobbyRoomId, type SeasonId } from "@plaza/contracts";
 import { roomFootprints, windowsOf } from "./room-art";
 import { OUTDOOR } from "./room-art-world";
 import {
@@ -226,6 +226,39 @@ const ROOM_DECOR: Partial<Record<LobbyRoomId, RoomPlan>> = {
   office: { scale: 1.1 },
 };
 
+/** Nothing at all: no props, lines, lights, tint or drifting motes. */
+const BARE: SeasonDecor = {
+  line: null,
+  banner: null,
+  hang: null,
+  stand: [],
+  float: null,
+  scatter: null,
+  particles: null,
+  tint: null,
+};
+/** A few still lanterns for the prayer room: no bunting, crowd of props, tint or drifting motes. */
+const QUIET: SeasonDecor = { ...BARE, hang: { props: ["fanous", "crescentStar"], max: 2 }, stand: ["floorLantern"] };
+/** The musholla marks its own days only: Ramadan, Idul Fitri and Idul Adha. Every other season leaves it as it is. */
+const MUSHOLLA_DECOR: Partial<Record<SeasonId, SeasonDecor>> = { ramadan: QUIET, lebaran: QUIET, iduladha: QUIET };
+
+/** The restrooms get one wreath at Christmas, and are otherwise left alone. */
+const WREATH: SeasonDecor = { ...BARE, hang: { props: ["wreath"], max: 1 } };
+
+/** What `season` puts in the room. Every pass below reads its decor through here. */
+export const decorIn = (room: Pick<LobbyRoomDef, "id">, season: SeasonId): SeasonDecor =>
+  room.id === "musholla"
+    ? (MUSHOLLA_DECOR[season] ?? BARE)
+    : privateRoom(room.id)
+      ? season === "christmas"
+        ? WREATH
+        : BARE
+      : SEASON_DECOR[season];
+
+/** The season as the room keeps it: null where it leaves the room bare (the pets' hats follow this too). */
+export const seasonIn = (room: Pick<LobbyRoomDef, "id">, season: SeasonId | null): SeasonId | null =>
+  season && decorIn(room, season) !== BARE ? season : null;
+
 // ---------------------------------------------------------------------------------------------
 // Placement (pure, from room data)
 // ---------------------------------------------------------------------------------------------
@@ -319,7 +352,7 @@ function boundsAt(def: PropDef, x: number, y: number, s: number): Box {
 }
 
 function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
-  const decor = SEASON_DECOR[season];
+  const decor = decorIn(room, season);
   const tune = ROOM_DECOR[room.id] ?? {};
   const { width, height } = room.size;
   const wb = wallBottomOf(room);
@@ -594,9 +627,11 @@ function drawStill(c: C, it: Placed) {
 
 /**
  * The room's art with `season`'s still decor painted on, as a new canvas the size of `base`
- * (`paintRoom(room)` at any scale). The room layer caches the result.
+ * (`paintRoom(room)` at any scale), or `base` itself where the season leaves the room bare. The room
+ * layer caches the result.
  */
 export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
+  if (!seasonIn(room, season)) return base;
   const canvas = document.createElement("canvas");
   canvas.width = base.width;
   canvas.height = base.height;
@@ -606,7 +641,7 @@ export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTM
   const k = base.width / room.size.width;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   const plan = seasonPlan(room, season);
-  const decor = SEASON_DECOR[season];
+  const decor = decorIn(room, season);
   for (const web of plan.webs) cobweb(ctx, web.x, web.flip);
   if (decor.line) lineStill(ctx, decor.line, plan.swags);
   const byDepth = [...plan.items].sort((a, b) => a.y - b.y);
@@ -844,7 +879,7 @@ function nightAt(now: number): number {
 /** Under the people: everything that moves. Call in room units (the scene's camera transform). */
 export function drawSeasonLive(ctx: CanvasRenderingContext2D, f: SeasonFrame): void {
   const plan = seasonPlan(f.room, f.season);
-  const decor = SEASON_DECOR[f.season];
+  const decor = decorIn(f.room, f.season);
   const still = f.reducedMotion;
   const t = still ? 0 : f.now / 1000;
   const v = viewOf(f);
@@ -897,7 +932,7 @@ export function lightLevel(l: Light, t: number, seed: number, still: boolean): n
  */
 export function drawSeasonLight(ctx: CanvasRenderingContext2D, f: LightFrame): void {
   const plan = seasonPlan(f.room, f.season);
-  const decor = SEASON_DECOR[f.season];
+  const decor = decorIn(f.room, f.season);
   const v = viewOf(f);
   const night = nightAt(f.now);
   const still = f.reducedMotion;
@@ -959,6 +994,7 @@ export function drawSeasonLight(ctx: CanvasRenderingContext2D, f: LightFrame): v
 // ---------------------------------------------------------------------------------------------
 
 export type OverlayFrame = {
+  room: Pick<LobbyRoomDef, "id">;
   season: SeasonId;
   /** Canvas size in device pixels. */
   width: number;
@@ -977,7 +1013,7 @@ export const MAX_PARTICLES = 70;
  * the scene with the transform reset. Nothing with reduced motion.
  */
 export function drawSeasonOverlay(ctx: CanvasRenderingContext2D, frame: OverlayFrame): void {
-  const particles = SEASON_DECOR[frame.season].particles;
+  const particles = decorIn(frame.room, frame.season).particles;
   if (!particles || frame.reducedMotion) return;
   const { width, height, now } = frame;
   const dpr = frame.dpr ?? 1;

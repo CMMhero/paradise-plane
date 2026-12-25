@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { AQUARIUM_COOLDOWN_MS, AQUARIUM_FEED_MS } from "./lobby-aquarium.ts";
 import { LobbyFloorId } from "./lobby-floors.ts";
+import {
+  CHARGE_MS,
+  FLIP_BACK,
+  LIFT_MOVE_MS,
+  LIFT_UP_MS,
+  PLUG_MS,
+  SHINE_MS,
+  UNPLUG_MS,
+  WASH_MS,
+} from "./lobby-garage.ts";
 import { COFFEES, FACE_MS, FINGER_MS, LobbyDrink, WATERS, type ObjectChoice } from "./lobby-machines.ts";
 
 /**
@@ -64,6 +74,10 @@ export const OBJECT_KINDS = [
   "facescan",
   "filter",
   "espresso",
+  // v2.48, the garage's working corners (lobby-garage.ts).
+  "evcharger",
+  "carwash",
+  "carlift",
 ] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
@@ -106,6 +120,16 @@ export type ObjectKindDef = {
   busyMs: number;
   /** Only one person at a time: refused as `busy` while someone else's use runs. */
   exclusive: boolean;
+  /**
+   * With `exclusive`: only the first part of the effect takes hands (plugging in, the wash itself).
+   * After it the object is free for the next person while the effect runs on (charging, a clean car).
+   */
+  handsMs?: number;
+  /**
+   * It stays the way it was left (plugged in, raised) for `busyMs`, and a use meanwhile puts it back:
+   * that use says `FLIP_BACK` for `choice` and runs this long.
+   */
+  backMs?: number;
   /** One person may use the same object again only after this long. */
   cooldownMs: number;
   /** What the person holds afterwards, and how long. */
@@ -310,6 +334,50 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     statusMs: 30_000,
     choices: COFFEES,
   },
+  evcharger: {
+    label: "Car charger",
+    emoji: "🔌",
+    verb: "Plug in the car",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: CHARGE_MS,
+    exclusive: true,
+    handsMs: PLUG_MS,
+    backMs: UNPLUG_MS,
+    cooldownMs: PLUG_MS + 600,
+    status: null,
+    statusMs: 0,
+    again: "One moment, the cable is still moving.",
+  },
+  carwash: {
+    label: "Car wash",
+    emoji: "🧽",
+    verb: "Wash the car",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: WASH_MS + SHINE_MS,
+    exclusive: true,
+    handsMs: WASH_MS,
+    cooldownMs: WASH_MS + 2_000,
+    status: null,
+    statusMs: 0,
+    again: "It is still dripping. Give it a moment.",
+  },
+  carlift: {
+    label: "Car lift",
+    emoji: "🔧",
+    verb: "Raise the car",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: LIFT_UP_MS,
+    exclusive: true,
+    handsMs: LIFT_MOVE_MS,
+    backMs: LIFT_MOVE_MS,
+    cooldownMs: LIFT_MOVE_MS + 600,
+    status: null,
+    statusMs: 0,
+    again: "The lift is still moving.",
+  },
   lift: {
     label: "Lift",
     emoji: "🛗",
@@ -360,9 +428,23 @@ export const choiceOf = (kind: ObjectKind, choice: string | undefined): ObjectCh
   return choices?.find((one) => one.id === choice) ?? (choice === undefined ? (choices?.[0] ?? null) : null);
 };
 
-/** How long a use of `kind` runs, with what was picked. */
-export const useMs = (kind: ObjectKind, choice?: string): number =>
-  choiceOf(kind, choice)?.busyMs ?? OBJECT_KIND_INFO[kind].busyMs;
+/** How long a use of `kind` runs, with what was picked (or put back: `FLIP_BACK`). */
+export const useMs = (kind: ObjectKind, choice?: string): number => {
+  const { backMs, busyMs } = OBJECT_KIND_INFO[kind];
+  if (backMs !== undefined && choice === FLIP_BACK) return backMs;
+  return choiceOf(kind, choice)?.busyMs ?? busyMs;
+};
+
+/** Whether `use` still has whoever started it busy at an `exclusive` object, so nobody else can take it. */
+export function handsOn(kind: ObjectKind, use: Pick<ObjectUse, "until" | "choice"> | undefined, now: number): boolean {
+  const { exclusive, handsMs } = OBJECT_KIND_INFO[kind];
+  if (!exclusive || !use || use.until <= now) return false;
+  return handsMs === undefined || now < use.until - useMs(kind, use.choice) + handsMs;
+}
+
+/** Whether `object` is the way someone left it (plugged in, raised), so using it now puts it back. */
+export const leftOn = (kind: ObjectKind, use: Pick<ObjectUse, "until" | "choice"> | undefined, now: number): boolean =>
+  OBJECT_KIND_INFO[kind].backMs !== undefined && use !== undefined && use.until > now && use.choice !== FLIP_BACK;
 
 export const objectLabel = (object: RoomObject): string => object.label ?? OBJECT_KIND_INFO[object.kind].label;
 

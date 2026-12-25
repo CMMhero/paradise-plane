@@ -15,14 +15,15 @@ const text = (html: string) =>
     .replace(/\s+/g, " ");
 
 describe("level XP on screen", () => {
-  const level = levelXpFrom({ work: 0, achievements: 35, games: 20, year: 2026 });
+  const level = levelXpFrom({ work: 0, achievements: 35, games: 40, year: 2026 });
 
   test("the level card shows the total, the level, what is left and where it came from", () => {
     const shown = text(renderToStaticMarkup(<LevelCard level={level} />));
     expect(shown).toContain("55 level XP");
-    expect(shown).toContain("Level 3");
-    expect(shown).toContain("7 XP to level 4");
-    expect(shown).toMatch(/Work 0 .*Achievements 35 .*Games 20/);
+    expect(shown).toContain("Level 5");
+    expect(shown).toContain("41 XP to level 6");
+    expect(shown).toContain("Half of your game XP counts toward your level");
+    expect(shown).toMatch(/Work 0 .*Achievements 35 .*Games, half of 40 20/);
   });
 
   test("the level card names the year, says it resets on 1 January and shows the peak level", () => {
@@ -36,7 +37,7 @@ describe("level XP on screen", () => {
     expect(levelParts(level).map((part) => [part.label, part.xp])).toEqual([
       ["Work", 0],
       ["Achievements", 35],
-      ["Games", 20],
+      ["Games, half of 40", 20],
     ]);
     expect(toNextLevel(levelXpFrom({ work: 10_000_000, achievements: 0, games: 0 }))).toBe("Top level");
   });
@@ -52,8 +53,11 @@ describe("level XP on screen", () => {
     expect(renderToStaticMarkup(<GameXpNote xp={null} pay={null} />)).toBe("");
     expect(renderToStaticMarkup(<GameXpNote />)).toBe("");
     const intro = text(renderToStaticMarkup(<GameXpIntro />));
-    expect(intro).toContain("2 to 6 XP for a win, 1 for finishing without one. Every daily game counts, every day.");
-    expect(intro).not.toMatch(/a week|limit|up to/i);
+    expect(intro).toContain("2 to 6 XP for a win, 1 for finishing without one. There is no daily limit");
+    expect(intro).toContain("Game XP counts toward your level, and 10 game XP make 1 coin.");
+    const halved = text(renderToStaticMarkup(<GameXpIntro rates={{ work: 6, games: 40 }} />));
+    expect(halved).toContain("Half of your game XP counts toward your level, and 40 game XP make 1 coin.");
+    expect(intro).not.toMatch(/a week|up to/i);
   });
 
   test("the leaderboard keeps ranking work XP and puts the viewer's level under their line", () => {
@@ -73,7 +77,7 @@ describe("level XP on screen", () => {
       renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
     const shown = text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" level={level} />));
     expect(shown).toContain("Boards rank work XP only");
-    expect(shown).toContain("level 3 with 55 level XP");
+    expect(shown).toContain("level 5 with 55 level XP");
     expect(text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" />))).not.toContain("level XP");
   });
 });

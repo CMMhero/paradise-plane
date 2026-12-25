@@ -103,6 +103,11 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   w("face_mask:lace", "rare", "Lace mask"),
   w("face_mask:sequin", "epic", "Sequin mask"),
   w("face_mask:equaliser", "legendary", "Equaliser mask"),
+  // Wardrobe: v2.48.
+  w("hair:jasmine-braid", "epic", "Jasmine braid"),
+  w("outfit:songket", "epic", "Songket"),
+  w("outfit:gatotkaca", "legendary", "Gatotkaca armour"),
+  w("hat:gatotkaca-crown", "legendary", "Gatotkaca crown"),
 
   // Gadget: inventory items.
   g("item:spinning-top", "common", "Spinning top"),
@@ -129,6 +134,23 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   g("pet:phoenix", "legendary", "Phoenix"),
   g("pet:forklift", "rare", "Mini forklift"),
   g("pet:paradise-bird", "epic", "Bird of paradise"),
+  g("pet:robot-vacuum", "uncommon", "Robot vacuum"),
+  g("pet:sugar-glider", "rare", "Sugar glider"),
+  g("pet:chameleon", "rare", "Chameleon"),
+  g("pet:tarsier", "epic", "Tarsier"),
+  g("pet:octopus", "legendary", "Octopus"),
+  g("pet:koala", "uncommon", "Koala"),
+  g("pet:flamingo", "uncommon", "Flamingo"),
+  g("pet:kangaroo", "rare", "Kangaroo"),
+  g("pet:sloth", "rare", "Sloth"),
+  g("pet:peacock", "epic", "Peacock"),
+  g("pet:fireflies", "uncommon", "Fireflies"),
+  g("pet:ufo", "rare", "UFO"),
+  g("pet:unicorn", "epic", "Unicorn"),
+  g("pet:fairy", "epic", "Fairy"),
+  g("pet:nine-tailed-fox", "epic", "Nine-tailed fox"),
+  g("pet:pegasus", "legendary", "Pegasus"),
+  g("pet:kraken", "legendary", "Kraken"),
 
   // Style: avatar borders.
   s("border:vines", "common", "Ivy vines"),
@@ -186,6 +208,14 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   s("arrival:beam", "uncommon", "Beam down"),
   s("arrival:fireworks", "epic", "Fireworks"),
   s("arrival:portal", "legendary", "Portal"),
+  // Style: auras and arrival effects (v2.48).
+  s("aura:ribbon", "uncommon", "Silk ribbon"),
+  s("aura:weldarc", "rare", "Weld arc"),
+  s("aura:koi", "legendary", "Koi pond"),
+  s("arrival:balloons", "common", "Balloon ride"),
+  s("arrival:blueprint", "uncommon", "Drawn to scale"),
+  s("arrival:glitch", "rare", "Glitch in"),
+  s("arrival:weld", "epic", "Welded up"),
 ];
 
 const BY_KEY = new Map(PACK_ITEMS.map((item) => [item.key, item]));

@@ -233,6 +233,20 @@ export const GARAGE_BLOCKS = [
   { x: 40, y: 800, w: 880, h: 100 },
 ] as const;
 
+/** What stands in the garage's working corners (lobby-garage.ts): chargers, cars, the lift, a tool cart. */
+const GARAGE_CORNERS = [
+  // Charging: the post and the electric car.
+  { x: 335, y: 388, w: 22, h: 14 },
+  { x: 384, y: 340, w: 172, h: 66 },
+  // Wash bay: the pressure washer; the car with the splash screen close behind it.
+  { x: 322, y: 676, w: 36, h: 18 },
+  { x: 386, y: 602, w: 214, h: 94 },
+  // Repair bay: the lift's post, the lift with room over it for a raised car, the oil drain and the tool cart.
+  { x: 702, y: 680, w: 20, h: 14 },
+  { x: 746, y: 572, w: 196, h: 124 },
+  { x: 944, y: 618, w: 36, h: 76 },
+] as const;
+
 export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
   {
     id: "pantry",
@@ -248,15 +262,14 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     // On Level 2, off the lounge's left wall.
     doors: [bottomDoor("lounge", { x: 400, w: 160 }, PANTRY_WALK.maxY)],
     seats: [...tableOfFour("table-a-", 330, 370), ...tableOfFour("table-b-", 630, 370)],
-    areas: [
-      { id: "counter", name: "Counter", emoji: "☕", x: 40, y: 104, w: 640, h: 110, link: null },
-      { id: "tables", name: "Tables", emoji: "🍽️", x: 220, y: 270, w: 520, h: 200, link: null },
-    ],
+    areas: [],
     objects: [
       ...paperStackObjects("pantry"),
       { id: "coffee", kind: "coffee", x: 84, y: 54, w: 56, h: 60, stand: { x: 112, y: 176 } },
       // v2.47: the filter took the bottle cooler's gap between the counters; the coolers stay in the rest area and the gym.
       { id: "filter", kind: "filter", x: 202, y: 44, w: 44, h: 104, stand: { x: 222, y: 180 } },
+      // The fridge the room's decor paints: an apple for whoever opens it, only for show (plaza-ui act-things.ts).
+      thing("prop", "fridge", "Fridge", [440, 20, 64, 128], { x: 472, y: 184 }),
       { id: "microwave", kind: "microwave", x: 300, y: 70, w: 68, h: 42, stand: { x: 334, y: 176 } },
       // On the counter right of the sink, under the cabinets.
       { id: "espresso", kind: "espresso", x: 624, y: 47, w: 72, h: 58, stand: { x: 660, y: 176 } },
@@ -296,11 +309,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       ...seatRow("sofa-", "sofa", "down", 560, [140, 196, 252]),
       ...seatRow("beanbag-", "sofa", "down", 452, [530, 640]),
     ],
-    areas: [
-      { id: "beds", name: "Nap beds", emoji: "🛏️", x: 60, y: 140, w: 680, h: 160, link: null },
-      { id: "hammocks", name: "Hammocks", emoji: "🌴", x: 846, y: 204, w: 188, h: 296, link: null },
-      { id: "sofas", name: "Sofas", emoji: "🛋️", x: 76, y: 500, w: 240, h: 136, link: null },
-    ],
+    areas: [],
     objects: [
       liftAt(920, REST_WALK.minY),
       { id: "water", kind: "water", x: 1000, y: 44, w: 44, h: 104, stand: { x: 1022, y: 180 } },
@@ -337,12 +346,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       { id: "bench-e", x: 1086, y: 800, kind: "bench", facing: "left" },
       ...GOLF_SEATS,
     ],
-    areas: [
-      { id: "pond", name: "Pond", emoji: "🪷", x: 580, y: 330, w: 360, h: 330, link: null },
-      { id: "picnic", name: "Picnic table", emoji: "🧺", x: 1100, y: 190, w: 220, h: 180, link: null },
-      { id: "grove", name: "Hammock grove", emoji: "🌴", x: 200, y: 150, w: 260, h: 200, link: null },
-      { id: "flowers", name: "Flower beds", emoji: "🌷", x: 400, y: 760, w: 640, h: 140, link: null },
-    ],
+    areas: [],
     objects: [
       {
         id: "fountain",
@@ -418,10 +422,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         seatRow("breakout-", "sofa", "down", 700, [1168, 1228]),
       ),
     areas: [
-      { id: "screens", name: "Wall screens", emoji: "📺", x: 340, y: 110, w: 552, h: 90, link: null },
       {
         id: "desks",
-        name: "Desks",
         emoji: "🍅",
         x: 270,
         y: 200,
@@ -522,10 +524,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         seatRow(`row-${"abcd"[row]}`, "chair", "up", y, [420, 500, 580, 700, 780, 860]),
       ),
     ],
-    areas: [
-      { id: "stage", name: "Stage", emoji: "🎤", x: 290, y: 112, w: 700, h: 166, link: null },
-      { id: "seats", name: "Seats", emoji: "🪑", x: 380, y: 310, w: 540, h: 380, link: null },
-    ],
+    areas: [],
     objects: [
       {
         id: "projector",
@@ -606,10 +605,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     ],
     // Against the pallets, looking out over the floor (v2.43: facing the room, not a rack's back).
     seats: seatRow("bench-", "bench", "down", 900, [180, 260]),
-    areas: [
-      { id: "racks", name: "Racks", emoji: "📦", x: 340, y: 230, w: 940, h: 520, link: null },
-      { id: "bay", name: "Loading bay", emoji: "🚚", x: 1300, y: 720, w: 260, h: 260, link: null },
-    ],
+    areas: [],
     objects: [
       // Beside the door in from the lobby: its light strip is over that door (plaza-ui world-machines.ts).
       { id: "fingerprint", kind: "fingerprint", x: 50, y: 46, w: 22, h: 32, stand: { x: 61, y: 172 } },
@@ -661,10 +657,10 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     id: "garage",
     name: "Garage",
     emoji: "🚚",
-    blurb: "The yard behind the warehouse: delivery trucks, the pickup, the van and the forklift at work.",
+    blurb: "The yard behind the warehouse: trucks at work, a car to charge, one to wash and one up on the lift.",
     capacity: 32,
-    // 2: v2.43 moved seats or added blocks.
-    layout: 2,
+    // 3: v2.48 added the charging, wash and repair bays.
+    layout: 3,
     size: { width: 1600, height: 960 },
     walk: GARAGE_WALK,
     spawn: { x: 200, y: 210, w: 120, h: 40 },
@@ -673,11 +669,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     doors: [topDoor("hallway", 260, GARAGE_WALK.minY), sideDoor("warehouse", "left", GARAGE_WALK, 400)],
     // Backs to the parking bays, watching the yard (v2.43).
     seats: seatRow("bench-", "bench", "down", 400, [620, 720]),
-    areas: [
-      { id: "dock", name: "Loading dock", emoji: "🚚", x: 40, y: 700, w: 480, h: 220, link: null },
-      { id: "bays", name: "Parking bays", emoji: "🅿️", x: 500, y: 130, w: 880, h: 160, link: null },
-      { id: "workshop", name: "Workshop", emoji: "🔧", x: 1400, y: 120, w: 166, h: 150, link: null },
-    ],
+    areas: [],
     objects: [
       {
         // Today's deliveries: the same timetable the trucks drive (plaza-ui vehicles.ts).
@@ -695,8 +687,12 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       // By the door in: the workshop wall is the pegboard's.
       wallClock("clock", 90, 50, 172),
       lightSwitch(150, { x: 150, y: 172 }),
+      // The working corners (lobby-garage.ts); the box is the whole bay, so a tap on the car works too.
+      { id: "charger", kind: "evcharger", x: 330, y: 330, w: 230, h: 76, stand: { x: 338, y: 420 } },
+      { id: "carwash", kind: "carwash", x: 320, y: 616, w: 270, h: 80, stand: { x: 336, y: 712 } },
+      { id: "carlift", kind: "carlift", x: 698, y: 616, w: 244, h: 80, stand: { x: 694, y: 710 } },
     ],
-    blocks: GARAGE_BLOCKS,
+    blocks: [...GARAGE_CORNERS, ...GARAGE_BLOCKS],
     pomodoro: false,
   },
   {
@@ -714,12 +710,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     doors: [sideDoor("rest", "right", GYM_WALK, 400)],
     // In front of the lockers, facing the room (v2.43).
     seats: seatRow("bench-", "bench", "down", 730, [1056, 1176]),
-    areas: [
-      { id: "cardio", name: "Cardio", emoji: "🏃", x: 360, y: 110, w: 530, h: 130, link: null },
-      { id: "weights", name: "Weights", emoji: "🏋️", x: 80, y: 260, w: 900, h: 190, link: null },
-      { id: "stretch", name: "Stretch mats", emoji: "🧘", x: 100, y: 520, w: 360, h: 190, link: null },
-      { id: "lockers", name: "Lockers", emoji: "🔐", x: 976, y: 530, w: 270, h: 230, link: null },
-    ],
+    areas: [],
     objects: [
       thing("tv", "tv", "Gym TV", [104, 9, 134, 80], { x: 171, y: 172 }, "tv-gym"),
       {
@@ -765,7 +756,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       ...MEETING_CHAIRS.map((y, i): Seat => ({ id: `north-${i + 1}`, x: 342, y, kind: "chair", facing: "right" })),
       ...MEETING_CHAIRS.map((y, i): Seat => ({ id: `south-${i + 1}`, x: 554, y, kind: "chair", facing: "left" })),
     ],
-    areas: [{ id: "table", name: "Meeting table", emoji: "🤝", x: 280, y: 196, w: 336, h: 376, link: null }],
+    areas: [],
     objects: [
       ...paperStackObjects("meeting"),
       {

@@ -5,6 +5,8 @@ import { apiFetch } from "../../lib/api-client";
 /** The Wrapped API (`apps/server/src/modules/wrapped`). */
 
 export const WRAPPED_STATUS_KEY = ["wrapped", "status"] as const;
+/** Watching or saving a Wrapped puts its role on the profile (`features/profiles/profiles-api.ts`). */
+const PROFILE_VIEWS_KEY = ["profiles", "view"] as const;
 const meKey = (year: number | undefined, as: string | undefined) => ["wrapped", "me", year ?? "current", as ?? "self"];
 
 async function getJson<T>(path: string, parse: (body: unknown) => T): Promise<T> {
@@ -71,7 +73,10 @@ export function useSaveWrapped() {
       const body = (await response.json()) as { saved_at: string; stats: unknown };
       return { saved_at: body.saved_at, stats: WrappedStats.parse(body.stats) };
     },
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["wrapped"] }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["wrapped"] });
+      void client.invalidateQueries({ queryKey: PROFILE_VIEWS_KEY });
+    },
   });
 }
 
@@ -83,6 +88,9 @@ export function useMarkWatched() {
       const response = await postJson("/wrapped/me/watched", { year });
       if (!response.ok && response.status !== 409) throw new Error(`watched returned ${response.status}`);
     },
-    onSuccess: () => void client.invalidateQueries({ queryKey: WRAPPED_STATUS_KEY }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: WRAPPED_STATUS_KEY });
+      void client.invalidateQueries({ queryKey: PROFILE_VIEWS_KEY });
+    },
   });
 }

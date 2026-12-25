@@ -1,7 +1,10 @@
-import { objectKind, type ObjectUse, type RoomObject } from "@plaza/contracts";
+import { objectKind, TOUCH_SEED, type ObjectUse, type RoomObject } from "@plaza/contracts";
+import { actById, actFace, startAct } from "./act";
+import { actOf } from "./act-things";
 import { easeOutCubic, lerp, smoothstep } from "./procedural";
 import { claimStation, stationOf, type Station } from "./stations";
-import { sendPlay } from "./world-play";
+import { anchor, hasHand } from "./prop-anchors";
+import { playFrame, sendPlay } from "./world-play";
 
 /**
  * Hands on things. When someone uses an object (the coffee machine, a switch, the printer, the candy
@@ -9,7 +12,9 @@ import { sendPlay } from "./world-play";
  * starts it is what the room already hears: a server `use`, or a `prop` play (which may be
  * `TOUCH_ONLY`, for things whose effect is private). `lobby-page.tsx` starts your own at once.
  *
- * A gesture is a few keyframes: where the hand is, from the object's corner, at which moment.
+ * What the body does there is an act (act-things.ts); this only walks them up and back. The machines that stay
+ * with the older gestures (a few keyframes: where the hand is, from the object's corner, at which moment) are
+ * those a server use runs, and the ones that sit or bend for it.
  */
 
 type Point = { x: number; y: number };
@@ -36,7 +41,7 @@ type Gesture = {
 };
 
 /** The prop play that only moves a hand on other screens (contracts lobby-props.ts `seed`). */
-export const TOUCH_ONLY = "touch";
+export const TOUCH_ONLY = TOUCH_SEED;
 
 const MOUTH: Pick<Key, "x" | "y" | "self"> = { x: 5, y: -9, self: true };
 const GESTURES: Record<string, (o: RoomObject) => Gesture> = {
@@ -78,41 +83,6 @@ const GESTURES: Record<string, (o: RoomObject) => Gesture> = {
       { t: 1_900, ...MOUTH },
     ],
   }),
-  "toggle:lights": tap,
-  "toggle:blinds": ({ w, h }) => ({
-    ms: 900,
-    keys: [
-      { t: 0, x: w - 4, y: h * 0.4 },
-      { t: 280, x: w - 4, y: h * 0.4 },
-      { t: 620, x: w - 4, y: h + 14, crouch: 1.5 },
-      { t: 900, x: w - 4, y: h + 14, crouch: 1.5 },
-    ],
-  }),
-  aquarium: ({ w }) => ({ ms: 1_300, keys: [{ t: 0, x: w * 0.6, y: 2 }], shake: 1.4 }),
-  "prop:fishtank": ({ w }) => ({ ms: 1_300, keys: [{ t: 0, x: w * 0.6, y: 2 }], shake: 1.4 }),
-  "prop:pondfeed": () => ({ ms: 1_000, keys: [{ t: 0, x: -14, y: 20 }], shake: 1.8, stay: true }),
-  "prop:dartboard": throwing,
-  "prop:planes": throwing,
-  "prop:sanitizer": gel,
-  "prop:sanitizerstand": gel,
-  "prop:candyjar": ({ w }) => ({
-    ms: 1_150,
-    keys: [
-      { t: 0, x: w / 2, y: 2 },
-      { t: 480, x: w / 2, y: 5 },
-      { t: 780, ...MOUTH },
-      { t: 1_150, ...MOUTH },
-    ],
-  }),
-  "prop:firstaid": ({ w, h }) => ({
-    ms: 1_250,
-    keys: [
-      { t: 0, x: w * 0.7, y: h * 0.6 },
-      { t: 520, x: w * 0.5, y: h * 0.6 },
-      { t: 850, x: 8, y: -20, self: true },
-      { t: 1_250, x: 8, y: -20, self: true },
-    ],
-  }),
   "prop:locker": (o) => ({
     ms: 1_100,
     keys: [
@@ -120,10 +90,6 @@ const GESTURES: Record<string, (o: RoomObject) => Gesture> = {
       { t: 400, x: o.stand.x - o.x + 8, y: o.h * 0.72 },
       { t: 1_100, x: o.stand.x - o.x + 15, y: o.h * 0.74 },
     ],
-  }),
-  "prop:printer": ({ w, h }) => ({
-    ms: 750,
-    keys: [{ t: 0, x: w * 0.78, y: h * 0.34 }],
   }),
   "prop:filecabinet": ({ w, h }) => ({
     ms: 1_900,
@@ -163,39 +129,47 @@ const GESTURES: Record<string, (o: RoomObject) => Gesture> = {
 function tap({ w, h }: RoomObject): Gesture {
   return { ms: 420, keys: [{ t: 0, x: w / 2, y: h * 0.6 }] };
 }
-function gel({ w }: RoomObject): Gesture {
-  return {
-    ms: 1_300,
-    keys: [
-      { t: 0, x: w / 2, y: 24 },
-      { t: 420, x: w / 2, y: 24 },
-      { t: 700, x: 2, y: 1, self: true, both: true },
-      { t: 1_300, x: 2, y: 1, self: true, both: true },
-    ],
-    shake: 1.1,
-  };
-}
-function throwing(): Gesture {
-  return {
-    ms: 560,
-    stay: true,
-    keys: [
-      { t: 0, x: 16, y: -8, self: true },
-      { t: 150, x: 17, y: -4, self: true },
-      { t: 260, x: 15, y: -21, self: true },
-      { t: 560, x: 14, y: -12, self: true },
-    ],
-  };
-}
-
 const gestureOf = (o: RoomObject): Gesture => (GESTURES[`${o.kind}:${o.bind}`] ?? GESTURES[o.kind] ?? tap)(o);
 
 /** They step up to the thing at most this far from where they stand. */
-const STEP = 46;
+const STEP = 58;
 /** Nothing further than this is reached for: the hand only points to it. */
 const ARM = 2.4;
 /** They stand this far to the left of what the right hand does, so their head does not hide it. */
 const SIDE = 14.5;
+
+/** Where the hand of an act goes, or null for a thing that is only looked at: they stay where they are. */
+const reachOf = (o: RoomObject): Point | null => (hasHand(o) ? anchor(o, "hand") : null);
+const actStations = new Map<string, Station>();
+function actStation(id: string): Station {
+  let station = actStations.get(id);
+  if (station) return station;
+  station = {
+    spots: (o) => [o.stand],
+    mountMs: 260,
+    leaveMs: 300,
+    pose(p, s, _rig, b) {
+      const { object: o, from } = s;
+      const hand = b.still || actById(id)?.stay ? null : reachOf(o);
+      p.x = from.x;
+      p.y = from.y;
+      const above = o.y + o.h / 2 < from.y;
+      if (hand) {
+        // Beside what one hand does, so the head does not hide it; square to it for two.
+        const side = actById(id)?.side ?? SIDE;
+        const dx = hand.x - side - from.x;
+        const dy = (above ? Math.max(hand.y + 16, o.y + o.h - 14) : o.y - 18) - from.y;
+        const k = Math.min(1, STEP / Math.max(1, Math.hypot(dx, dy)));
+        p.x += dx * k;
+        p.y += dy * k;
+      }
+      // Hands, head and trunk are the act's (lobby-draw.ts `stepAct`); it also turns them round to us.
+      p.facing = actFace(s.sub) ?? (above ? "up" : "down");
+    },
+  };
+  actStations.set(id, station);
+  return station;
+}
 
 /** A touch as a station of its own per kind of object: `since` runs the keyframes. */
 const stations = new Map<string, Station>();
@@ -272,16 +246,25 @@ const touchStation = (kind: string): Station => {
 
 /** Too big to have one place to touch (a rack, the reception desk) unless it has a gesture of its own. */
 const touchable = (o: RoomObject): boolean =>
-  `${o.kind}:${o.bind}` in GESTURES || o.kind in GESTURES || ((o.kind === "prop" || o.kind === "toggle") && o.w <= 80);
+  actOf(o) !== null ||
+  `${o.kind}:${o.bind}` in GESTURES ||
+  o.kind in GESTURES ||
+  ((o.kind === "prop" || o.kind === "toggle") && o.w <= 80);
 
 const touchedAt = new Map<string, number>();
 /** How long ago anyone last touched the thing `id` (running water at the taps), ms. */
 export const sinceTouch = (id: string, now: number): number => now - (touchedAt.get(id) ?? -Infinity);
 
 /** `sub` put a hand on `object` just now. Machines you get on and tables have poses of their own. */
-export function noteTouch(sub: string, object: RoomObject, now: number) {
+export function noteTouch(sub: string, object: RoomObject, now: number, seed = String(now)) {
   if (stationOf(object) || !touchable(object)) return;
   touchedAt.set(object.id, now);
+  const id = actOf(object);
+  const act = id && actById(id);
+  if (id && act) {
+    startAct(sub, id, now, { object, room: playFrame()?.room ?? null, seed });
+    return claimStation(sub, object.id, now + act.ms, actStation(id));
+  }
   claimStation(sub, object.id, now + gestureOf(object).ms, touchStation(`${object.kind}:${object.bind ?? ""}`));
 }
 
@@ -292,7 +275,8 @@ export function noteTouch(sub: string, object: RoomObject, now: number) {
 export function touchOwn(object: RoomObject, you: string | null, now: number) {
   if (!you || objectKind(object.kind).mode !== "local" || stationOf(object) || !touchable(object)) return;
   noteTouch(you, object, now);
-  if (object.kind === "prop" && !shared.has(`prop:${object.bind}`))
+  // Screens, racks and the lift too: older servers drop those without a word.
+  if (object.kind !== "prop" || !shared.has(`prop:${object.bind}`))
     sendPlay({ kind: "prop", object: object.id, seed: TOUCH_ONLY });
 }
 /** Props whose plays go to the room already, by key (prop-relay.ts fills it as replays are plugged in). */

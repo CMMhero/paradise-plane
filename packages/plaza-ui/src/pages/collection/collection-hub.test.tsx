@@ -66,6 +66,9 @@ describe("collection hub", () => {
     expect(out).toMatch(/Avatar borders.*1\/3/);
     expect(out).toContain("Worn");
     expect(out).toContain("Locked");
+    // What is worn says so on its picture, and only that one.
+    expect(out.match(/data-testid="wearing-mark"/g)).toHaveLength(1);
+    expect(out.match(/data-worn="true"/g)).toHaveLength(1);
     // Requirements, season labels and the kept-from-before mark belong to the detail dialog, not the tile.
     expect(out).not.toContain("Locked: Level 12");
     expect(out).not.toContain("Kept from before");

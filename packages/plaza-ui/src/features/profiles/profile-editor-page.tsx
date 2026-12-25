@@ -21,6 +21,7 @@ import {
   type OwnProfile,
   type ProfileBanner,
   type ProfileLink,
+  type ProfileRoleShare,
   type ProfileTheme,
   type ProfileView,
 } from "@plaza/contracts";
@@ -46,6 +47,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import { Slider } from "../../components/ui/slider";
+import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { Hint } from "../../components/ui/tooltip";
@@ -510,6 +512,33 @@ function ThemeControls({
   );
 }
 
+/** Who sees the Wrapped role in the header. Colleagues do unless it is off; the public page only when asked. */
+function RoleControls({ draft, patch }: { draft: ProfileSettings; patch: (value: Partial<ProfileSettings>) => void }) {
+  const id = useId();
+  const share = draft.theme.role ?? "colleagues";
+  const set = (role: ProfileRoleShare) => patch({ theme: { ...draft.theme, role } });
+  return (
+    <fieldset className="flex flex-col gap-3" aria-describedby={`${id}-hint`}>
+      <legend className="sr-only">Wrapped role</legend>
+      <p id={`${id}-hint`} className="text-12 text-secondary">
+        The role from your newest Wrapped, beside your name. Nobody sees it before you have watched that Wrapped.
+      </p>
+      <Label className="text-14 leading-normal font-regular">
+        <Switch checked={share !== "off"} onCheckedChange={(on) => set(on ? "colleagues" : "off")} />
+        Show my Wrapped role on my profile
+      </Label>
+      <Label className="text-14 leading-normal font-regular">
+        <Switch
+          checked={share === "public"}
+          disabled={share === "off"}
+          onCheckedChange={(on) => set(on ? "public" : "colleagues")}
+        />
+        Show it on my public page too
+      </Label>
+    </fieldset>
+  );
+}
+
 /** Text and look. The submit button lives in the editor's save bar (`form` attribute), so Enter in a field saves. */
 function SettingsForm({
   formId,
@@ -569,6 +598,9 @@ function SettingsForm({
       </EditorCard>
       <EditorCard title="Look">
         <ThemeControls draft={draft} patch={patch} coverAvailable={view.cover_url !== null} />
+      </EditorCard>
+      <EditorCard title="Wrapped role">
+        <RoleControls draft={draft} patch={patch} />
       </EditorCard>
     </form>
   );

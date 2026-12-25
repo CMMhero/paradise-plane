@@ -14,6 +14,7 @@ import { alpha, ball, lighten, lum, shade } from "./figure-kit";
 import { PACK_BROWS, PACK_CHEEKS, PACK_EYES, PACK_HAIR, PACK_MOUTHS } from "./figure-head-packs";
 import { MORE_HAIR } from "./figure-more";
 import { LOOK46_HAIR } from "./figure-more-looks";
+import { OFFICE_BROWS, OFFICE_CHEEKS, OFFICE_EYES, OFFICE_HAIR, OFFICE_MOUTHS, officeBeards } from "./figure-office";
 
 /**
  * The head's own parts for the character model (`figure-draw.ts`): hair, the drawn face (eyes,
@@ -76,6 +77,8 @@ export type Hair = {
   hang: CanvasGradient | string;
   /** Soft shadow the hair throws on the skin. */
   shadow: string;
+  /** The skin under it, where a style shows the scalp. */
+  skin: string;
 };
 
 type Texture = "straight" | "wavy" | "curly" | "coily" | "buzz" | "locs" | "rows" | "slick";
@@ -394,6 +397,9 @@ function rows(c: Ctx, h: Hair, fromBehind: boolean) {
   }
 }
 
+/** Where the partings of a crest start, seen head on or from behind. */
+const crestRoot = (view: "front" | "side" | "back") => (view === "back" ? 0.2 : -0.6);
+
 /** Where the hanging locks part at their tips, across the hair's width (0 one side, 1 the other). */
 const HANG_TIPS = [0.3, 0.52, 0.72] as const;
 const HANG_TIPS_FRONT = [0.12, 0.88] as const;
@@ -575,36 +581,46 @@ const HAIRLINE_SHORT = sym(0.97, 0.06, 0.88, -0.26, 0.66, -0.4, 0.44, -0.38, 0.2
 const SLEEK = sym(0.96, 0.02, 0.82, -0.36, 0.55, -0.55, 0.26, -0.62, 0, -0.62);
 const HIGH = sym(0.95, -0.06, 0.76, -0.46, 0.45, -0.64, 0.15, -0.7, 0, -0.7);
 
-/** A plait laid over the crown from ear to ear. */
+/** A plait laid over the crown from ear to ear: fat strands crossing left over right, each lit on its upper side. */
 function haloBraid(c: Ctx, h: Hair) {
   const { r } = h;
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI * (1.02 + (i / 10) * 0.96);
+  const n = 12;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI * (1.03 + (i / n) * 0.94);
+    const s = i % 2 ? 1 : -1;
+    // Fattest over the crown, tucked away thin behind the ears.
+    const k = r * (0.8 + 0.3 * Math.sin((i / n) * Math.PI));
     c.save();
-    c.translate(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
-    c.rotate(a + Math.PI / 2 + (i % 2 ? 0.55 : -0.55));
+    c.translate(Math.cos(a) * r * 0.99, Math.sin(a) * r * 0.99);
+    c.rotate(a + Math.PI / 2 + s * 0.5);
     c.beginPath();
-    c.ellipse(0, 0, r * 0.2, r * 0.12, 0, 0, TAU);
-    c.fillStyle = i % 2 ? h.base : h.light;
+    c.ellipse(0, 0, k * 0.27, k * 0.165, 0, 0, TAU);
+    c.fillStyle = shade(h.base, -0.12);
     c.fill();
-    c.strokeStyle = h.deep;
-    c.lineWidth = 0.6;
-    c.stroke();
+    c.beginPath();
+    c.ellipse(-k * 0.02, -k * 0.03, k * 0.235, k * 0.125, 0, 0, TAU);
+    c.fillStyle = i % 2 ? h.fill : h.tone;
+    c.fill();
+    c.beginPath();
+    c.ellipse(-k * 0.06, -k * 0.07, k * 0.1, k * 0.03, 0, 0, TAU);
+    c.fillStyle = alpha(h.sheen, 0.45);
+    c.fill();
     c.restore();
   }
 }
 
-/** A row of short upright strands from `x0` to `x1`. */
+/** Cropped ends: short tapered tufts of shade from `x0` to `x1`, so a brush of hair is not a plain block. */
 function bristles(c: Ctx, h: Hair, x0: number, x1: number, y: number, len: number) {
-  c.strokeStyle = alpha(h.sheen, 0.7);
-  c.lineWidth = 0.7;
+  c.fillStyle = h.lock;
   c.beginPath();
   for (let i = 0; i <= 6; i++) {
     const x = x0 + ((x1 - x0) * i) / 6;
-    c.moveTo(x, y + (i % 2) * len * 0.4);
-    c.lineTo(x + len * 0.15, y - len + (i % 2) * len * 0.4);
+    const foot = y + len * (i % 2 ? 0.9 : 0.4);
+    c.moveTo(x, y - len);
+    c.quadraticCurveTo(x + len * 0.55, y - len * 0.2, x + len * 0.1, foot);
+    c.quadraticCurveTo(x - len * 0.05, y - len * 0.3, x, y - len);
   }
-  c.stroke();
+  c.fill();
 }
 
 /** A piece laid over the skull cap, seen from every side (the cap would otherwise hide it). */
@@ -632,7 +648,7 @@ export function inHeadUnits(c: Ctx, h: Hair, draw: (view: "front" | "side" | "ba
   c.restore();
 }
 
-/** Fills the current path (in head radii) as hair, with the usual rim. */
+/** Fills the current path (in head radii) as hair. No rim: no other hair or hat has one. */
 export function fillHair(c: Ctx, h: Hair) {
   c.closePath();
   c.save();
@@ -640,28 +656,30 @@ export function fillHair(c: Ctx, h: Hair) {
   c.fillStyle = h.fill;
   c.fill();
   c.restore();
-  c.strokeStyle = alpha(h.deep, 0.6);
-  c.lineWidth = 0.7 / h.r;
-  c.stroke();
 }
 
-/** Lit strands are left out of the chunky cel look; the styles still name them. */
+/**
+ * Where a cut parts into locks: each curve (from, control, to, in head radii) is a tapered wedge of shade, wide in
+ * its middle and gone at both ends, with a lit edge on the light's side. Without them a crop is one plain block.
+ */
 export function combLines(
   c: Ctx,
   h: Hair,
   ...curves: readonly (readonly [number, number, number, number, number, number])[]
 ) {
-  if (CHUNKY) return;
-  c.strokeStyle = alpha(h.sheen, 0.6);
-  c.lineWidth = 0.06;
-  c.lineCap = "round";
-  for (const [x0, y0, cx, cy, x1, y1] of curves) {
+  for (const [fill, shift, wide] of [
+    [alpha(h.sheen, 0.2), -0.07, 0.075],
+    [h.lock, 0, 0.06],
+  ] as const) {
+    c.fillStyle = fill;
     c.beginPath();
-    c.moveTo(x0, y0);
-    c.quadraticCurveTo(cx, cy, x1, y1);
-    c.stroke();
+    for (const [x0, y0, cx, cy, x1, y1] of curves) {
+      c.moveTo(x0 + shift, y0);
+      c.quadraticCurveTo(cx + shift - wide, cy, x1 + shift, y1);
+      c.quadraticCurveTo(cx + shift + wide, cy, x0 + shift, y0);
+    }
+    c.fill();
   }
-  c.lineCap = "butt";
 }
 
 /** Small round curls packed into one mass: the outline is the outer arc of each. */
@@ -744,7 +762,14 @@ function lineUp(c: Ctx, h: Hair) {
       c.lineTo(-0.5, 0.32);
     }
     fillHair(c, h);
-    combLines(c, h, [-0.6, -0.86, 0, -1.04, 0.6, -0.86]);
+    if (view !== "back")
+      combLines(
+        c,
+        h,
+        [-0.5, -0.7, -0.52, -0.9, -0.36, -1.04],
+        [-0.1, -0.7, -0.1, -0.9, 0, -1.08],
+        [0.32, -0.7, 0.36, -0.88, 0.36, -1.02],
+      );
   });
 }
 
@@ -800,23 +825,20 @@ function fauxHawk(c: Ctx, h: Hair) {
       c.bezierCurveTo(-0.95, -0.55, -0.5, -0.92, 0.1, -0.94);
       c.quadraticCurveTo(0.55, -0.92, 0.88, -0.56);
     } else {
-      // Head on (or from behind) the ridge is a narrow crest down the middle.
-      const foot = view === "back" ? 0.42 : -0.58;
-      c.moveTo(view === "back" ? -0.3 : -0.22, foot);
-      for (const [x, y] of [
-        [-0.42, -0.85],
-        [-0.34, -1.2],
-        [-0.42, -1.4],
-        [-0.14, -1.34],
-        [0, -1.66],
-        [0.14, -1.34],
-        [0.42, -1.4],
-        [0.34, -1.2],
-        [0.42, -0.85],
-        [view === "back" ? 0.3 : 0.22, foot],
-      ] as const)
-        c.lineTo(x, y);
-      c.quadraticCurveTo(0, foot + 0.14, view === "back" ? -0.3 : -0.22, foot);
+      // Head on (or from behind) the ridge is a crest of curved tufts, leaning in to its peak and fading into the crop.
+      const foot = view === "back" ? 0.42 : -0.5;
+      c.moveTo(-0.44, foot - 0.12);
+      c.quadraticCurveTo(-0.62, -0.86, -0.66, -1.24);
+      c.quadraticCurveTo(-0.46, -1.2, -0.38, -1.12);
+      c.quadraticCurveTo(-0.4, -1.4, -0.3, -1.6);
+      c.quadraticCurveTo(-0.14, -1.5, -0.08, -1.38);
+      c.quadraticCurveTo(0, -1.62, 0.2, -1.78);
+      c.quadraticCurveTo(0.24, -1.52, 0.24, -1.38);
+      c.quadraticCurveTo(0.38, -1.44, 0.54, -1.42);
+      c.quadraticCurveTo(0.46, -1.24, 0.46, -1.1);
+      c.quadraticCurveTo(0.58, -1.1, 0.7, -1.02);
+      c.quadraticCurveTo(0.6, -0.8, 0.44, foot - 0.12);
+      c.quadraticCurveTo(0, foot + 0.12, -0.44, foot - 0.12);
     }
     fillHair(c, h);
     if (view === "side") {
@@ -827,7 +849,14 @@ function fauxHawk(c: Ctx, h: Hair) {
         [0.1, -1.04, 0.2, -1.24, 0.38, -1.34],
         [-0.4, -0.96, -0.36, -1.14, -0.22, -1.3],
       );
-    } else combLines(c, h, [-0.12, -0.75, -0.18, -1.1, -0.04, -1.4], [0.14, -0.75, 0.1, -1.0, 0.2, -1.2]);
+    } else
+      combLines(
+        c,
+        h,
+        [-0.2, -0.62, -0.32, -0.96, -0.26, -1.34],
+        [0.04, -0.6, 0, -1.0, 0.1, -1.46],
+        [0.26, -0.62, 0.32, -0.9, 0.36, -1.16],
+      );
   });
 }
 
@@ -849,10 +878,12 @@ function pompadour(c: Ctx, h: Hair) {
       c.bezierCurveTo(0.72, -1.58, 1.16, -0.8, 0.98, 0.2);
       c.quadraticCurveTo(0, 0.7, -0.98, 0.2);
     } else {
+      // The roll stands highest over one eye and falls away to the other side; the sides are combed flat.
       c.moveTo(-0.98, -0.1);
-      c.bezierCurveTo(-1.14, -0.75, -1.08, -1.4, -0.6, -1.55);
-      c.bezierCurveTo(-0.15, -1.76, 0.7, -1.74, 0.95, -1.32);
-      c.bezierCurveTo(1.12, -1.02, 1.1, -0.6, 0.98, -0.1);
+      c.bezierCurveTo(-1.08, -0.5, -1.06, -0.78, -0.94, -0.94);
+      c.bezierCurveTo(-1.12, -1.44, -0.5, -1.82, 0.12, -1.72);
+      c.bezierCurveTo(0.72, -1.64, 1.08, -1.32, 0.96, -0.92);
+      c.bezierCurveTo(1.06, -0.74, 1.08, -0.5, 0.98, -0.1);
       c.quadraticCurveTo(0.86, -0.56, 0.6, -0.62);
       c.quadraticCurveTo(0, -0.74, -0.6, -0.62);
       c.quadraticCurveTo(-0.86, -0.56, -0.98, -0.1);
@@ -878,9 +909,10 @@ function pompadour(c: Ctx, h: Hair) {
       combLines(
         c,
         h,
-        [-0.55, -0.7, -0.85, -1.4, -0.2, -1.5],
-        [-0.15, -0.76, -0.35, -1.4, 0.3, -1.5],
-        [0.3, -0.74, 0.25, -1.3, 0.7, -1.3],
+        [-0.62, -0.68, -0.98, -1.3, -0.3, -1.52],
+        [-0.2, -0.74, -0.56, -1.3, 0.16, -1.5],
+        [0.24, -0.74, 0, -1.2, 0.56, -1.36],
+        [0.62, -0.66, 0.5, -1.0, 0.86, -1.1],
       );
     }
   });
@@ -890,6 +922,7 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
   ...PACK_HAIR,
   ...MORE_HAIR,
   ...LOOK46_HAIR,
+  ...OFFICE_HAIR,
   buzz: {
     line: sym(0.95, -0.12, 0.78, -0.46, 0.4, -0.62, 0, -0.64),
     nape: 0.42,
@@ -994,38 +1027,56 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
     vol: 0.0,
     texture: "buzz",
     thin: true,
-    top(c, h) {
-      const { r } = h;
-      c.beginPath();
-      if (h.sideways) {
-        const s = h.side;
-        c.moveTo(s * r * 0.55, -r * 0.6);
-        c.quadraticCurveTo(s * r * 0.75, -r * 1.25, s * r * 0.4, -r * 1.55);
-        c.quadraticCurveTo(s * r * 0.2, -r * 1.2, 0, -r * 1.5);
-        c.quadraticCurveTo(-s * r * 0.15, -r * 1.15, -s * r * 0.45, -r * 1.38);
-        c.quadraticCurveTo(-s * r * 0.6, -r * 1.0, -s * r * 0.85, -r * 0.5);
-      } else if (h.facing === "up") {
-        c.roundRect(-r * 0.2, -r * 1.3, r * 0.4, r * 1.85, r * 0.2);
-      } else {
-        c.moveTo(-r * 0.24, -r * 0.55);
-        c.quadraticCurveTo(-r * 0.34, -r * 1.2, -r * 0.08, -r * 1.55);
-        c.quadraticCurveTo(r * 0.02, -r * 1.25, r * 0.1, -r * 1.5);
-        c.quadraticCurveTo(r * 0.34, -r * 1.15, r * 0.24, -r * 0.55);
-      }
-      c.closePath();
-      c.fillStyle = h.fill;
-      c.fill();
-      c.strokeStyle = alpha(h.deep, 0.5);
-      c.lineWidth = 0.7;
-      c.stroke();
-      c.strokeStyle = alpha(h.sheen, 0.7);
-      c.lineWidth = r * 0.06;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(-r * 0.06, -r * 0.7);
-      c.lineTo(-r * 0.12, -r * 1.25);
-      c.stroke();
-    },
+    ...overCap((c, h) => {
+      if (h.capped) return;
+      inHeadUnits(c, h, (view) => {
+        c.beginPath();
+        if (view === "side") {
+          // A fan of plumes from the forehead to the nape, raked back.
+          c.moveTo(0.72, -0.66);
+          c.quadraticCurveTo(0.98, -1.1, 0.78, -1.62);
+          c.quadraticCurveTo(0.56, -1.5, 0.44, -1.36);
+          c.quadraticCurveTo(0.44, -1.66, 0.2, -1.9);
+          c.quadraticCurveTo(0.04, -1.72, -0.04, -1.5);
+          c.quadraticCurveTo(-0.16, -1.74, -0.46, -1.84);
+          c.quadraticCurveTo(-0.5, -1.6, -0.48, -1.38);
+          c.quadraticCurveTo(-0.72, -1.5, -1.02, -1.46);
+          c.quadraticCurveTo(-0.96, -1.22, -0.84, -1.04);
+          c.quadraticCurveTo(-1.08, -1.02, -1.32, -0.86);
+          c.quadraticCurveTo(-1.16, -0.7, -1.02, -0.56);
+          c.quadraticCurveTo(-1.2, -0.42, -1.3, -0.16);
+          c.quadraticCurveTo(-1.08, -0.06, -0.92, 0.1);
+          c.bezierCurveTo(-0.92, -0.5, -0.5, -0.9, 0.72, -0.66);
+        } else {
+          const foot = view === "back" ? 0.5 : -0.46;
+          c.moveTo(-0.24, foot - 0.1);
+          c.bezierCurveTo(-0.36, -0.9, -0.42, -1.2, -0.38, -1.52);
+          c.quadraticCurveTo(-0.24, -1.5, -0.16, -1.42);
+          c.quadraticCurveTo(-0.14, -1.72, 0.06, -1.98);
+          c.quadraticCurveTo(0.18, -1.72, 0.18, -1.46);
+          c.quadraticCurveTo(0.28, -1.54, 0.4, -1.56);
+          c.bezierCurveTo(0.42, -1.2, 0.36, -0.9, 0.24, foot - 0.1);
+          c.quadraticCurveTo(0, foot + 0.16, -0.24, foot - 0.1);
+        }
+        fillHair(c, h);
+        if (view === "side")
+          combLines(
+            c,
+            h,
+            [0.4, -0.8, 0.5, -1.1, 0.42, -1.4],
+            [0.02, -0.84, 0.04, -1.2, -0.05, -1.54],
+            [-0.32, -0.78, -0.4, -1.1, -0.48, -1.4],
+            [-0.6, -0.62, -0.76, -0.84, -0.86, -1.06],
+          );
+        else
+          combLines(
+            c,
+            h,
+            [-0.1, crestRoot(view), -0.16, -1.0, -0.16, -1.46],
+            [0.12, crestRoot(view), 0.16, -1.0, 0.18, -1.5],
+          );
+      });
+    }),
   },
   fringe: {
     line: sym(0.98, 0.3, 0.9, -0.12, 0.78, -0.2, 0.55, -0.18, 0.4, -0.22, 0.2, -0.17, 0, -0.21),
@@ -1368,7 +1419,8 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
       c.moveTo(-r * 0.78, -r * 0.38);
       c.quadraticCurveTo(-r * 0.98, -r * 1.14, 0, -r * 1.12);
       c.quadraticCurveTo(r * 0.98, -r * 1.14, r * 0.78, -r * 0.38);
-      for (let i = 5; i >= -6; i--) c.lineTo(i * r * 0.13, -r * (i % 2 ? 0.52 : 0.4));
+      for (let i = 4; i >= -5; i--)
+        c.quadraticCurveTo((i + 0.75) * r * 0.156, -r * 0.3, i * r * 0.156, -r * (i % 2 ? 0.5 : 0.44));
       c.closePath();
       lockPaint(c, h);
       bristles(c, h, -r * 0.55, r * 0.55, -r * 0.72, r * 0.2);
@@ -1522,7 +1574,7 @@ const LOCS = [-0.95, -0.7, -0.45, -0.2, 0.05, 0.3, 0.55, 0.8, 1.0] as const;
 function lockPaint(c: Ctx, h: Hair) {
   c.fillStyle = h.fill;
   c.fill();
-  c.strokeStyle = alpha(h.deep, 0.5);
+  c.strokeStyle = alpha(h.deep, 0.22);
   c.lineWidth = 0.7;
   c.stroke();
 }
@@ -1564,6 +1616,7 @@ export function hairOf(
     fill,
     hang,
     shadow: alpha(shade(skin, -0.35), 0.35),
+    skin,
   };
 }
 
@@ -1715,6 +1768,7 @@ const BEARD_OVER_MOUTH: ReadonlySet<LobbyBeard> = new Set([
   "mutton-chops",
   "braided-beard",
   "wizard-beard",
+  "boxed",
 ]);
 
 /** Eyes drawn already shut or as lines: a blink would change nothing. */
@@ -1872,6 +1926,7 @@ export function inkLine(c: Ctx, colour: string, width: number, ...pts: number[])
 
 const EYES: Record<LobbyEyes, (c: Ctx, fc: Face, x: number, y: number, s: number, side: number) => void> = {
   ...PACK_EYES,
+  ...OFFICE_EYES,
   squint(c, fc, x, y, s, side) {
     inkLine(c, fc.ink, 1.3, x + side * s, y - s * 0.95, x - side * s * 0.8, y, x + side * s, y + s * 0.95);
   },
@@ -2065,6 +2120,7 @@ export function brow(
 
 const BROWS: Record<Exclude<LobbyBrows, "none">, (c: Ctx, fc: Face, x: number, y: number, side: number) => void> = {
   ...PACK_BROWS,
+  ...OFFICE_BROWS,
   // v2.45.
   block(c, fc, x, y, side) {
     inkLine(c, fc.brow, 2.2, x - side * fc.r * 0.15, y, x + side * fc.r * 0.15, y);
@@ -2281,6 +2337,7 @@ export function smileArc(c: Ctx, fc: Face, x: number, y: number, w: number, lw =
 
 const MOUTHS: Record<LobbyMouth, (c: Ctx, fc: Face, x: number, y: number, w: number) => void> = {
   ...PACK_MOUTHS,
+  ...OFFICE_MOUTHS,
   buck(c, fc, x, y, w) {
     smileArc(c, fc, x, y, w);
     c.fillStyle = WHITE;
@@ -2532,6 +2589,7 @@ function freckles(c: Ctx, fc: Face, x: number, y: number) {
 
 const CHEEKS: Record<Exclude<LobbyCheeks, "none">, Extra> = {
   ...PACK_CHEEKS,
+  ...OFFICE_CHEEKS,
   blush: { under: (c, fc, x, y) => blush(c, fc, x, y) },
   freckles: { under: (c, fc, x, y) => freckles(c, fc, x, y) },
   "blush-freckles": {
@@ -2742,6 +2800,7 @@ function chinPoint(c: Ctx, fc: Face, w: number, tip: number) {
 
 /** In the hair colour. */
 const BEARDS: Record<Exclude<LobbyBeard, "none">, (c: Ctx, fc: Face) => void> = {
+  ...officeBeards({ jaw: jawBeard, moustache: moustacheShape }),
   // v2.45.
   "van-dyke"(c, fc) {
     // A curled moustache, clear of a pointed chin beard.
@@ -2922,7 +2981,17 @@ const BEARDS: Record<Exclude<LobbyBeard, "none">, (c: Ctx, fc: Face) => void> = 
 };
 
 /** A passing expression from an emote (or sleep), shown on a drawn face. */
-export type FigureMood = "happy" | "laugh" | "surprised" | "sad" | "angry" | "sleep";
+export type FigureMood =
+  | "happy"
+  | "laugh"
+  | "surprised"
+  | "sad"
+  | "angry"
+  | "sleep"
+  /** A mouthful: the cheek full and the mouth shut, the jaw open, and how good it was. */
+  | "chew"
+  | "munch"
+  | "enjoy";
 
 /** The face parts a mood swaps in for a moment; the rest of the face stays the person's own. */
 function withMood(a: LobbyAvatar, mood: FigureMood): LobbyAvatar {
@@ -2939,6 +3008,12 @@ function withMood(a: LobbyAvatar, mood: FigureMood): LobbyAvatar {
       return { ...a, brows: "angry", mouth: "flat" };
     case "sleep":
       return { ...a, eyes: "calm", mouth: "flat" };
+    case "chew":
+      return { ...a, mouth: "flat" };
+    case "munch":
+      return { ...a, mouth: "oh" };
+    case "enjoy":
+      return { ...a, eyes: "happy", mouth: "smile" };
   }
 }
 
@@ -2967,6 +3042,20 @@ function frown(c: Ctx, fc: Face, x: number, y: number, w: number) {
   c.arc(x, y + w * 0.9, w * 0.8, Math.PI * 1.25, Math.PI * 1.75);
   c.stroke();
   c.lineCap = "butt";
+}
+
+/** A mouthful tucked in one cheek: a round bulge with its shade under it. */
+function fullCheek(c: Ctx, fc: Face, dx: number, r: number) {
+  const x = dx * 1.2 + (fc.dx < 0 ? -1 : 1) * r * 0.36;
+  const y = r * 0.47;
+  c.fillStyle = shade(fc.head, fc.deep ? -0.07 : -0.1);
+  c.beginPath();
+  c.ellipse(x + r * 0.02, y + r * 0.04, r * 0.2, r * 0.17, 0, 0, TAU);
+  c.fill();
+  c.fillStyle = shade(fc.head, 0.03);
+  c.beginPath();
+  c.ellipse(x - r * 0.02, y, r * 0.18, r * 0.145, 0, 0, TAU);
+  c.fill();
 }
 
 /** Everyday rosy cheeks: small flat pink ovals under the eyes, hard edged like the rest of the cel look. */
@@ -3002,6 +3091,7 @@ export function drawDrawnFace(c: Ctx, own: LobbyAvatar, fc: Face, mood: FigureMo
   if (a.brows !== "none") for (const side of SIDES) BROWS[a.brows](c, fc, eyeX(fc, side), r * BROW_Y, side);
   if (a.nose !== "none") NOSES[a.nose](c, fc, dx * 1.3, r * 0.24);
   else wedgeNose(c, fc, dx * 1.3, r * 0.22);
+  if (mood === "chew") fullCheek(c, fc, dx, r);
   if (mood === "sad") frown(c, fc, dx * 1.2, r * 0.5, r * 0.26);
   else MOUTHS[a.mouth](c, fc, dx * 1.2, r * 0.5, r * 0.26);
   if (extra?.over) for (const side of SIDES) extra.over(c, fc, eyeX(fc, side), r * 0.32, side);

@@ -88,7 +88,6 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
         sub: p.sub,
         name: p.name,
         avatar: look?.avatar ?? lobby.me?.avatar,
-        initials: look?.initials ?? p.name.slice(0, 2).toUpperCase(),
         pose: p.pose,
         expression: p.expression,
       };

@@ -27,6 +27,7 @@ vi.mock("./inventory-api", () => ({
   useCarry: () => ({ mutate: carry, isPending: false }),
   useHoldCard: () => ({ mutate: hold, isPending: false }),
 }));
+vi.mock("../../lib/collection-api", () => ({ useCollectionMe: () => ({ data: undefined }) }));
 vi.mock("../../lib/cards-api", () => ({
   useCardsMe: () => ({
     data: { owned: book.owned },
@@ -126,14 +127,31 @@ describe("InventoryPanel", () => {
       const owned = [...view.host.querySelectorAll("[data-item]")].map((el) => el.getAttribute("data-item"));
       expect(owned).toEqual(["sketch-pad", "paper-plane", "rubber-duck"]);
       expect(view.host.textContent).toContain("Uncommon");
-      expect(view.host.textContent).toContain("Starter item");
-      expect(view.host.textContent).toContain("Unlocked 2 Nov 2026");
-      const carryDuck = view.button("Carry the Rubber duck")!;
+      expect(view.host.textContent).toContain("Yours from the start.");
+      expect(view.host.textContent).toContain("Yours since 2 Nov 2026.");
+      let carryDuck = view.button("Carry the Rubber duck")!;
       expect(carryDuck.className).toContain("min-h-11");
       expect(carryDuck.getAttribute("aria-pressed")).toBe("false");
+      // The locked ones stand in the same grid, right after yours and before the cards, with how to get them.
       const locked = view.host.querySelector('[data-locked="rc-car"]')!;
-      expect(locked.textContent).toContain("Level 10 or Season bronze trophy");
+      expect(locked.textContent).toContain("To unlock: Level 10 or Season bronze trophy.");
+      expect(locked.querySelector('[aria-label="Locked"]')).not.toBeNull();
+      expect(locked.querySelector("button")).toBeNull();
+      expect(locked.parentElement).toBe(view.host.querySelector('[data-item="rubber-duck"]')!.parentElement);
+      expect(locked.previousElementSibling!.getAttribute("data-item")).toBe("rubber-duck");
+      const cards = view.host.querySelector('[data-testid="inventory-cards"]')!;
+      expect(locked.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const tiles = () => ["[data-item]", "[data-locked]"].map((all) => view.host.querySelectorAll(all).length);
+      const [mine, shut] = tiles();
+      expect(view.host.textContent).toContain(`Items ${mine} of ${mine! + shut!}`);
+      await view.click(view.button("Locked"));
+      expect(tiles()).toEqual([0, shut]);
+      await view.click(view.button("Yours"));
+      expect(tiles()).toEqual([mine, 0]);
+      await view.click(view.button("All"));
+      expect(tiles()).toEqual([mine, shut]);
       expect(view.host.querySelector('[data-testid="inventory-hand"]')!.textContent).toContain("Nothing");
+      carryDuck = view.button("Carry the Rubber duck")!;
       await view.click(carryDuck);
       expect(carry).toHaveBeenCalledWith("rubber-duck", expect.anything());
       await view.unmount();

@@ -30,6 +30,7 @@ const session = vi.hoisted(() => {
     view,
   };
 });
+vi.mock("../../lib/collection-api", () => ({ useCollectionMe: () => ({ data: undefined }) }));
 vi.mock("./use-lobby-session", () => ({
   lobbySession: () => ({
     getView: session.view,

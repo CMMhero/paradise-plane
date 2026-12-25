@@ -1,16 +1,11 @@
-import { LOBBY_FLOORS, LOBBY_ROOMS, roomById, roomsOnFloor, type LobbyRoomId } from "@plaza/contracts";
+import { LOBBY_FLOORS, LOBBY_ROOMS, roomById, roomsOnFloor } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   allPois,
   fitRoom,
-  hitMap,
   layoutMap,
   matchesQuery,
   MIN_TILE,
-  POI_HIT,
-  POI_LABEL,
-  POI_STYLE,
-  poiSpot,
   poisOf,
   roomRoute,
   tilesOf,
@@ -55,13 +50,13 @@ describe("world to minimap", () => {
 });
 
 describe("places", () => {
-  test("the building marks a computer, a TV, mini golf, reception and the lift somewhere", () => {
+  test("the search knows a computer, a TV, mini golf, reception and the lift somewhere", () => {
     const kinds = new Set(allPois().map((poi) => poi.kind));
     for (const kind of ["computer", "tv", "minigolf", "reception", "lift", "gym", "meeting", "photo"] as const)
       expect(kinds.has(kind), kind).toBe(true);
   });
 
-  test("a row of machines is one icon, and every place sits inside its room", () => {
+  test("a row of machines is one place, and every place sits inside its room", () => {
     const gym = poisOf(roomById("gym")).filter((poi) => poi.kind === "gym");
     expect(gym.length).toBeLessThan(roomById("gym").objects.filter((o) => o.kind === "exercise").length);
     for (const poi of allPois()) {
@@ -74,21 +69,9 @@ describe("places", () => {
   });
 });
 
-describe("how places are drawn", () => {
-  test("every kind has a label, a colour and a shape, and no emoji", () => {
-    for (const kind of Object.keys(POI_LABEL) as (keyof typeof POI_LABEL)[]) {
-      expect(POI_STYLE[kind].colour).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(["dot", "square", "diamond", "ring"]).toContain(POI_STYLE[kind].shape);
-    }
-    expect(Object.keys(POI_STYLE).sort()).toEqual(Object.keys(POI_LABEL).sort());
-    for (const poi of allPois()) expect(poi).not.toHaveProperty("emoji");
-  });
-});
-
-describe("the full map layout and hit testing", () => {
+describe("the full map layout", () => {
   const layout = layoutMap(900);
   const tiles = tilesOf(layout);
-  const pois = allPois();
 
   test("every room has one tile, in proportion, inside the width, floors top first", () => {
     expect(tiles.map((t) => t.room).sort()).toEqual(LOBBY_ROOMS.map((r) => r.id).sort());
@@ -106,18 +89,13 @@ describe("the full map layout and hit testing", () => {
           if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
   });
 
-  test("no tile is smaller than a finger across its short side, and its places stay inside it", () => {
+  test("no tile is smaller than a finger across its short side", () => {
     const phone = layoutMap(320, ["l3"]);
     for (const tile of tilesOf(phone)) {
       expect(Math.min(tile.w, tile.h), tile.room).toBeGreaterThanOrEqual(MIN_TILE - 1);
       expect(tile.x + tile.w).toBeLessThanOrEqual(320 + 1);
       const room = roomById(tile.room);
       expect(tile.w).toBeCloseTo(room.size.width * tile.scale, 0);
-      for (const poi of pois.filter((p) => p.room === tile.room)) {
-        const spot = poiSpot(phone, poi)!;
-        expect(spot.x).toBeGreaterThanOrEqual(tile.x);
-        expect(spot.x).toBeLessThanOrEqual(tile.x + tile.w + 1);
-      }
     }
   });
 
@@ -130,39 +108,6 @@ describe("the full map layout and hit testing", () => {
         .sort(),
     ).toEqual([...roomsOnFloor("l3")].sort());
     for (const tile of tilesOf(narrow)) expect(tile.x + tile.w).toBeLessThanOrEqual(320 + 1);
-  });
-
-  test("a press inside a room tile hits that room; in the gaps it hits nothing", () => {
-    for (const tile of tiles) {
-      // A spot of the tile away from any place icon.
-      const free = { x: tile.x + 2, y: tile.y + tile.h - 2 };
-      const hit = hitMap(layout, free, []);
-      expect(hit, tile.room).toEqual({ kind: "room", room: tile.room });
-    }
-    expect(hitMap(layout, { x: -5, y: -5 }, pois)).toBeNull();
-  });
-
-  test("a place icon wins over its room, within the touch reach, and the nearest wins", () => {
-    const poi = pois.find((p) => p.kind === "tv")!;
-    const spot = poiSpot(layout, poi)!;
-    expect(hitMap(layout, spot, pois)).toMatchObject({ kind: "poi" });
-    const near = hitMap(layout, { x: spot.x + POI_HIT - 1, y: spot.y }, [poi]);
-    expect(near).toEqual({ kind: "poi", poi });
-    const far = hitMap(layout, { x: spot.x + POI_HIT + 4, y: spot.y }, [poi]);
-    // Outside the reach it falls back to the room tile (or nothing), never to a place.
-    expect(far?.kind).not.toBe("poi");
-    // Two places: the closer one is chosen.
-    const a = pois[0]!;
-    const sa = poiSpot(layout, a)!;
-    const hit = hitMap(layout, sa, pois);
-    expect(hit).toMatchObject({ kind: "poi" });
-  });
-
-  test("places on a floor that is not drawn have no spot and cannot be hit", () => {
-    const one = layoutMap(900, ["ground"]);
-    const upstairs = pois.find((p) => p.room === ("gym" as LobbyRoomId))!;
-    expect(poiSpot(one, upstairs)).toBeNull();
-    expect(hitMap(one, { x: 10, y: 10 }, [upstairs])?.kind).not.toBe("poi");
   });
 });
 

@@ -8,7 +8,6 @@ import {
   cradle,
   easeInOutCubic,
   easeOutCubic,
-  flutter,
   lavaBlob,
   noise1,
   pendulum,
@@ -529,34 +528,6 @@ export function drawHerbs(ctx: Ctx, o: RoomObject, stage: number, wilted: boolea
       ctx.fillStyle = "#fff6c4";
       circle(ctx, tipX, tipY, 0.8);
     }
-  }
-}
-
-/** The office fern: arching fronds of little leaflets that sway, perk up when talked to, rustle in the fan. */
-export function drawFern(ctx: Ctx, o: RoomObject, now: number, wind: number) {
-  const t = clock(now);
-  const happy = sinceUse(o.id, now) < 1_400 && !reduced() ? Math.sin((sinceUse(o.id, now) / 1400) * Math.PI) : 0;
-  const cx = o.x + o.w / 2;
-  const by = o.y + o.h - 24;
-  const FRONDS = 7;
-  for (let f = 0; f < FRONDS; f++) {
-    const spread = (f / (FRONDS - 1) - 0.5) * 2.4;
-    const len = 30 + ((f * 7) % 5) * 3;
-    const angle = spread + sway(t, f, 0.06 + wind * 0.12, 3.5) + flutter(t, f, wind) * 0.15 - happy * spread * 0.2;
-    ctx.fillStyle = f % 2 ? "#3f8f5a" : "#2f7d4a";
-    ctx.beginPath();
-    for (let s = 1; s <= 7; s++) {
-      const k = s / 7;
-      // Fronds arch out and droop toward the tip.
-      const bend = angle * (0.6 + k * 0.5);
-      const x = cx + Math.sin(bend) * len * k;
-      const y = by - Math.cos(bend) * len * k + k * k * 10;
-      const size = 3.4 * (1 - k * 0.6);
-      // One leaflet pair as a single rotated ellipse across the frond; one fill per frond.
-      ctx.moveTo(x + Math.cos(bend) * size, y + Math.sin(bend) * size);
-      ctx.ellipse(x, y, size, size * 0.5, bend, 0, TAU);
-    }
-    ctx.fill();
   }
 }
 

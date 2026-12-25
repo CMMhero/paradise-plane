@@ -1,0 +1,171 @@
+/*
+ * The picture on a pack: real things standing before the same engraved plate as the back of the cards. The pack around
+ * it is the size container (`.tcg-pack` on the stage, `.pk-mini` in lists), so 100cqw is the pack's width in both.
+ * `--pkc-y` is the middle of the flange; pack-lines.svg draws it at 76cqw, the small one at 66cqw.
+ */
+.pkc {
+  --pkc-y: 76cqw;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--pk-title);
+}
+.pk-mini .pkc {
+  --pkc-y: 66cqw;
+}
+/* The one accent: the collection's colour (the pack's own for an item pack, brand red for a mixed one), and light on
+   the raised face where the things stand. */
+.pkc-ring {
+  position: absolute;
+  left: 50%;
+  top: var(--pkc-y);
+  width: 80.8cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background:
+    radial-gradient(closest-side, rgb(255 255 255 / 0.2), transparent 72%),
+    radial-gradient(closest-side, var(--pk-plate) 73%, var(--pk-accent, var(--cc, #8c0f16)) 73.4%);
+}
+.pkc-lines {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.9) 50%, transparent 58%) calc(var(--px, 0.35) * 100%)
+      0 / 300% 100%,
+    var(--pk-metal);
+  -webkit-mask: url("./pack-lines.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("./pack-lines.svg") 0 0 / 100% 100% no-repeat;
+}
+.pk-mini .pkc-lines {
+  -webkit-mask-image: url("./pack-lines-small.svg");
+  mask-image: url("./pack-lines-small.svg");
+}
+.pkc-mark {
+  position: absolute;
+  left: 50%;
+  top: var(--pkc-y);
+  width: 22cqw;
+  height: auto;
+  translate: -50% -52%;
+  opacity: 0.55;
+  transition: opacity 0.25s;
+}
+.pkc[data-loaded] .pkc-mark {
+  opacity: 0;
+}
+/* Drawn things say nothing when they are ready; the one in front stands over the mark. */
+.pkc-items .pkc-mark {
+  opacity: 0.35;
+}
+.pkc-art {
+  position: absolute;
+  height: auto;
+  max-width: none;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+.pkc-art[data-place="front"] {
+  z-index: 3;
+  width: 98cqw;
+  left: 1cqw;
+  top: calc(var(--pkc-y) - 29cqw);
+  rotate: -4deg;
+  filter: drop-shadow(0 2.4cqw 2cqw rgb(0 0 0 / 0.55));
+}
+.pkc-art[data-place="left"] {
+  z-index: 1;
+  width: 58cqw;
+  left: 3cqw;
+  top: calc(var(--pkc-y) - 46cqw);
+  rotate: -8deg;
+  filter: drop-shadow(0 1.6cqw 1.4cqw rgb(0 0 0 / 0.45));
+}
+.pkc-art[data-place="right"] {
+  z-index: 2;
+  width: 58cqw;
+  right: 3cqw;
+  top: calc(var(--pkc-y) - 47cqw);
+  rotate: 8deg;
+  filter: drop-shadow(0 1.6cqw 1.4cqw rgb(0 0 0 / 0.45));
+}
+
+/* Item packs: a 200px stage scaled to the pack. tan(atan2(a, b)) is a / b without its unit. */
+.pkc-stage {
+  position: absolute;
+  left: 50%;
+  top: var(--pkc-y);
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  transform: scale(tan(atan2(100cqw, 222px)));
+}
+.pkc-stage *,
+.pkc-stage *::before,
+.pkc-stage *::after {
+  animation-play-state: paused !important;
+}
+.pkc-item {
+  position: absolute;
+  display: grid;
+  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.45));
+}
+.pkc-item.pkc-front {
+  z-index: 3;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+}
+.pkc-item.pkc-left {
+  z-index: 1;
+  left: 4px;
+  top: 8px;
+  rotate: -10deg;
+}
+.pkc-item.pkc-right {
+  z-index: 2;
+  right: 4px;
+  top: 6px;
+  rotate: 10deg;
+}
+.pkc-backdrop {
+  position: absolute;
+  inset: 12px 22px 34px;
+  border: 4px solid #fff;
+  border-radius: 14px;
+  rotate: -5deg;
+  box-shadow: 0 5px 8px rgb(0 0 0 / 0.45);
+}
+.pkc-avatar {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 30px;
+  translate: -50% 0;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.45));
+}
+.pkc-face {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #fff;
+}
+.pkc-face svg {
+  width: 48px;
+  height: auto;
+}
+.pkc-plate {
+  position: absolute;
+  z-index: 3;
+  left: 24px;
+  right: 24px;
+  bottom: 14px;
+  rotate: 3deg;
+}
+.pkc-plate .tp {
+  --tp-name: 18px;
+  --tp-title: 14px;
+}

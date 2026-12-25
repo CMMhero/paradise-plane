@@ -81,6 +81,7 @@ function Xp({ stats, reduced, fx }: SlideProps) {
     { label: "Achievements", value: stats.xp.achievements, color: "var(--wr-b)" },
     { label: "Games", value: stats.xp.games, color: "var(--wr-c)" },
     { label: "Packs", value: stats.xp.packs, color: "#e879f9" },
+    { label: "Weekly bonus", value: stats.xp.weekly, color: "#34d399" },
   ].filter((p) => p.value > 0);
   return (
     <div className="wr-center">

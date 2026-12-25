@@ -86,7 +86,7 @@ describe("object events in the room state", () => {
     avatar: {
       color: "#3c64b1",
       shape: "circle",
-      face: "initials",
+      face: "drawn",
     } as LobbyPerson["avatar"],
     photo: null,
     x: 100,

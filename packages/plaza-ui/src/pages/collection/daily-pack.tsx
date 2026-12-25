@@ -19,6 +19,7 @@ import { CARDS_ME_KEY, claimDailyPack, DAILY_PACK_KEY, DailyPackError, useDailyP
 import { COLLECTION_ME_KEY } from "../../lib/collection-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { useNow } from "../../standby/hooks";
+import { markPackShown } from "../../components/cards/pack-toaster";
 import { packTitle, PackMini } from "./pack-face";
 import "./daily-pack.css";
 
@@ -82,6 +83,7 @@ export function useClaimDailyPack(onClaimed?: (claim: DailyPackClaim) => void) {
   const mutation = useMutation({
     mutationFn: claimDailyPack,
     onSuccess: (claim) => {
+      markPackShown(claim.pack_id);
       void queries.invalidateQueries({ queryKey: DAILY_PACK_KEY });
       void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
       void queries.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
@@ -108,7 +110,7 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
   const { href } = usePlazaLocation();
   return (
     <Dialog open={claim !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent data-testid="daily-pack-dialog">
+      <DialogContent data-testid="daily-pack-dialog" className="tcg-nosel">
         {claim && (
           <>
             <DialogHeader>
@@ -119,7 +121,7 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center py-2">
-              <PackMini kind={claim.tier} category={claim.category} className="w-28" />
+              <PackMini kind={claim.tier} category={claim.category} className="w-36!" />
             </div>
             <DialogFooter>
               <DialogClose asChild>

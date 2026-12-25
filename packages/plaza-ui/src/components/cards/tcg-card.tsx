@@ -1,7 +1,8 @@
 import { cardNo, editionOf } from "@plaza/contracts";
 import { forwardRef, useRef, type CSSProperties, type KeyboardEventHandler, type MouseEventHandler } from "react";
 import { cn } from "../../lib/utils";
-import { cardArtUrl } from "./card-art";
+import { cardArtSources } from "./card-art";
+import { CardBack } from "./card-back";
 import {
   cardNumber,
   COLLECTION_ICON,
@@ -12,7 +13,6 @@ import {
   type Rarity,
 } from "./card-model";
 import { fitCard, fitStyle, layoutOf } from "./card-fit";
-import { ParadiseMark } from "./paradise-mark";
 import { useTilt } from "./use-tilt";
 import "./tcg-card.css";
 
@@ -41,6 +41,8 @@ export type TcgCardProps = {
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
   /** Make the card a tab stop. Default: when it has a click handler. */
   focusable?: boolean;
+  /** About how wide the picture shows, in CSS pixels, for browsers without `sizes="auto"`. */
+  artWidth?: number;
 };
 
 /**
@@ -64,6 +66,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
     onClick,
     onKeyDown,
     focusable,
+    artWidth = 280,
   },
   forwardedRef,
 ) {
@@ -95,7 +98,12 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
       data-finish={finish}
       role={onClick ? "button" : "img"}
       tabIndex={tabbable ? 0 : undefined}
-      aria-label={`${card.name}, ${info.label}${label ? `, ${label}` : ""}${edition ? `, ${edition.name}` : ""}${down ? ", face down" : ""}`}
+      // Face down it does not say what it is: a pack reads its cards out only as they turn over.
+      aria-label={
+        down
+          ? "Card, face down"
+          : `${card.name}, ${info.label}${label ? `, ${label}` : ""}${edition ? `, ${edition.name}` : ""}`
+      }
       style={style}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -124,7 +132,15 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
                 </span>
               </header>
               <div className="tcg-art">
-                <img src={cardArtUrl(card.art)} alt="" draggable={false} loading="lazy" decoding="async" />
+                {/* `auto`: the browser reads the laid out size, so a pocket or a thumbnail loads the small picture. */}
+                <img
+                  {...cardArtSources(card.art)}
+                  sizes={`auto, ${artWidth}px`}
+                  alt=""
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="tcg-art-holo" />
                 {edition && (
                   <span className="tcg-c-first" data-edition={edition.kind}>
@@ -184,13 +200,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
             <div className="tcg-glare" />
           </div>
           <div className="tcg-face tcg-back">
-            <div className="tcg-back-emb">
-              <ParadiseMark />
-            </div>
-            <div className="tcg-back-word">
-              PARADISE PERKASA<small>PARADISE TCG</small>
-            </div>
-            <div className="tcg-glare" />
+            <CardBack />
           </div>
         </div>
       </div>

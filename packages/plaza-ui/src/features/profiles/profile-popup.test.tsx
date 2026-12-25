@@ -28,6 +28,8 @@ beforeAll(() => {
   for (const name of ["navigator", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "FocusEvent"] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
+// The popup brings the Collection pieces of Customize: its first import is slow on a busy machine.
+beforeAll(() => import("./profile-popup").then(() => undefined), 60_000);
 afterAll(() => window.close());
 
 const SUB = "u-rina";

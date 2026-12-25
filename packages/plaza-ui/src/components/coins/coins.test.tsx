@@ -35,9 +35,9 @@ describe("when the browser asks", () => {
 });
 
 test("the visit card names the next paying day and fills the stamps", () => {
-  expect(nextVisitText(1)).toBe("1 coin in 3 more visit days");
-  expect(nextVisitText(6)).toBe("Next visit day: 2 coins");
-  const html = renderToStaticMarkup(<VisitDots stamp={4} />);
+  expect(nextVisitText({ stamp: 1 })).toBe("1 coin in 3 more visit days");
+  expect(nextVisitText({ stamp: 6 })).toBe("Next visit day: 2 coins");
+  const html = renderToStaticMarkup(<VisitDots visit={{ stamp: 4 }} />);
   expect(html).toContain("Visit 4 of 7");
   expect(html.match(/data-done/g)).toHaveLength(4);
 });

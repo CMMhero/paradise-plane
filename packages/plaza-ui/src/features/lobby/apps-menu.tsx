@@ -1,4 +1,13 @@
-import { Backpack, BookMarked, Clapperboard, Keyboard, LayoutGrid, PackageOpen, Sparkles } from "lucide-react";
+import {
+  Backpack,
+  BookMarked,
+  Clapperboard,
+  Keyboard,
+  LayoutGrid,
+  PackageOpen,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import { useState } from "react";
 import { BarButton } from "./action-bar";
 import type { LobbyApp, LobbyAppId } from "./apps";
@@ -44,6 +53,7 @@ type Props = {
   onCollection: (packs: boolean) => void;
   onShowcase: () => void;
   onInventory: () => void;
+  onSettings: () => void;
   onCinema: () => void;
   onHelp: () => void;
 };
@@ -105,6 +115,7 @@ export function AppsMenu(props: Props) {
       keys: keys("cinema"),
       onPick: pick("cinema", props.onCinema),
     },
+    { id: "settings", label: "Settings", icon: <Settings />, onPick: pick("settings", props.onSettings) },
   ];
   const plaza = props.apps
     // The Collection has its own rows above.

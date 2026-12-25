@@ -1,4 +1,5 @@
 import {
+  handsOn,
   AVATAR_RADIUS,
   objectKind,
   useMs,
@@ -73,6 +74,8 @@ export type StationPose = {
   legStretch: number;
   /** How much of the floor shadow and your ring shows (none for someone lying on a bench). */
   floor: number;
+  /** The work itself takes them along (washing down a car): their feet walk while the spot moves. */
+  walks: boolean;
   /** Drawn between the far and the near leg side on (a bike's frame). */
   between: ((ctx: Ctx) => void) | null;
   // Worked out by the engine:
@@ -131,6 +134,8 @@ export type Station = {
   ends?: (use: ObjectUse) => number;
   /** The name tag hangs under their feet: over the head it would cover what they do up there. */
   tagBelow?: boolean;
+  /** Out of sight while on it (behind a door): no name tag, and nobody can point at them. */
+  veil?: boolean;
   /** After the blend: poses with a mount of their own (sitting down before lying back). */
   mount?: (p: StationPose, s: Session, from: Point) => void;
   step?: (rig: Rig, object: RoomObject, beat: Beat) => void;
@@ -175,6 +180,10 @@ export function toRoom(p: StationPose, x: number, y: number): Point {
   return world;
 }
 
+/** Behind a closed door right now, to everyone but themself. */
+export const veiled = (drawn: Pick<DrawPerson, "station" | "isYou">): boolean =>
+  !drawn.isYou && drawn.station?.def.veil === true && drawn.station.k > 0.3;
+
 const freshPose = (): StationPose => ({
   x: 0,
   y: 0,
@@ -203,6 +212,7 @@ const freshPose = (): StationPose => ({
   armStretch: 1.5,
   legStretch: 1.15,
   floor: 1,
+  walks: false,
   between: null,
   hold: 0,
   grip: 0,
@@ -221,6 +231,7 @@ function resetPose(p: StationPose, at: Point) {
   p.armStretch = 1.5;
   p.legStretch = 1.15;
   p.floor = 1;
+  p.walks = false;
   p.between = null;
 }
 
@@ -235,7 +246,7 @@ const OFF = 44;
 const MOUNT_MS = 520;
 const LEAVE_MS = 320;
 /** Walking off never takes longer than this, however long putting things back would. */
-const WALK_OFF_MS = 440;
+const WALK_OFF_MS = 380;
 
 type Walker = {
   session: Session | null;
@@ -522,7 +533,7 @@ function settle(s: Session, rig: Rig, drawn: DrawPerson, w: Walker) {
     p.rfy = q.y;
   }
   const pace = beat.dt > 0 ? Math.hypot(p.x - w.x, p.y - w.y) / beat.dt : 0;
-  p.stepping = !beat.still && hold < 0.5 && pace > 22;
+  p.stepping = !beat.still && (hold < 0.5 || p.walks) && pace > 22;
   w.x = p.x;
   w.y = p.y;
   drawn.pos = { x: p.x, y: p.y };
@@ -609,7 +620,7 @@ const WALK_TO: ReadonlySet<string> = new Set(["prop:arcade", "prop:piano"]);
 
 /** Someone else runs `object` now, so walking onto it would put two people in one place. */
 export const takenByOther = (object: RoomObject, use: ObjectUse | undefined, you: string | null, now: number) =>
-  objectKind(object.kind).exclusive && use !== undefined && use.until > now && use.by !== you;
+  use !== undefined && use.by !== you && handsOn(object.kind, use, now);
 
 /**
  * Where to step to when you stand idle on a one-person machine: someone else is using it, or your own

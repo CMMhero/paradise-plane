@@ -1,4 +1,5 @@
 import { freeSpot, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
+import { seasonIn } from "./season-decor";
 import { angleDiff, clampDt, follower, followTo, speedOf, type Follower } from "./ease";
 import type { DrawPerson } from "./lobby-draw";
 import {
@@ -252,7 +253,7 @@ export class PetLayer {
     this.frameData = {
       items: this.slots.map((slot) => slot.draw),
       cushions: (area?.naps ?? []).filter((spot) => spot.kind === "cushion"),
-      accessory: petAccessory(season),
+      accessory: petAccessory(seasonIn(room, season)),
       reducedMotion: false,
     };
   }

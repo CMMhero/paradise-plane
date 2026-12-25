@@ -27,12 +27,13 @@ import {
 import { wardrobeObjects } from "./lobby-wardrobe.ts";
 import { ANNEX_ROOMS } from "./lobby-rooms-annex.ts";
 import { MUSHOLLA_ROOMS } from "./lobby-musholla.ts";
+import { RESTROOM_IDS, RESTROOM_ROOMS } from "./lobby-restrooms.ts";
 import { phoneObjects } from "./lobby-phone.ts";
 import { paperStackObjects } from "./lobby-paper.ts";
 import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
-import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
+import { LobbyActEvent, LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
 import { LobbyCardShowEvent, LobbyCardShowRequest, LobbyHeldCard } from "./lobby-held-card.ts";
 import { LobbyCarry, LobbyItemEvent, LobbyItemRequest } from "./lobby-inventory.ts";
 import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
@@ -164,13 +165,12 @@ export const LobbyShape = z.enum(["circle", "blob", "cat", "bear", "bunny", "fox
 export type LobbyShape = z.infer<typeof LobbyShape>;
 
 /**
- * `drawn` is built from the eyes, brows, nose, mouth, cheeks and beard below; `initials` writes the
- * person's initials. Profile photo and emoji faces were retired in 2.47: a stored one, or one from an
- * older tab, reads as `drawn`.
+ * Every face is drawn, from the eyes, brows, nose, mouth, cheeks and beard below. Profile photo and emoji
+ * faces were retired in 2.47 and initials in 2.48: a stored one, or one from an older tab, reads as `drawn`.
  */
-export const LOBBY_FACES = ["drawn", "initials"] as const;
-/** `photo`, or an emoji (nothing printable in ASCII). */
-const RETIRED_FACE = /^(photo|[^ -~]+)$/;
+export const LOBBY_FACES = ["drawn"] as const;
+/** `initials`, `photo`, or an emoji (nothing printable in ASCII). */
+const RETIRED_FACE = /^(initials|photo|[^ -~]+)$/;
 export const LobbyFace = z.preprocess(
   (face) => (typeof face === "string" && RETIRED_FACE.test(face) ? "drawn" : face),
   z.enum(LOBBY_FACES),
@@ -246,6 +246,23 @@ export const LOBBY_OUTFITS = [
   "ninja",
   "frog-suit",
   "pilot-suit",
+  // v2.48.
+  "office-shirt",
+  "batik-kawung",
+  "batik-truntum",
+  "batik-papua",
+  "koko-modern",
+  "kebaya-kutubaru",
+  "gamis",
+  "tunic",
+  "long-cardigan",
+  "zip-hoodie",
+  "shirt-dress",
+  "turtle-blazer",
+  "yard-coverall",
+  "welding-jacket",
+  "songket",
+  "gatotkaca",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -328,6 +345,22 @@ export const LOBBY_HATS = [
   "shark-hood",
   "rain-cloud",
   "siger",
+  // v2.48.
+  "pashmina",
+  "hijab-match",
+  "hijab-print",
+  "bergo",
+  "hijab-syari",
+  "hijab-sport",
+  "hijab-turban",
+  "hijab-cap",
+  "hijab-helmet",
+  "songkok",
+  "songkok-gold",
+  "company-cap",
+  "ikat-sunda",
+  "welding-mask",
+  "gatotkaca-crown",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -381,6 +414,11 @@ export const LOBBY_GLASSES = [
   "bamboo",
   "thin-gold",
   "equaliser",
+  // v2.48.
+  "half-rim",
+  "clear-frame",
+  "reading",
+  "oversize",
 ] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
@@ -441,6 +479,16 @@ export const LOBBY_EXTRAS = [
   "sarung-drape",
   "star-wand",
   "dragon-wings",
+  // v2.48.
+  "watch",
+  "smart-watch",
+  "crossbody",
+  "tumbler",
+  "laptop",
+  "id-reel",
+  "earbuds",
+  "tool-belt",
+  "brooch",
 ] as const;
 export const LobbyExtra = z.enum(LOBBY_EXTRAS);
 export type LobbyExtra = z.infer<typeof LobbyExtra>;
@@ -481,6 +529,78 @@ export const LOBBY_PETS = [
   "komodo",
   "forklift",
   "paradise-bird",
+  // v2.48: more animals, then things that are not.
+  "pig",
+  "mouse-deer",
+  "crab",
+  "monkey",
+  "parrot",
+  "snake",
+  "bat",
+  "elephant",
+  "cassowary",
+  "sugar-glider",
+  "tarsier",
+  "chameleon",
+  "octopus",
+  "robot-vacuum",
+  "cactus",
+  "snowman",
+  "gingerbread",
+  "pumpkin",
+  "wayang",
+  "golem",
+  "shiba",
+  "poodle",
+  "persian",
+  "siamese",
+  "guinea-pig",
+  "lovebird",
+  "cockatiel",
+  "goldfish",
+  "gecko",
+  "ferret",
+  "pony",
+  "lion",
+  "tiger",
+  "giraffe",
+  "zebra",
+  "hippo",
+  "rhino",
+  "bear",
+  "gorilla",
+  "orangutan",
+  "kangaroo",
+  "koala",
+  "crocodile",
+  "flamingo",
+  "peacock",
+  "sloth",
+  "cow",
+  "goat",
+  "rooster",
+  "squirrel",
+  "buffalo",
+  "deer",
+  "wolf",
+  "unicorn",
+  "pegasus",
+  "t-rex",
+  "triceratops",
+  "kaiju",
+  "griffin",
+  "nine-tailed-fox",
+  "kraken",
+  "garuda",
+  "barongsai",
+  "ondel-ondel",
+  "butterfly",
+  "fairy",
+  "ufo",
+  "fireflies",
+  "ladybug",
+  "cloud",
+  "astronaut",
 ] as const;
 export const LobbyPet = z.enum(LOBBY_PETS);
 export type LobbyPet = z.infer<typeof LobbyPet>;
@@ -554,6 +674,19 @@ export const LOBBY_AURAS = [
   "butterflies",
   "mandala",
   "aurora",
+  // v2.48.
+  "ripple",
+  "blueprint",
+  "sparks",
+  "frangipani",
+  "hardware",
+  "gamelan",
+  "megamendung",
+  "wayang",
+  "eclipse",
+  "ribbon",
+  "weldarc",
+  "koi",
 ] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
@@ -591,9 +724,28 @@ export const LOBBY_ARRIVALS = [
   "fireworks",
   "stomp",
   "portal",
+  // v2.48.
+  "pipe",
+  "whirlwind",
+  "curtain",
+  "crane",
+  "ice",
+  "gunungan",
+  "balloons",
+  "blueprint",
+  "glitch",
+  "weld",
 ] as const;
 export const LobbyArrival = z.enum(LOBBY_ARRIVALS);
 export type LobbyArrival = z.infer<typeof LobbyArrival>;
+
+/**
+ * What the room sees when you go away, and at both ends of a teleport (v2.48): one of the arrivals (going
+ * away plays it backwards), or whatever the arrival is. They open together with the arrival they name.
+ */
+export const LOBBY_COMINGS = ["follow", ...LOBBY_ARRIVALS] as const;
+export const LobbyComing = z.enum(LOBBY_COMINGS);
+export type LobbyComing = z.infer<typeof LobbyComing>;
 
 /**
  * A mask over the nose and mouth (`figure-masks.ts`, v2.47), a slot of its own so it goes with any extra. The old
@@ -645,6 +797,11 @@ export const LOBBY_SKINS = [
   "#7a4a33",
   "#5a3424",
   "#3a2117",
+  // v2.48.
+  "#dcab7c",
+  "#c58f5f",
+  "#ad7346",
+  "#845132",
 ] as const;
 export const LobbySkin = z.enum(LOBBY_SKINS);
 export type LobbySkin = z.infer<typeof LobbySkin>;
@@ -722,6 +879,21 @@ export const LOBBY_HAIR_STYLES = [
   "curly-mullet",
   "loose-bun",
   "aurora-waves",
+  // v2.48.
+  "receding",
+  "balding",
+  "comb-over",
+  "side-fade",
+  "mini-afro",
+  "box-braids",
+  "man-bun",
+  "claw-clip",
+  "low-ponytail",
+  "long-layers",
+  "c-curl",
+  "french-braid",
+  "sanggul",
+  "jasmine-braid",
 ] as const;
 export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
 export type LobbyHair = z.infer<typeof LobbyHair>;
@@ -752,6 +924,12 @@ export const LOBBY_HAIR_COLORS = [
   "#6fc9b8",
   "#c9b6f0",
   "#e9b824",
+  // v2.48.
+  "#2b211c",
+  "#7d7872",
+  "#cfcac3",
+  "#5c3a2e",
+  "#b9a089",
 ] as const;
 export const LobbyHairColor = z.enum(LOBBY_HAIR_COLORS);
 export type LobbyHairColor = z.infer<typeof LobbyHairColor>;
@@ -826,6 +1004,12 @@ export const LOBBY_EYES = [
   "tired",
   "teary",
   "glow",
+  // v2.48.
+  "monolid",
+  "gentle",
+  "crinkle",
+  "bold-lash",
+  "determined",
 ] as const;
 export const LobbyEyes = z.enum(LOBBY_EYES);
 export type LobbyEyes = z.infer<typeof LobbyEyes>;
@@ -855,6 +1039,9 @@ export const LOBBY_BROWS = [
   "comma",
   "feather",
   "sleek",
+  // v2.48.
+  "natural",
+  "salt",
 ] as const;
 export const LobbyBrows = z.enum(LOBBY_BROWS);
 export type LobbyBrows = z.infer<typeof LobbyBrows>;
@@ -903,6 +1090,11 @@ export const LOBBY_MOUTHS = [
   // Packs (p244).
   "gap",
   "grr",
+  // v2.48.
+  "soft-smile",
+  "dimples",
+  "lipstick",
+  "big-laugh",
 ] as const;
 export const LobbyMouth = z.enum(LOBBY_MOUTHS);
 export type LobbyMouth = z.infer<typeof LobbyMouth>;
@@ -930,6 +1122,9 @@ export const LOBBY_CHEEKS = [
   "tiger",
   "glitter",
   "constellation",
+  // v2.48.
+  "vitiligo",
+  "smile-lines",
 ] as const;
 export const LobbyCheeks = z.enum(LOBBY_CHEEKS);
 export type LobbyCheeks = z.infer<typeof LobbyCheeks>;
@@ -956,6 +1151,13 @@ export const LOBBY_BEARDS = [
   "fu-manchu",
   "braided-beard",
   "wizard-beard",
+  // v2.48.
+  "sunnah",
+  "chin-beard",
+  "wispy",
+  "chevron",
+  "boxed",
+  "patchy",
 ] as const;
 export const LobbyBeard = z.enum(LOBBY_BEARDS);
 export type LobbyBeard = z.infer<typeof LobbyBeard>;
@@ -994,6 +1196,13 @@ export const LOBBY_PANTS = [
   "batik-parang",
   "plaid-sarung",
   "galaxy-leggings",
+  // v2.48.
+  "tailored",
+  "linen",
+  "sirwal",
+  "pencil-skirt",
+  "maxi-pleat",
+  "kain-batik",
 ] as const;
 export const LobbyPants = z.enum(LOBBY_PANTS);
 export type LobbyPants = z.infer<typeof LobbyPants>;
@@ -1035,6 +1244,13 @@ export const LOBBY_SHOES = [
   "trail-boots",
   "glow-runners",
   "hover-shoes",
+  // v2.48.
+  "derby",
+  "canvas",
+  "trail-sandals",
+  "wedges",
+  "steel-shoes",
+  "chunky",
 ] as const;
 export const LobbyShoes = z.enum(LOBBY_SHOES);
 export type LobbyShoes = z.infer<typeof LobbyShoes>;
@@ -1085,6 +1301,9 @@ export const LobbyAvatar = z.object({
   /** The chat bubble's style and the arrival effect (v2.47). */
   chat_bubble: LobbyChatBubble.default("classic"),
   arrival: LobbyArrival.default("none"),
+  /** Going away and teleporting (v2.48); `follow` is the arrival above. */
+  leaving: LobbyComing.default("follow"),
+  teleport: LobbyComing.default("follow"),
   /** The face mask and its colour (v2.47). Null: the style's own. */
   face_mask: LobbyFaceMask.default("none"),
   face_mask_color: LobbyTint.nullable().default(null),
@@ -1094,7 +1313,7 @@ export type LobbyAvatar = z.infer<typeof LobbyAvatar>;
 export const DEFAULT_AVATAR: LobbyAvatar = {
   color: LOBBY_COLORS[2],
   shape: "circle",
-  face: "initials",
+  face: "drawn",
   outfit: "tee",
   outfit_color: null,
   hat: "none",
@@ -1124,6 +1343,8 @@ export const DEFAULT_AVATAR: LobbyAvatar = {
   pet_name: null,
   chat_bubble: "classic",
   arrival: "none",
+  leaving: "follow",
+  teleport: "follow",
   face_mask: "none",
   face_mask_color: null,
 };
@@ -1234,6 +1455,9 @@ export const LOBBY_ROOM_IDS = [
   "archive",
   // v2.36: the musholla off the rest area (lobby-musholla.ts).
   "musholla",
+  // v2.48: two restrooms off the lobby (lobby-restrooms.ts). Browsers from before never hear these ids (`later` below).
+  "restroom-men",
+  "restroom-women",
 ] as const;
 export const LobbyRoomId = z.enum(LOBBY_ROOM_IDS);
 
@@ -1245,9 +1469,20 @@ export type LobbyRoomId = z.infer<typeof LobbyRoomId>;
 /**
  * `bed` and `hammock` are rest spots: the person lies down and counts as away while there
  * (`isRestSeat`). `podium` is the presenter's spot: they stand on it. `bench` and `chair` sit like
- * a sofa and a stool.
+ * a sofa and a stool. `stall` and `urinal` are the restrooms' (lobby-restrooms.ts).
  */
-export const SeatKind = z.enum(["desk", "sofa", "stool", "bench", "chair", "bed", "hammock", "podium"]);
+export const SeatKind = z.enum([
+  "desk",
+  "sofa",
+  "stool",
+  "bench",
+  "chair",
+  "bed",
+  "hammock",
+  "podium",
+  "stall",
+  "urinal",
+]);
 export type SeatKind = z.infer<typeof SeatKind>;
 
 /** A spot a person can sit on. `facing` is where the furniture in front of them is. */
@@ -1257,16 +1492,15 @@ export type Seat = { id: string; x: number; y: number; kind: SeatKind; facing: L
 export const isRestSeat = (seat: Pick<Seat, "kind"> | null | undefined): boolean =>
   seat?.kind === "bed" || seat?.kind === "hammock";
 
-/** A named part of a room. `link` is a Plaza page under the PlazaApp mount, offered while you stand in the area. */
+/** A part of a room that offers a Plaza page (`link`, under the PlazaApp mount) while you stand in it. */
 export type RoomArea = {
   id: string;
-  name: string;
   emoji: string;
   x: number;
   y: number;
   w: number;
   h: number;
-  link: { path: string; label: string } | null;
+  link: { path: string; label: string };
 };
 
 /**
@@ -1361,7 +1595,13 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1920, height: 768 },
     walk: HALL_WALK,
     spawn: { x: 880, y: 630, w: 160, h: 50 },
-    doors: [topDoor("warehouse", 360, HALL_TOP), topDoor("garage", 1480, HALL_TOP)],
+    doors: [
+      topDoor("warehouse", 360, HALL_TOP),
+      topDoor("garage", 1480, HALL_TOP),
+      // v2.48: the restrooms, side by side in the right wall.
+      sideDoor("restroom-men", "right", HALL_WALK, 250),
+      sideDoor("restroom-women", "right", HALL_WALK, 440),
+    ],
     seats: [
       // v2.43: nobody sits with their back to us. The south sofa became a column on the left,
       // facing right across the coffee table; the top sofa moved right to make room.
@@ -1371,10 +1611,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       // Benches along the left wall for whoever waits for a delivery, between the planters.
       ...[390, 460, 530].map((y, i): Seat => ({ id: `bench-${i + 1}`, x: 62, y, kind: "bench", facing: "right" })),
     ],
-    areas: [
-      { id: "reception", name: "Reception", emoji: "🛎️", x: 480, y: 130, w: 360, h: 250, link: null },
-      { id: "waiting", name: "Waiting area", emoji: "🛋️", x: 1196, y: 322, w: 326, h: 244, link: null },
-    ],
+    areas: [],
     objects: [
       liftAt(960, HALL_TOP),
       // The reception phone (lobby-phone.ts), listed before the desk so a tap on it picks the phone.
@@ -1491,11 +1728,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       ...seatRow("beanbag-", "sofa", "down", 716, [980, 1080, 1180]),
     ],
     areas: [
-      { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 140, y: 130, w: 320, h: 270, link: null },
-      { id: "fire", name: "Fireplace", emoji: "🔥", x: 540, y: 96, w: 280, h: 230, link: null },
       {
         id: "arcade",
-        name: "Arcade",
         emoji: "🕹️",
         x: 920,
         y: 80,
@@ -1503,8 +1737,6 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 190,
         link: { path: "/games", label: "Play a game" },
       },
-      { id: "boardgames", name: "Board games", emoji: "🎲", x: 170, y: 560, w: 260, h: 160, link: null },
-      { id: "beanbags", name: "Bean bags", emoji: "🫘", x: 920, y: 620, w: 320, h: 160, link: null },
     ],
     objects: [
       ...paperStackObjects("lounge"),
@@ -1578,7 +1810,6 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     areas: [
       {
         id: "desks",
-        name: "Desks",
         emoji: "🍅",
         x: 56,
         y: 140,
@@ -1586,8 +1817,6 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 350,
         link: { path: "/focus", label: "Open the focus timer" },
       },
-      { id: "study", name: "Study table", emoji: "📝", x: 620, y: 170, w: 260, h: 240, link: null },
-      { id: "nook", name: "Reading nook", emoji: "📖", x: 916, y: 160, w: 140, h: 326, link: null },
     ],
     objects: [
       ...paperStackObjects("library"),
@@ -1649,7 +1878,6 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     areas: [
       {
         id: "counter",
-        name: "Counter",
         emoji: "🍜",
         x: 40,
         y: 70,
@@ -1657,8 +1885,6 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 140,
         link: { path: "/radio", label: "Tune in to the radio" },
       },
-      { id: "tables", name: "Tables", emoji: "☕", x: 540, y: 126, w: 400, h: 350, link: null },
-      { id: "booth", name: "Booth", emoji: "🪑", x: 40, y: 440, w: 280, h: 150, link: null },
     ],
     objects: [
       ...paperStackObjects("cafe"),
@@ -1689,6 +1915,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
   ...WORLD_ROOMS,
   ...ANNEX_ROOMS,
   ...MUSHOLLA_ROOMS,
+  ...RESTROOM_ROOMS,
 ];
 
 export const roomChannel = (id: LobbyRoomId) => `${LOBBY_CHANNEL}:${id}`;
@@ -1800,6 +2027,8 @@ export const LobbyPerson = z.object({
    * reconnected. Optional: older servers send none.
    */
   arrived: z.number().optional(),
+  /** They came by teleport (a lift, /tp, /bring, the room list), not on foot: the other effect plays (v2.48). */
+  arrived_by: z.literal("tp").optional().catch(undefined),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -1926,7 +2155,16 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     tanks: z.array(LobbyTankState).optional(),
   }),
   z.object({ kind: z.literal("join"), person: LobbyPerson, t: z.number().optional() }),
-  z.object({ kind: z.literal("leave"), sub: z.string() }),
+  /**
+   * `how` they went, for the effect (v2.48): on foot or offline, or by teleport. `wait`: their connection went,
+   * so they may only be reloading; a second `leave` with the answer follows in a few seconds unless they
+   * join again. Without it (older servers) they are simply gone.
+   */
+  z.object({
+    kind: z.literal("leave"),
+    sub: z.string(),
+    how: z.enum(["exit", "tp", "wait"]).optional().catch(undefined),
+  }),
   /**
    * Sent to you only, just before the server takes this room away from this tab: you joined `room`
    * (another tab, a door, a reconnect). A person is in one room at a time; this tab follows.
@@ -1992,6 +2230,7 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   LobbyGolfEvent,
   /** Someone played with a prop (see lobby-props.ts). */
   LobbyPropEvent,
+  LobbyActEvent,
   /** Someone played with the item they carry (see lobby-inventory.ts). */
   LobbyItemEvent,
   /** Someone held their card up (see lobby-held-card.ts). */
@@ -2073,6 +2312,8 @@ export const LobbyOnline = z.object({
   away: z.boolean().default(false),
   /** As for `LobbyPerson.note`. */
   note: z.string().nullable().optional(),
+  /** In a private room (lobby-restrooms.ts): `room` is then the lobby, and nothing else is told. */
+  moment: z.boolean().optional(),
 });
 export type LobbyOnline = z.infer<typeof LobbyOnline>;
 
@@ -2086,8 +2327,28 @@ export const LobbyDirectoryEvent = z.object({
   kind: z.literal("directory"),
   rooms: z.array(z.object({ id: LobbyRoomId, count: z.int().nonnegative() })),
   online: z.array(LobbyOnline),
+  /**
+   * Rooms added after v2.47, apart: a browser from before drops this unknown field, where an unknown id in
+   * `rooms` would cost it the whole directory. Read both with `readDirectory`.
+   */
+  later: z.array(z.object({ id: z.string(), count: z.int().nonnegative() })).optional(),
 });
 export type LobbyDirectoryEvent = z.infer<typeof LobbyDirectoryEvent>;
+
+/** The rooms browsers of v2.47 do not know: counted in `later`. */
+export const LATER_ROOMS: readonly string[] = RESTROOM_IDS;
+
+/** A directory message with every room this build knows in `rooms`; null when it is not one. */
+export function readDirectory(data: unknown): LobbyDirectoryEvent | null {
+  const parsed = LobbyDirectoryEvent.safeParse(data);
+  if (!parsed.success) return null;
+  const { later, ...event } = parsed.data;
+  for (const { id, count } of later ?? []) {
+    const known = LobbyRoomId.safeParse(id);
+    if (known.success) event.rooms.push({ id: known.data, count });
+  }
+  return event;
+}
 
 export const ModerationAction = z.enum(["mute", "kick"]);
 export type ModerationAction = z.infer<typeof ModerationAction>;
@@ -2196,6 +2457,8 @@ export const AvatarUnlocks = z.object({
   /** Lifetime XP the next level needs, null at the top. */
   next_level_xp: z.int().nullable(),
   locked: z.array(LockedPart),
+  /** When the 2.48 rules were switched on, null before: levels they moved are not announced one by one. */
+  rules_since: z.iso.datetime().nullish(),
 });
 export type AvatarUnlocks = z.infer<typeof AvatarUnlocks>;
 

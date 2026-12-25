@@ -1,5 +1,5 @@
 import { rulesPrice } from "@plaza/contracts";
-import { Pin } from "lucide-react";
+import { Check, Pin } from "lucide-react";
 import { Link } from "react-router";
 import { CoinArt } from "../../components/coins/coin";
 import { Button } from "../../components/ui/button";
@@ -7,10 +7,22 @@ import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { rarityColor, rarityLabel, type StyleKind, type ViewItem } from "./collection-model";
 import { useCollectionActions } from "./collection-context";
+import { itemTip, type TileTip } from "./item-how";
 import { ItemPreview, type PreviewSubject } from "./item-preview";
+import { TileHint } from "./tile-hint";
+import "./collect-tile.css";
 
 export type TileState = "worn" | "owned" | "locked";
 const STATE_LABEL: Record<TileState, string> = { worn: "Worn", owned: "Owned", locked: "Locked" };
+
+/** The mark on the picture of what is worn now. */
+export function WearingMark() {
+  return (
+    <span className="ct-worn" data-testid="wearing-mark" aria-hidden>
+      <Check /> Wearing
+    </span>
+  );
+}
 
 /**
  * The one tile every collectible list uses (borders, styles, looks, achievements): a preview, a name, and one
@@ -29,6 +41,7 @@ export function CollectTile({
   testId = "collection-item",
   data,
   pinned = false,
+  tip,
 }: {
   preview: React.ReactNode;
   /** The tile's name line. */
@@ -46,6 +59,8 @@ export function CollectTile({
   data?: Record<string, string | boolean | undefined>;
   /** Pinned to the profile (achievements): a small pin before the state word. */
   pinned?: boolean;
+  /** The hover and focus hint: the name, and how it was got or how to get it. */
+  tip?: TileTip;
 }) {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]));
   return (
@@ -56,45 +71,50 @@ export function CollectTile({
       {...attrs}
       className="min-w-0 [contain-intrinsic-size:auto_170px] [content-visibility:auto]"
     >
-      {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`${label}${pinned ? ", pinned to profile" : ""}. Open details`}
-        className={cn(
-          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-strong @xl/page:p-2.5",
-          // Inset: the list item paints with containment (content-visibility), which cut a ring drawn outside the tile.
-          state === "worn" && "bg-accent-subtle ring-2 ring-inset ring-accent-strong",
-        )}
-      >
-        {preview}
-        <span className="flex min-w-0 flex-col px-0.5">
-          <span className="truncate text-14 font-medium">{heading}</span>
-          <span className="flex min-w-0 items-center gap-1.5 text-12 text-secondary">
-            {caption && (
-              <span className="min-w-0 truncate font-medium" style={captionColor ? { color: captionColor } : undefined}>
-                {caption}
+      <TileHint tip={tip}>
+        {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`${label}${pinned ? ", pinned to profile" : ""}. Open details`}
+          data-worn={state === "worn" || undefined}
+          className="ct flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active @xl/page:p-2.5"
+        >
+          <span className="ct-pic">
+            {preview}
+            {state === "worn" && <WearingMark />}
+          </span>
+          <span className="flex min-w-0 flex-col px-0.5">
+            <span className="truncate text-14 font-medium">{heading}</span>
+            <span className="flex min-w-0 items-center gap-1 text-11 text-secondary @4xl/page:text-12">
+              {caption && (
+                <span
+                  className="min-w-0 truncate font-medium"
+                  style={captionColor ? { color: captionColor } : undefined}
+                >
+                  {caption}
+                </span>
+              )}
+              {pinned && (
+                <Pin aria-hidden data-testid="pinned-marker" className="size-3 shrink-0 text-accent-primary" />
+              )}
+              {/* The pill and the lock on the picture say "worn" and "locked", and a plain one is owned: the line keeps
+                  its room for the rarity. */}
+              <span className={cn("shrink-0", caption && !stateLabel && "sr-only")}>
+                {caption && <span aria-hidden>· </span>}
+                {stateLabel ?? STATE_LABEL[state]}
               </span>
-            )}
-            {caption && (
-              <span aria-hidden className="shrink-0">
-                ·
-              </span>
-            )}
-            {pinned && <Pin aria-hidden data-testid="pinned-marker" className="size-3 shrink-0 text-accent-primary" />}
-            <span className={cn("shrink-0", state === "worn" && "font-semibold text-accent-primary")}>
-              {stateLabel ?? STATE_LABEL[state]}
             </span>
           </span>
-        </span>
-      </button>
+        </button>
+      </TileHint>
     </li>
   );
 }
 
 /** A style, look or border as a tile. Its rarity is the caption; its state is worn, owned or locked. */
 export function ItemTile({ item, subject, onOpen }: { item: ViewItem; subject: PreviewSubject; onOpen: () => void }) {
-  const { name } = useCollectionActions();
+  const { name, how } = useCollectionActions();
   return (
     <CollectTile
       preview={<ItemPreview subject={subject} name={name} locked={!item.owned} />}
@@ -104,6 +124,7 @@ export function ItemTile({ item, subject, onOpen }: { item: ViewItem; subject: P
       captionColor={rarityColor(item.rarity)}
       state={item.equipped ? "worn" : item.owned ? "owned" : "locked"}
       onOpen={onOpen}
+      tip={itemTip(item, how)}
       data={{ item: item.id, owned: item.owned, rarity: item.rarity }}
     />
   );

@@ -7,6 +7,7 @@ import { PeopleList } from "./components/people-list";
 import { SeasonPodium } from "./components/season-podium";
 import { SeasonView } from "./components/season-view";
 import { Card } from "../../components/ui/card";
+import { LoadError } from "../../components/ui/load-state";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
@@ -31,7 +32,12 @@ const TAB = "max-sm:h-11";
 const keep = { placeholderData: keepPreviousData } as const;
 
 function Status({ pending, failed }: { pending: boolean; failed: boolean }) {
-  if (failed) return <Card className="text-13 text-danger-primary">Could not load the board.</Card>;
+  if (failed)
+    return (
+      <Card>
+        <LoadError>Could not load the board.</LoadError>
+      </Card>
+    );
   if (pending) return <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />;
   return null;
 }
@@ -95,9 +101,11 @@ export function LeaderboardPage() {
           onSeason={setSeason}
         />
       ) : people.isError ? (
-        <Card className="text-13 text-danger-primary">Could not load the season.</Card>
+        <Card>
+          <LoadError onRetry={() => void people.refetch()}>Could not load the season.</LoadError>
+        </Card>
       ) : (
-        <Skeleton className="h-80 rounded-2xl bg-layer-1" aria-label="Loading" />
+        <Skeleton className="h-80 rounded-xl bg-layer-1" aria-label="Loading" />
       )}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>

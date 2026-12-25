@@ -1,4 +1,5 @@
-import type { Seat } from "@plaza/contracts";
+import { isPrivateSeat, type Seat } from "@plaza/contracts";
+import { restroomStation } from "./world-restroom";
 import type { DrawPerson } from "./lobby-draw";
 import { figureSeed } from "./figure-draw";
 import { lerp, noise1, smoothstep } from "./procedural";
@@ -150,6 +151,7 @@ function rule(room: { id: string }, seat: Seat, drawn: DrawPerson, now: number):
     else writing.delete(person.sub);
     return atDesk;
   }
+  if (isPrivateSeat(seat)) return restroomStation(room, seat);
   return room.id === "musholla" && seat.id.startsWith("rug-") ? onRug : null;
 }
 

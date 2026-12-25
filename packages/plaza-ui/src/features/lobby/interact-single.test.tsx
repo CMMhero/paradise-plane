@@ -103,7 +103,7 @@ async function mountBoth(targets: InteractTarget[], selectedId: string) {
           zoom={createZoomStore(1, () => {})}
           pan={createPanStore()}
           fullscreen={{ on: false, toggle: () => {} }}
-          rooms={{ open: false, onOpenChange: () => {}, counts: {}, onPick: () => {} }}
+          rooms={{ open: false, onToggle: () => {}, minimap: null, startFolded: true }}
           toast={null}
           todayBlocks={null}
         />

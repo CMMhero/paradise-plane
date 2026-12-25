@@ -1,7 +1,7 @@
 import type { CollectionMe, PutEquip } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IdCard, Layers, Shirt, Trophy, type LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -11,7 +11,9 @@ import { Tabs, TabsContent } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
-import { useCardsMe } from "../../lib/cards-api";
+import { useShowcase } from "../../features/lobby/showcase-api";
+import { useCardsMe, useDailyPack } from "../../lib/cards-api";
+import { useItemPacks } from "../../lib/packs-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
 import { BOOK_TABS, tabCount, tabFromParam, tabName, type BookTab } from "./book-pages";
 import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
@@ -22,6 +24,7 @@ import { CoverButton } from "./cover-picker";
 import { ALL_FILTER_KEYS } from "./filter-state";
 import { BookModeContext, useMeasuredBookMode } from "./book-mode";
 import { BookPagerExtra } from "./flip-book";
+import { howFor } from "./item-how";
 import { PacksRow } from "./packs-row";
 import { PROGRESS_SECTIONS, percent, type StyleKind } from "./collection-model";
 import { ProgressRing } from "./progress-ring";
@@ -43,6 +46,12 @@ const MARK_ICON: Record<BookTab, LucideIcon> = { cards: Layers, awards: Trophy, 
 export function CollectionPage() {
   const me = useMe();
   const collection = useCollectionMe();
+  // Asked for together with the collection, not once it has arrived: the packs, the cards and the showcase draw
+  // from these a moment later.
+  useCardsMe();
+  useItemPacks();
+  useDailyPack();
+  useShowcase();
   return (
     <div className="flex flex-col gap-4">
       {collection.isPending && <HubSkeleton />}
@@ -113,10 +122,15 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
     onSuccess: () => queries.invalidateQueries({ queryKey: COLLECTION_ME_KEY }),
     onError: (error) => setEquipError(equipErrorMessage(error)),
   });
-  const onEquip = (kind: StyleKind, id: string) => {
-    setEquipError(null);
-    write.mutate({ [kind]: id });
-  };
+  const { mutate } = write;
+  const onEquip = useCallback(
+    (kind: StyleKind, id: string) => {
+      setEquipError(null);
+      mutate({ [kind]: id });
+    },
+    [mutate],
+  );
+  const how = useMemo(() => howFor(data), [data]);
 
   const selectTab = (key: string) =>
     setParams(
@@ -132,7 +146,7 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
     );
 
   return (
-    <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending}>
+    <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending} how={how}>
       <BookModeContext.Provider value={mode}>
         <div ref={hubRef} className="cb-hub flex flex-col gap-4" data-testid="collection-hub" data-mode={mode}>
           <PageHeader

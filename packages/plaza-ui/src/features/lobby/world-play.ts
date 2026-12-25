@@ -142,6 +142,11 @@ export function asHeldRepeat(play: () => void): void {
 }
 export const heldRepeat = (): boolean => repeating;
 
+/** The finder's own performance (act-eggs.ts plugs in: it reads this file). */
+let onFind: ((id: string, now: number) => void) | null = null;
+export const onFound = (play: (id: string, now: number) => void) => void (onFind = play);
+export const celebrate = (id: string, now: number) => onFind?.(id, now);
+
 const foundNow = new Set<string>();
 
 /**
@@ -155,6 +160,7 @@ export function foundSecret(id: LobbySecretId, at?: Point, now = Date.now()) {
   if (!foundNow.has(id)) {
     foundNow.add(id);
     if (where) say(`Secret found: ${secret.name}`, { x: where.x, y: where.y - 40 }, 4_000, now);
+    celebrate(id, now);
     sendPlay({ kind: "secret", id });
   }
 }
@@ -171,6 +177,7 @@ export function foundFeat(id: LobbyFeatId, at?: Point, now = Date.now()) {
   doneNow.add(id);
   const where = at ?? frame?.self;
   if (where) say(feat.name, { x: where.x, y: where.y - 40 }, 3_500, now);
+  celebrate(id, now);
   sendPlay({ kind: "feat", id });
 }
 

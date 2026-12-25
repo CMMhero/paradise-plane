@@ -39,7 +39,7 @@ export function hopHeight(age: number, height = JUMP_HEIGHT): number {
 export type JumpPose = {
   /** Units up. */
   lift: number;
-  /** Landing squash, 0 to about 0.16: wider by this much and shorter by it, around the feet. */
+  /** Squash of the push and the landing, 0 to about 0.16: wider by this much and shorter by it, around the feet; a little under 0 going up. */
   squash: number;
   /** The dust puff's progress, 0 to 1, or null when there is none. */
   dust: number | null;
@@ -48,6 +48,8 @@ export type JumpPose = {
 };
 
 const SQUASH = 0.16;
+/** The push off the floor. */
+const PUSH_MS = 70;
 
 /** What a hop `age` ms old looks like; null when it is over (or not started). */
 export function jumpPose(age: number, reducedMotion: boolean): JumpPose | null {
@@ -61,7 +63,11 @@ export function jumpPose(age: number, reducedMotion: boolean): JumpPose | null {
   const lift = hopHeight(age);
   const landed = age - JUMP_MS;
   // A quick squash that springs back: sin over the landing window, 0 at both ends.
-  const squash = landed >= 0 && landed < LAND_MS ? Math.sin((landed / LAND_MS) * Math.PI) * SQUASH : 0;
+  // Down into the push at the very start, long and thin on the way up.
+  const push = age < PUSH_MS ? Math.sin((age / PUSH_MS) * Math.PI) * SQUASH * 0.7 : 0;
+  const long =
+    age >= PUSH_MS && age < JUMP_MS / 2 ? -0.05 * Math.sin(((age - PUSH_MS) / (JUMP_MS / 2 - PUSH_MS)) * Math.PI) : 0;
+  const squash = landed >= 0 && landed < LAND_MS ? Math.sin((landed / LAND_MS) * Math.PI) * SQUASH : push + long;
   const dust = landed >= 0 ? landed / DUST_MS : null;
   return { lift, squash, dust, air: lift / JUMP_HEIGHT };
 }

@@ -1,5 +1,6 @@
 import type { LobbyExtra } from "@plaza/contracts";
 import { ball, capsule, celShade, lighten, shade, type Box } from "./figure-kit";
+import { OFFICE_WORN } from "./figure-office-wear";
 import {
   BEHIND,
   CHEST,
@@ -1728,7 +1729,7 @@ const floatingBooks: Worn = { pieces: [booksPass(false), booksPass(true)] };
 // ---------------------------------------------------------------------------------------------
 
 /** Extras that are part of the head and stay in its sprite. */
-export type HeadExtra = "none" | "headphones" | "earrings" | "mask" | "headset";
+export type HeadExtra = "none" | "headphones" | "earrings" | "mask" | "headset" | "earbuds";
 
 export const WORN: Partial<Record<LobbyExtra, Worn>> & Record<Exclude<LobbyExtra, HeadExtra>, Worn> = {
   backpack,
@@ -1776,6 +1777,7 @@ export const WORN: Partial<Record<LobbyExtra, Worn>> & Record<Exclude<LobbyExtra
   parrot,
   "spirit-orb": spiritOrb,
   "floating-books": floatingBooks,
+  ...OFFICE_WORN,
 };
 
 /** The worn table's entry for an extra; null for none and for what is part of the head sprite. */

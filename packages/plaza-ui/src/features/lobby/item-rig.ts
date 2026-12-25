@@ -323,11 +323,17 @@ function stampOf(key: string, paint: (ctx: Ctx) => void): HTMLCanvasElement | nu
     if (typeof document !== "undefined") {
       canvas = document.createElement("canvas");
       canvas.width = canvas.height = STAMP_PX;
+      // Painted at double size and scaled down, like the tiles (avatar-thumbs.ts): 1:1 the clipped edges are jagged.
+      const fine = document.createElement("canvas");
+      fine.width = fine.height = STAMP_PX * 2;
       const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.translate(STAMP_PX / 2, STAMP_PX / 2);
-        ctx.scale(STAMP_PX / 24, STAMP_PX / 24);
-        paint(ctx);
+      const big = fine.getContext("2d");
+      if (ctx && big) {
+        big.translate(STAMP_PX, STAMP_PX);
+        big.scale(STAMP_PX / 12, STAMP_PX / 12);
+        paint(big);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(fine, 0, 0, STAMP_PX, STAMP_PX);
       } else canvas = null;
     }
   } catch {

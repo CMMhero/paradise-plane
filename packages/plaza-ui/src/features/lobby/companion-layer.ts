@@ -1,9 +1,11 @@
 import { isAway, seatOf, type LobbyRoomDef } from "@plaza/contracts";
+import type { Perch } from "./companion-ride";
 import type { Ground } from "./companion-walk";
 import { emoteInfo, gestureOf } from "./emotes";
 import { figureSeed } from "./figure-draw";
-import { paintCompanion, stepCompanion, type Companion, type Mood, type State } from "./figure-pets";
+import { depthOf, paintCompanion, stepCompanion, type Companion, type Mood, type State } from "./figure-pets";
 import type { DrawPerson, Scene } from "./lobby-draw";
+import { lampsNow, sunnyAt } from "./light-cast";
 import { emoteAt } from "./lobby-state";
 import { jumpAge } from "./jump";
 import { figureInView, type ViewBox } from "./cull";
@@ -23,21 +25,28 @@ type Pet = {
   seen: boolean;
   faint: boolean;
   frame: number;
+  room: LobbyRoomDef | null;
+  hook: Perch;
 };
 
 /** Kept from frame to frame: one per person with a pet. */
 const pool = new Map<string, Pet>();
 let frames = 0;
 const shown: Pet[] = [];
-const ground: { room: LobbyRoomDef | null; g: Ground } = {
+const ground: { room: LobbyRoomDef | null; since: number; moved: boolean; g: Ground } = {
   room: null,
+  since: 0,
+  /** Not the first room drawn: you came here from another. */
+  moved: false,
   g: { walk: { minX: 0, maxX: 0, minY: 0, maxY: 0 }, seats: [], others: new Float32Array(256), count: 0 },
 };
 /** Under this many screen pixels to a room unit a pet is a smudge: its small parts are left out. */
 const SMALL_PX = 1.15;
 /** With more than this many in sight at once they are drawn simply sooner. */
-const CROWD = 14;
+const CROWD = 10;
 const HEED = 120;
+/** In a room this long, whoever turns up has come in by the door. */
+const SETTLED_MS = 1_500;
 
 const blank = (): Pet => ({
   c: {
@@ -57,6 +66,8 @@ const blank = (): Pet => ({
   seen: false,
   faint: false,
   frame: 0,
+  room: null,
+  hook: { x: 0, y: 0, h: 0 },
 });
 function moodOf(drawn: DrawPerson, now: number, c: Companion): void {
   const shownNow = emoteAt(drawn.entry, now);
@@ -83,7 +94,9 @@ export function stepCompanions(
   const { room, people, now, reducedMotion } = scene;
   const { g } = ground;
   if (ground.room !== room) {
+    ground.moved = ground.room !== null;
     ground.room = room;
+    ground.since = now;
     g.walk = room.walk;
     g.blocks = room.blocks;
     g.seats = room.seats;
@@ -101,13 +114,20 @@ export function stepCompanions(
   let inSight = 0;
   for (const person of people)
     if (person.entry.person.avatar.pet !== "none" && figureInView(view, person.pos)) inSight++;
-  const detail = px < (inSight > CROWD ? SMALL_PX * 1.8 : SMALL_PX) ? 1 : 2;
+  const detail = px < (inSight > CROWD ? SMALL_PX * 2.2 : SMALL_PX) ? 1 : 2;
   for (const drawn of people) {
     const { person } = drawn.entry;
     const { avatar } = person;
     if (avatar.pet === "none") continue;
     let slot = pool.get(person.sub);
-    if (!slot) pool.set(person.sub, (slot = blank()));
+    // New here, in a room we have been in a while: they came through the door. So did you, into a new one.
+    let arrived = false;
+    if (!slot) {
+      pool.set(person.sub, (slot = blank()));
+      // The first frames of a new room can be empty of people, so you may be new to it too.
+      arrived = now - ground.since > SETTLED_MS || (ground.moved && drawn.isYou);
+    } else arrived = slot.room !== room;
+    slot.room = room;
     slot.frame = frames;
     used++;
     const { c } = slot;
@@ -136,16 +156,48 @@ export function stepCompanions(
     else if (drawn.facing === "right" || slot.st === null) c.side = 1;
     c.hopMs = jumpAge(person.sub, now);
     moodOf(drawn, now, c);
+    c.arrived = arrived;
+    c.hook = avatar.pet === "bat" ? hookBy(drawn.pos, slot.hook) : null;
+    c.warm = avatar.pet === "snowman" ? warmthAt(slot.st?.walk ?? drawn.pos) : 0;
     c.heed = heedOf(drawn, people, scene.pets?.items, slot.eye);
     slot.seen = figureInView(view, drawn.pos);
     c.detail = slot.seen ? detail : 0;
     slot.faint = isAway(person);
     slot.st = stepCompanion(c);
-    slot.y = slot.st.walk.y;
+    slot.y = depthOf(c, slot.st);
     if (slot.seen) shown.push(slot);
   }
   if (pool.size > used) for (const [sub, slot] of pool) if (slot.frame !== frames) pool.delete(sub);
   return shown.sort(byY);
+}
+
+/** The nearest lampshade a bat can reach from (x, y): it hangs from the hem. */
+function hookBy({ x, y }: { x: number; y: number }, out: Perch): Perch | null {
+  let best = 92;
+  let found = false;
+  for (const lamp of lampsNow()) {
+    if (lamp.ceiling) continue;
+    const d = Math.hypot(lamp.x - x, lamp.y - y);
+    if (d >= best) continue;
+    best = d;
+    found = true;
+    // The glow sits in the shade; the floor it stands on is about this far below.
+    out.x = lamp.x;
+    out.y = lamp.y + HOOK_DROP;
+    out.h = HOOK_DROP + FEET_BELOW - 7;
+  }
+  return found ? out : null;
+}
+/** From a lamp's glow down to where it is drawn in the room's depth, and from a middle to the floor under it. */
+const HOOK_DROP = 30;
+const FEET_BELOW = 16.6;
+
+/** How warm it is at (x, y), 0..1: close to a lamp, or in the sun. */
+function warmthAt({ x, y }: { x: number; y: number }): number {
+  let warm = sunnyAt(x, y) * 0.8;
+  for (const lamp of lampsNow())
+    if (!lamp.ceiling) warm = Math.max(warm, 1 - Math.hypot(lamp.x - x, (lamp.y - y) * 1.2) / 95);
+  return Math.min(1, Math.max(0, warm));
 }
 
 const byY = (a: Pet, b: Pet): number => a.y - b.y;

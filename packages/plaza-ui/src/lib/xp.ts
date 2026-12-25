@@ -34,9 +34,10 @@ export const levelParts = (level: LevelXp) =>
   [
     { key: "work", label: "Work", xp: level.work },
     { key: "achievements", label: "Achievements", xp: level.achievements },
-    { key: "games", label: "Games", xp: level.games },
+    { key: "games", label: level.games_paid ? `Games, half of ${level.games_paid}` : "Games", xp: level.games },
     // Only once a pack paid something: most people have none.
     ...(level.packs > 0 ? [{ key: "packs", label: "Packs", xp: level.packs } as const] : []),
+    ...(level.weekly > 0 ? [{ key: "weekly", label: "Weekly bonus", xp: level.weekly } as const] : []),
   ] as const;
 
 /** "120 XP to level 3", or "Top level". */

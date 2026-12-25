@@ -1,17 +1,9 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from "react";
-import {
-  Router,
-  UNSAFE_createMemoryHistory as createMemoryHistory,
-  UNSAFE_DataRouterContext as DataRouterContext,
-  UNSAFE_DataRouterStateContext as DataRouterStateContext,
-  UNSAFE_LocationContext as LocationContext,
-  UNSAFE_RouteContext as RouteContext,
-  useHref,
-  useRoutes,
-} from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Router, UNSAFE_createMemoryHistory as createMemoryHistory, useHref, useRoutes } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Hint } from "../../../components/ui/tooltip";
+import { Detached } from "../../../lib/detached-router";
 import { usePlazaLocation } from "../../../plaza-context";
 import { PLAZA_PAGE_ROUTES } from "../../../plaza-routes";
 import { headerButton, PanelHeader } from "../panel-header";
@@ -33,26 +25,6 @@ export type LobbyAppPanelProps = {
   /** A short stage: a tighter title row. */
   compact?: boolean;
 };
-
-const NO_ROUTE: ContextType<typeof RouteContext> = { outlet: null, matches: [], isDataRoute: false };
-
-/**
- * Hides the host's router from what renders inside, so a second Router can start there. Router
- * refuses to render while a location is in context. The host's route context would make Routes
- * resolve under the host's match and, under a data router (Space), make `useNavigate` drive the
- * host's router. The data router contexts would answer hooks such as `useNavigation` for the host.
- */
-function Detached({ children }: { children: ReactNode }) {
-  return (
-    <DataRouterContext.Provider value={null}>
-      <DataRouterStateContext.Provider value={null}>
-        <LocationContext.Provider value={null as unknown as ContextType<typeof LocationContext>}>
-          <RouteContext.Provider value={NO_ROUTE}>{children}</RouteContext.Provider>
-        </LocationContext.Provider>
-      </DataRouterStateContext.Provider>
-    </DataRouterContext.Provider>
-  );
-}
 
 function PanelRoutes({ mount }: { mount: string }) {
   const routes = useMemo(() => [{ path: mount || "/", children: PLAZA_PAGE_ROUTES }], [mount]);

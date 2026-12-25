@@ -26,7 +26,10 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
 import { cn } from "../../lib/utils";
+import { PartEdit, type EditPart } from "./customise/part-edit";
+import { ProfileRoleTag } from "./role-chip";
 import "./profile-card.css";
+import "./profile-stage.css";
 
 export const initialsOf = cardInitials;
 
@@ -141,43 +144,73 @@ export function ProfileHeader({
   status,
   actions,
   styles = DEFAULT_STYLES,
+  onEditPart,
+  onNavigate,
 }: {
   card: CardModel;
   status?: ReactNode;
   actions?: ReactNode;
   /** What the owner wears from the Collection: avatar border and name style. */
   styles?: EquippedStyles;
+  /** Your own profile only: puts a pencil on each part you can restyle. */
+  onEditPart?: EditPart;
+  /** A link in the header was followed (the popup closes itself). */
+  onNavigate?: () => void;
 }) {
   const minimal = card.cover === "none";
   const colour = card.accent.color;
   return (
     <section
       data-plate
-      className={`@container overflow-hidden rounded-xl ${SURFACE[card.cardStyle]}`}
+      className={`@container relative overflow-hidden rounded-xl ${SURFACE[card.cardStyle]}`}
       style={surfaceStyle(card)}
       aria-label="Profile"
     >
       {card.cover !== "none" && <ProfileBanner card={card} />}
+      {onEditPart && (
+        <div className={cn("z-10 flex gap-1.5", minimal ? "px-5 pt-4" : "absolute top-3 left-3")}>
+          <PartEdit part="card_style" text="Frame" onEdit={onEditPart} />
+          <PartEdit part="background" text="Background" onEdit={onEditPart} />
+        </div>
+      )}
       <div className={`flex flex-col gap-3 px-5 pb-5 @min-[40rem]:px-6 ${minimal ? "pt-5" : ""}`}>
         <div
           className={`relative z-10 flex flex-wrap justify-between gap-3 ${minimal ? "items-center" : "-mt-10 items-end"}`}
         >
-          <ProfileFace
-            name={card.name}
-            url={card.avatar.url}
-            colour={colour}
-            size={card.avatar.size}
-            ring={card.avatar.ring}
-            border={styles.border}
-          />
+          <div className="relative">
+            <ProfileFace
+              name={card.name}
+              url={card.avatar.url}
+              colour={colour}
+              size={card.avatar.size}
+              ring={card.avatar.ring}
+              border={styles.border}
+            />
+            {onEditPart && <PartEdit part="border" onEdit={onEditPart} className="absolute -right-1 -bottom-1" />}
+          </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
         <div className="flex flex-col gap-1.5 @min-[40rem]:flex-row @min-[40rem]:items-end @min-[40rem]:justify-between @min-[40rem]:gap-6">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-28 leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
-              <StyledName nameStyle={styles.name_style}>{card.displayName}</StyledName>
-            </h1>
-            <TitleLine id={styles.title} className="text-14 text-secondary" />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="min-w-0 text-28 leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
+                <StyledName nameStyle={styles.name_style}>{card.displayName}</StyledName>
+              </h1>
+              {onEditPart && <PartEdit part="name_style" onEdit={onEditPart} />}
+              <ProfileRoleTag card={card} onNavigate={onNavigate} />
+            </div>
+            {onEditPart ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <TitleLine id={styles.title} className="min-w-0 text-14 text-secondary" />
+                {styles.title === DEFAULT_STYLES.title ? (
+                  <PartEdit part="title" text="Add a title" onEdit={onEditPart} />
+                ) : (
+                  <PartEdit part="title" onEdit={onEditPart} />
+                )}
+              </div>
+            ) : (
+              <TitleLine id={styles.title} className="text-14 text-secondary" />
+            )}
             {card.fullName && <p className="text-14 break-words text-secondary">{card.fullName}</p>}
             {card.email && (
               <p className="text-14 text-secondary [overflow-wrap:anywhere]">
@@ -452,12 +485,13 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
       return <StatTile section={section} colour={colour} />;
     case "collection":
       return (
-        <>
-          <ul className="grid grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] gap-2">
+        <div className="@container">
+          {/* Four in a row, or two by two: never so narrow that "Achievements" breaks inside the word. */}
+          <ul className="grid grid-cols-1 gap-x-2 gap-y-3 @min-[11rem]:grid-cols-2 @min-[22rem]:grid-cols-4">
             {section.rings.map((ring) => (
               <li key={ring.id} className="flex flex-col items-center gap-1 text-center">
                 <Ring share={ring.share} colour={colour} label={`${ring.label}: ${ring.owned} of ${ring.total}`} />
-                <span className="text-12 font-medium">{ring.label}</span>
+                <span className="text-12 font-medium [overflow-wrap:normal]">{ring.label}</span>
                 <span className="text-10 text-secondary tabular-nums">
                   {ring.owned.toLocaleString("en-US")} / {ring.total.toLocaleString("en-US")}
                 </span>
@@ -474,7 +508,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
               ))}
             </dl>
           )}
-        </>
+        </div>
       );
     case "cards":
       return <CardsBody section={section} />;
@@ -567,12 +601,12 @@ export const bentoStyle = (section: CardSection) => placeStyle(section.place);
 
 /**
  * Same breakpoints as `BENTO_BREAKPOINTS_REM` (24rem: 2 columns, 40rem: 4) and the same row height
- * as `BENTO_ROW_REM` (7.5rem; the editor sets `--bento-row` taller to fit each tile's toolbar),
+ * as `BENTO_ROW_REM` (5rem; the editor sets `--bento-row` taller to fit each tile's toolbar),
  * which the public page uses too. A row is at least that tall and grows with what is in it, so a card
  * never scrolls inside the page. Dense flow, so a small card back-fills a hole.
  */
 export const BENTO_GRID =
-  "grid grid-cols-1 gap-3 [--bento-row:7.5rem] [grid-auto-rows:minmax(var(--bento-row),auto)] grid-flow-row-dense @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
+  "grid grid-cols-1 gap-3 [--bento-row:5rem] [grid-auto-rows:minmax(var(--bento-row),auto)] grid-flow-row-dense @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
 /** A cell of `BENTO_GRID`, placed by `placeStyle`: `w` columns by `h` rows at each width. */
 export const BENTO_CELL =
   "min-w-0 min-h-0 [grid-column:var(--c1)] [grid-row:var(--r1)] @min-[24rem]:[grid-column:var(--c2)] @min-[24rem]:[grid-row:var(--r2)] @min-[40rem]:[grid-column:var(--c4)] @min-[40rem]:[grid-row:var(--r4)]";
@@ -582,8 +616,8 @@ export const BENTO_SCROLL = "overflow-y-auto overscroll-contain [scrollbar-width
 /** A card's surface (`theme.card`) as a class and style, for the bento editor's tiles. */
 export const cardSurface = (card: CardModel) => ({ className: SURFACE[card.cardStyle], style: surfaceStyle(card) });
 
-/** A section's padding: stat tiles sit a little tighter. */
-export const sectionPadding = (section: CardSection) => (isStat(section) ? "p-4" : "p-5");
+/** A section's padding: stat tiles are narrow, so they sit a little tighter at the sides. */
+export const sectionPadding = (section: CardSection) => (isStat(section) ? "px-4 py-5" : "p-5");
 
 /** What goes inside a bento card: its title (stat tiles carry their own) and its body. */
 export function SectionContent({ section, card }: { section: CardSection; card: CardModel }) {
@@ -641,6 +675,7 @@ export const modelOf = (view: ProfileView, showEmpty = true): CardModel =>
     theme: view.theme,
     coverUrl: view.cover_url,
     linkIcons: view.link_icons,
+    wrapped: view.wrapped,
     avatarUrl: view.avatar_url,
     blocks: view.blocks,
     showEmpty,
@@ -657,6 +692,8 @@ export function ProfileCard({
   showEmpty = true,
   styles = DEFAULT_STYLES,
   after,
+  onEditPart,
+  onNavigate,
 }: {
   view: ProfileView;
   status?: ReactNode;
@@ -666,21 +703,39 @@ export function ProfileCard({
   after?: ReactNode;
   /** What the owner wears from the Collection (border, name, card frame, background). */
   styles?: EquippedStyles;
+  /** Your own profile only: pencils on the parts of the header that open Customize. */
+  onEditPart?: EditPart;
+  /** A link in the header was followed (the popup closes itself). */
+  onNavigate?: () => void;
 }) {
   const card = modelOf(view, showEmpty);
   const framed = styles.card_style !== DEFAULT_STYLES.card_style;
+  // On a worn background the body paints nothing (profile-stage.css): the background runs through every gap.
+  const backed = styles.background !== DEFAULT_STYLES.background;
   return (
-    <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
+    <ProfileFrame
+      cardStyle={styles.card_style}
+      background={styles.background}
+      className={backed ? "pz-profile-stage" : undefined}
+    >
       {/* With a card frame the gaps between the plates are the plate colour (the frame is only the rim). Without one
           the plates must stand out on their own: a tray a step below the page, tinted with their accent, and plates
           raised on it by a hairline ring and a soft shadow (profile-card.css), in light and dark alike. */}
       <div
-        className={cn("flex flex-col gap-3 rounded-2xl", framed ? "bg-layer-1 p-px" : "pz-tray p-2.5 sm:p-3")}
+        className={cn("flex flex-col gap-3 rounded-2xl", framed ? "bg-layer-1 p-px" : "pz-profile-tray p-2.5 sm:p-3")}
         style={framed ? undefined : ({ "--pz-accent": card.accent.color } as CSSProperties)}
         data-testid="profile-body"
         data-framed={framed || undefined}
+        data-stage={backed || undefined}
       >
-        <ProfileHeader card={card} status={status} actions={actions} styles={styles} />
+        <ProfileHeader
+          card={card}
+          status={status}
+          actions={actions}
+          styles={styles}
+          onEditPart={onEditPart}
+          onNavigate={onNavigate}
+        />
         <ProfileSections card={card} />
         {after}
       </div>

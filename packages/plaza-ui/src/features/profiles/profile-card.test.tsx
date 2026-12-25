@@ -4,6 +4,7 @@ import {
   cardTextOrder,
   DEFAULT_PROFILE_BLOCKS,
   DEFAULT_PROFILE_THEME,
+  type EquippedStyles,
   type ProfileBlockData,
   type ProfileSettings,
   type ProfileView,
@@ -146,7 +147,7 @@ describe("bento, banner and links in Space", () => {
       blocks: view().blocks.map((block) => (block.key === "links" ? { ...block, w: 4, h: 3 } : block)),
     });
     const markup = renderToStaticMarkup(<ProfileCard view={tall} />);
-    expect(markup).toMatch(/--c4:1 \/ span 4;--r4:\d+ \/ span 3;[^"]*--r1:\d+ \/ span 3"/);
+    expect(markup).toMatch(/--c4:1 \/ span 4;--r4:\d+ \/ span 3;[^"]*--r1:\d+ \/ span 1"/);
     expect(markup).toContain("[grid-auto-rows:minmax(var(--bento-row),auto)]");
     expect(markup).toContain("grid-flow-row-dense");
     const links = markup.slice(markup.indexOf('data-block="links"') - 400, markup.indexOf('data-block="links"'));
@@ -239,9 +240,7 @@ describe("the 2.41 layout", () => {
     expect(markup).toContain('data-testid="profile-level"');
     expect(markup).toContain('aria-label="110 XP to level 13"');
     expect(markup).toContain('aria-label="Cards: 4 of 160"');
-    expect(markup).toMatch(
-      /<img [^>]*src="[^"]*\/public\/cards\/art\/c1\.webp"[^>]*alt="Elbow, rare, foil"|alt="Elbow, rare, foil"[^>]*src="[^"]*c1\.webp"/,
-    );
+    expect(markup).toMatch(/<img [^>]*src="[^"]*\/public\/cards\/art\/c1\.webp\?v=\w+"[^>]*alt="Elbow, rare, foil"/);
     expect(textOf(markup)).toContain("Lobby pet");
   });
 });
@@ -263,7 +262,7 @@ describe("profile card body", () => {
 describe("profile card plates", () => {
   test("without a card frame the plates are raised on a tinted tray; with one the gaps match the plates", () => {
     const plain = renderToStaticMarkup(<ProfileCard view={view()} />);
-    expect(plain).toMatch(/class="[^"]*pz-tray[^"]*"[^>]*style="--pz-accent:[^"]+"/);
+    expect(plain).toMatch(/class="[^"]*pz-profile-tray[^"]*"[^>]*style="--pz-accent:[^"]+"/);
     expect(plain).toContain("data-plate");
     expect(plain).not.toContain('data-framed="true"');
     const framed = renderToStaticMarkup(
@@ -273,6 +272,39 @@ describe("profile card plates", () => {
       />,
     );
     expect(framed).toContain('data-framed="true"');
+  });
+});
+
+describe("a worn background", () => {
+  const worn = (card_style: string, background: string) =>
+    renderToStaticMarkup(
+      <ProfileCard
+        view={view()}
+        styles={{ border: "none", name_style: "plain", card_style, background, title: "none" } as EquippedStyles}
+        after={<section data-plate data-testid="after" />}
+      />,
+    );
+
+  test("is one layer behind the frame, the body and every plate, and the frame only a line on it", () => {
+    const markup = worn("gold", "cyber");
+    expect(markup.match(/pz-bg--cyber/g)).toHaveLength(1);
+    expect(markup).toContain('class="pz-card pz-card--gold pz-card--line"');
+    expect(markup.match(/class="pz-line"/g)).toHaveLength(1);
+    expect(markup).toContain('data-stage="true"');
+    expect(markup.indexOf("pz-bg--cyber")).toBeLessThan(markup.indexOf("pz-card--gold"));
+    expect(markup.indexOf('data-stage="true"')).toBeLessThan(markup.indexOf('data-testid="after"'));
+  });
+
+  test("the four mixes: only a worn background opens the gaps, only a frame draws a line", () => {
+    const facts = (markup: string) => ({
+      stage: markup.includes("data-stage"),
+      line: markup.includes("pz-line"),
+      frame: markup.includes("pz-card--"),
+    });
+    expect(facts(worn("default", "none"))).toEqual({ stage: false, line: false, frame: false });
+    expect(facts(worn("gold", "none"))).toEqual({ stage: false, line: false, frame: true });
+    expect(facts(worn("default", "cyber"))).toEqual({ stage: true, line: false, frame: false });
+    expect(facts(worn("gold", "cyber"))).toEqual({ stage: true, line: true, frame: true });
   });
 });
 
@@ -315,5 +347,29 @@ describe("the card showcase", () => {
     expect(markup).toContain('data-testid="heatmap-legend"');
     expect(textOf(markup)).toContain("2 items in the last 26 weeks");
     expect(markup).toContain('aria-label="Wed 16 Dec 2026: 2 items finished"');
+  });
+});
+
+describe("the Wrapped role in the header", () => {
+  const role = { year: 2026, persona: "sprinter" as const, why: "One big day." };
+
+  test("its drawn medal, name and year beside the name; nothing without one", () => {
+    const markup = renderToStaticMarkup(<ProfileCard view={view({ wrapped: { roles: [role], pending: null } })} />);
+    expect(markup).toContain('aria-label="Wrapped role: Sprinter · 2026"');
+    expect(markup).toContain('data-medal-art="zap"');
+    expect(renderToStaticMarkup(<ProfileCard view={view()} />)).not.toContain("profile-role");
+  });
+
+  test("an unwatched Wrapped is a link there and gives nothing away", () => {
+    const markup = renderToStaticMarkup(<ProfileCard view={view({ wrapped: { roles: [], pending: 2026 } })} />);
+    expect(markup).toContain("Open your Wrapped to see your role");
+    expect(markup).toMatch(/<a [^>]*href="[^"]*\/wrapped"/);
+  });
+
+  test("the public preview has it only while the owner shares it there", () => {
+    const wrapped = { roles: [role], pending: 2027 };
+    expect(forAudience(view({ wrapped }), "public").wrapped).toBeUndefined();
+    const theme = { ...DEFAULT_PROFILE_THEME, role: "public" as const };
+    expect(forAudience(view({ wrapped, theme }), "public").wrapped).toEqual({ roles: [role], pending: null });
   });
 });

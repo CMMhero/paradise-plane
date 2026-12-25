@@ -1,6 +1,8 @@
-import { LOBBY_ROOMS } from "@plaza/contracts";
+import { LOBBY_ROOMS, roomById, type LobbyOnline } from "@plaza/contracts";
 import { Window } from "happy-dom";
+import type { ComponentProps } from "react";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import type { MapPanel } from "./lobby-map";
 
 const window = new Window({ url: "https://space.test/" });
 
@@ -9,6 +11,7 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
     Element: window.Element,
     SVGElement: window.SVGElement,
     Node: window.Node,
@@ -25,7 +28,7 @@ beforeAll(() => {
     NodeFilter: window.NodeFilter,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  // happy-dom lays nothing out: say the dialog is wide, so every floor is drawn side by side.
+  // happy-dom lays nothing out: say the panel is wide.
   Object.defineProperty(window.HTMLElement.prototype, "clientWidth", { get: () => 900, configurable: true });
   for (const name of [
     "navigator",
@@ -42,55 +45,9 @@ afterAll(() => window.close());
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-test("the map draws each room as a picture and marks places as labelled pins, with no emoji", async () => {
-  const [{ act }, { createRoot }, { LobbyMap }] = await Promise.all([
-    import("react"),
-    import("react-dom/client"),
-    import("./lobby-map"),
-  ]);
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const gone: unknown[] = [];
-  await act(async () =>
-    root.render(
-      <LobbyMap
-        open
-        onClose={() => {}}
-        room="hallway"
-        you="me"
-        counts={{ hallway: 2 }}
-        online={[]}
-        visited={new Set()}
-        positionOf={() => null}
-        onGo={(target) => (gone.push(target), true)}
-      />,
-    ),
-  );
-  const map = document.querySelector("[data-lobby-map]")!;
-  // Wide dialog: every floor is drawn, so every room has a tile with a canvas picture in it.
-  for (const room of LOBBY_ROOMS) {
-    const tile = map.querySelector(`[data-room="${room.id}"]`);
-    expect(tile, room.id).not.toBeNull();
-    expect(tile!.querySelector(`canvas[data-room-thumb="${room.id}"]`), room.id).not.toBeNull();
-  }
-  const pins = [...map.querySelectorAll('[role="img"][aria-label]')].filter((element) => element.tagName === "SPAN");
-  expect(pins.length).toBeGreaterThan(5);
-  // No emoji anywhere in the map's text or labels (tiles, pins, legend, list).
-  const text = `${map.textContent} ${[...map.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label")).join(" ")}`;
-  expect(text).not.toMatch(EMOJI);
-  // The list is the keyboard way in: a room row is a real button and starts the walk.
-  const row = [...map.querySelectorAll('ul[aria-label="Rooms"] button')].find((button) =>
-    button.textContent?.includes("Lounge"),
-  );
-  await act(async () => (row as unknown as HTMLButtonElement).click());
-  expect(gone).toHaveLength(1);
-  await act(async () => root.unmount());
-});
-
-test("the docked map keeps a button per room, says where you are, and stays open after a walk starts", async () => {
+async function mount(overrides: Partial<ComponentProps<typeof MapPanel>> = {}) {
   Object.defineProperty(window.HTMLElement.prototype, "clientHeight", { get: () => 600, configurable: true });
-  const [{ act }, { createRoot }, { MapPanel }] = await Promise.all([
+  const [{ act }, { createRoot }, panel] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("./lobby-map"),
@@ -98,33 +55,98 @@ test("the docked map keeps a button per room, says where you are, and stays open
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const gone: { room: string }[] = [];
   const calls: string[] = [];
   await act(async () =>
     root.render(
-      <MapPanel
+      <panel.MapPanel
         onClose={() => calls.push("close")}
         onGone={() => calls.push("gone")}
         closeTitle="Close"
         compact={false}
         room="hallway"
         you="me"
-        counts={{ hallway: 2 }}
+        counts={{ hallway: 2, cafe: roomById("cafe").capacity }}
         online={[]}
         visited={new Set(["lounge"])}
+        isAdmin={false}
         positionOf={() => ({ x: 100, y: 100 })}
-        onGo={(target) => (gone.push(target), true)}
+        onPick={(room) => calls.push(`go ${room}`)}
+        onWalk={(target) => (calls.push(`walk ${target.room} ${target.at ? "spot" : "door"}`), true)}
+        {...overrides}
       />,
     ),
   );
-  expect(host.querySelectorAll("button[data-room]")).toHaveLength(LOBBY_ROOMS.length);
-  expect(host.querySelector("[aria-current=location]")!.getAttribute("aria-label")).toBe("Lobby, you are here, 2 here");
-  const lounge = host.querySelector<HTMLButtonElement>("button[data-room=lounge]")!;
-  // Enter on the button: a click with no pointer behind it.
+  const click = (element: Element | null | undefined) => act(async () => (element as HTMLButtonElement).click());
+  const search = (value: string) =>
+    act(async () => {
+      const input = host.querySelector("input")!;
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const row = (key: string) => host.querySelector<HTMLButtonElement>(`[data-map-row="${key}"]`);
+  return { act, host, calls, click, search, row, unmount: () => act(async () => root.unmount()) };
+}
+
+test("one panel: search, a picture per room without pins or emoji, and every room in a list with its count", async () => {
+  const { host, row, unmount } = await mount();
+  expect(host.querySelector("input")!.getAttribute("aria-label")).toBe("Search rooms, places and people");
+  for (const room of LOBBY_ROOMS) expect(row(`room:${room.id}`), room.id).not.toBeNull();
+  const tiles = [...host.querySelectorAll("button[data-room]")];
+  expect(tiles.length).toBeGreaterThan(2);
+  for (const tile of tiles) expect(tile.querySelector("canvas[data-room-thumb]")).not.toBeNull();
+  expect(host.querySelectorAll('span[role="img"]')).toHaveLength(0);
+  expect(host.textContent).not.toMatch(EMOJI);
+  expect(host.querySelector("[aria-current=location][data-room]")!.getAttribute("aria-label")).toBe(
+    "Lobby, you are here, 2 here",
+  );
+  // Your floor first.
+  expect(host.querySelector("h3")!.textContent).toBe("Ground floor · this floor");
+  expect(row("room:hallway")!.disabled).toBe(true);
+  expect(row("room:hallway")!.textContent).toContain("You're here");
+  expect(row("walk:hallway")).toBeNull();
+  await unmount();
+});
+
+test("pressing a room goes straight there; Walk beside it walks; both hand the keys back", async () => {
+  const { host, calls, click, row, unmount } = await mount();
+  await click(row("room:lounge"));
+  await click(row("walk:lounge"));
+  await click(host.querySelector("button[data-room=warehouse]"));
+  expect(calls).toEqual(["go lounge", "gone", "walk lounge door", "gone", "go warehouse", "gone"]);
+  await unmount();
+});
+
+test("a full room and an admins' room say so and cannot be entered; an admin gets into the second", async () => {
+  const member = await mount();
+  for (const [id, why] of [
+    ["cafe", "Full"],
+    ["server", "Admins only"],
+  ]) {
+    expect(member.row(`room:${id}`)!.disabled, id).toBe(true);
+    expect(member.row(`room:${id}`)!.textContent).toContain(why);
+    expect(member.row(`walk:${id}`)).toBeNull();
+  }
+  await member.unmount();
+  const admin = await mount({ isAdmin: true });
+  expect(admin.row("room:server")!.disabled).toBe(false);
+  await admin.unmount();
+});
+
+test("the search finds rooms, places and coworkers, and Enter takes the first", async () => {
+  const sari = { sub: "sari", name: "Sari", room: "lounge" } as LobbyOnline;
+  const { act, host, calls, click, search, row, unmount } = await mount({ online: [sari] });
+  await search("mini golf");
+  const place = host.querySelector<HTMLButtonElement>('[aria-label="Results"] button');
+  expect(place!.textContent).toContain("Walk");
+  await click(place);
+  await search("sari");
+  await click(row("person:sari"));
+  await search("gym");
   await act(async () => {
-    lounge.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
-  expect(gone.map((target) => target.room)).toEqual(["lounge"]);
-  expect(calls).toEqual(["gone"]);
-  await act(async () => root.unmount());
+  expect(calls).toEqual(["walk garden spot", "gone", "walk lounge door", "gone", "go gym", "gone"]);
+  await search("zzz");
+  expect(host.textContent).toContain("Nothing matches.");
+  await unmount();
 });

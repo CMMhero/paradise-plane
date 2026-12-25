@@ -41,13 +41,13 @@ const lock = (field: LockedPart["field"], value: string, level = 3): LockedPart 
   requirement: "",
 });
 
-test("racks stand at the lobby entrance, the rest area door, the garden gate and the musholla; mirrors in the lobby, rest area and pantry", () => {
+test("racks stand at the lobby entrance, the rest area door, the garden gate and the musholla; mirrors in the lobby, rest area, pantry and restrooms", () => {
   const where = (test: (o: Parameters<typeof isShoeRack>[0]) => boolean) =>
     LOBBY_ROOMS.filter((room) => room.objects.some(test))
       .map((room) => room.id)
       .sort();
   expect(where(isShoeRack)).toEqual(["garden", "hallway", "musholla", "rest"]);
-  expect(where(isMirror)).toEqual(["hallway", "pantry", "rest"]);
+  expect(where(isMirror)).toEqual(["hallway", "pantry", "rest", "restroom-men", "restroom-women"]);
   // The gym's locker row opens the same outfit panel as the mirrors.
   expect(where(isLocker)).toEqual(["gym"]);
   // The big rack is by the entrance (the bottom wall, near the spawn); its spot is where E picks it.

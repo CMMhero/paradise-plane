@@ -2,7 +2,7 @@ import { packDense } from "./board.ts";
 
 /**
  * The profile page's sections as a bento of widgets: a grid of `cols` equal columns and rows of
- * one fixed height (`BENTO_ROW_REM`), each card spanning whole cells, `w` columns across and `h`
+ * one least height (`BENTO_ROW_REM`), each card spanning whole cells, `w` columns across and `h`
  * rows down. Built on the widget boards' grid engine (`packDense` in `board.ts`), so a profile
  * packs like Home does: in the owner's order, a later small card fills a hole an earlier wide one
  * left. Then the holes that are left are filled by growing the cards beside them (`fillHoles`), so
@@ -23,8 +23,11 @@ export type BentoCols = (typeof BENTO_COLUMNS)[number];
 /** Container width (rem) from which the 4- and 2-column grids apply; below the second, one column. */
 export const BENTO_BREAKPOINTS_REM = { 4: 40, 2: 24 } as const;
 
-/** Height of one bento row (rem). A card `h` rows tall is `h` of these plus the gaps between them. */
-export const BENTO_ROW_REM = 7.5;
+/**
+ * The least height of one bento row (rem). A card `h` rows tall is at least `h` of these plus the gaps between them,
+ * and its rows grow with what is in it. Low enough that a short card (a wide stat tile) is not left half empty.
+ */
+export const BENTO_ROW_REM = 5;
 
 /** The most rows a card may span. Stored `h` is validated against this. */
 export const BENTO_ROWS_MAX = 4;
@@ -164,8 +167,8 @@ function fillHoles(cells: BentoCell[], cols: number): void {
 
 /**
  * Where each card goes on a grid `cols` wide. `w` is the owner's span on the 4-column grid, capped
- * at `cols` (a phone ignores it: every card is the full width); `h` is the card's rows at every
- * width. Cards keep the owner's order, later small ones back-fill holes, and the holes left are
+ * at `cols` (a phone ignores it: every card is the full width); `h` is the card's rows, which one column
+ * ignores too. Cards keep the owner's order, later small ones back-fill holes, and the holes left are
  * filled by growing cards within their ranges.
  */
 export function bento(items: readonly BentoItem[], cols: number): BentoCell[] {
@@ -177,7 +180,8 @@ export function bento(items: readonly BentoItem[], cols: number): BentoCell[] {
       x: 0,
       y: index,
       w: Math.min(snapSpan(item.key, item.w), cols),
-      h: snapRows(item.key, item.h),
+      // Alone in its row a card is as tall as what is in it: a taller span would only add empty space.
+      h: cols === 1 ? 1 : snapRows(item.key, item.h),
     })),
     cols,
   );

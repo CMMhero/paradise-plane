@@ -280,9 +280,17 @@ export const NEW_HATS: Record<
       [-0.48, -1.28, 0.46],
       [0.48, -1.28, 0.46],
       [0, -1.56, 0.54],
-    ] as const)
-      dot(ctx, x * r, y * r, rad * r, white);
-    hatBand(ctx, r, -r * 1.02, 0.62, 0.84, "#ece7dc");
+    ] as const) {
+      // Each puff turns from the light on its far side, so white cloth reads on a white page too.
+      dot(ctx, x * r, y * r, rad * r, "#cdc8d6");
+      dot(ctx, (x - 0.05) * r, (y - 0.05) * r, (rad - 0.05) * r, white);
+    }
+    hatBand(ctx, r, -r * 1.02, 0.62, 0.84, "#dcd7de");
+    hatBand(ctx, r, -r * 1.0, 0.54, 0.8, "#f1eee9");
+    for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) {
+      ctx.fillStyle = "#d2cdd8";
+      ctx.fillRect((x - 0.02) * r, -r * 0.92, r * 0.05, r * 0.36);
+    }
   },
   grad(ctx, r, side) {
     crownDome(ctx, r, -r * 0.5, 0.9, 0.82, "#26303f");

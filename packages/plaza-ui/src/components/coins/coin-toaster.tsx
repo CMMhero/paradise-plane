@@ -69,13 +69,13 @@ export function CoinToaster() {
           text:
             visit.coins > 0
               ? `Daily visit, day ${visit.stamp} of ${LOGIN_CARD_DAYS}`
-              : `Day ${visit.stamp} of ${LOGIN_CARD_DAYS}. ${nextVisitText(visit.stamp)}`,
-          extra: <VisitDots stamp={visit.stamp} fresh />,
+              : `Day ${visit.stamp} of ${LOGIN_CARD_DAYS}. ${nextVisitText(visit)}`,
+          extra: <VisitDots visit={visit} fresh />,
         });
       if (lobby > 0)
         announce({
           title: plus(lobby),
-          text: `For ${visit.lobby_coins * LOBBY_COIN_MINUTES} active minutes in the lobby today`,
+          text: `For ${visit.lobby_coins * (visit.rules?.lobbyMinutes ?? LOBBY_COIN_MINUTES)} active minutes in the lobby today`,
         });
     };
     const onUse = () => void check();

@@ -23,7 +23,6 @@ import {
   LOBBY_SKINS,
   LobbyShape,
   type LobbyAvatar,
-  type LobbyFace,
 } from "./lobby.ts";
 import { FREE_CONTEXT, unlockedFilter, type PartFilter } from "./lobby-unlocks.ts";
 
@@ -93,9 +92,8 @@ export function randomLook(rand: Rand, allow: PartFilter = () => true, legacy = 
   /** Skip the first ("none") entry when anything else is open. */
   const real = <T extends string>(list: readonly T[]): T => pick(rand, list.length > 1 ? list.slice(1) : list);
 
-  const roll = rand();
-  const face: LobbyFace = roll >= 0.78 && roll < 0.86 ? "initials" : "drawn";
-  const drawn = face === "drawn";
+  // Once chose the kind of face. Still drawn, so everyone keeps the default look they had.
+  rand();
   const colors = open("color", LOBBY_COLORS);
   const outfitColors = open("outfit_color", LOBBY_COLORS);
   const pantsColors = open("pants_color", LOBBY_COLORS);
@@ -103,7 +101,7 @@ export function randomLook(rand: Rand, allow: PartFilter = () => true, legacy = 
   const look: LobbyAvatar = {
     color: pick(rand, colors),
     shape: rand() < 0.65 ? "circle" : pick(rand, open("shape", LobbyShape.options)),
-    face,
+    face: "drawn",
     outfit: pick(rand, open("outfit", LOBBY_OUTFITS)),
     outfit_color: rand() < 0.25 ? null : pick(rand, outfitColors),
     hat: mostly(open("hat", LOBBY_HATS), 0.75),
@@ -111,15 +109,15 @@ export function randomLook(rand: Rand, allow: PartFilter = () => true, legacy = 
     extra: mostly(open("extra", LOBBY_EXTRAS), 0.65),
     pet: mostly(open("pet", LOBBY_PETS), 0.85),
     aura: mostly(open("aura", LOBBY_AURAS), 0.85),
-    skin: drawn ? pick(rand, open("skin", LOBBY_SKINS)) : null,
-    hair: drawn ? mostly(open("hair", LOBBY_HAIR_STYLES), 0.1) : "none",
+    skin: pick(rand, open("skin", LOBBY_SKINS)),
+    hair: mostly(open("hair", LOBBY_HAIR_STYLES), 0.1),
     hair_color: pick(rand, open("hair_color", LOBBY_HAIR_COLORS)),
     eyes: pick(rand, open("eyes", LOBBY_EYES)),
     brows: pick(rand, open("brows", LOBBY_BROWS)),
     nose: pick(rand, open("nose", LOBBY_NOSES)),
     mouth: pick(rand, open("mouth", LOBBY_MOUTHS)),
     cheeks: pick(rand, open("cheeks", LOBBY_CHEEKS)),
-    beard: drawn ? mostly(open("beard", LOBBY_BEARDS), 0.8) : "none",
+    beard: mostly(open("beard", LOBBY_BEARDS), 0.8),
     pants: real(open("pants", LOBBY_PANTS)),
     pants_color: rand() < 0.4 ? null : pick(rand, pantsColors),
     shoes: real(open("shoes", LOBBY_SHOES)),
@@ -133,6 +131,8 @@ export function randomLook(rand: Rand, allow: PartFilter = () => true, legacy = 
     pet_name: null,
     chat_bubble: "classic",
     arrival: "none",
+    leaving: "follow",
+    teleport: "follow",
     face_mask: "none",
     face_mask_color: null,
   };

@@ -29,7 +29,7 @@ export function escapeAction(event: EscapeLike, stage: Node): "close" | "leave-f
 }
 
 /** The lobby's own layers, in the order Escape closes them; the save question and the studio come before them (lobby-page.tsx). */
-const FLOATING = ["apps", "wheel", "help", "mapDialog", "golf", "lift", "drink", "rooms", "picker", "card"] as const;
+const FLOATING = ["apps", "wheel", "help", "mapSheet", "golf", "lift", "drink", "picker", "card"] as const;
 export type FloatingLayer = (typeof FLOATING)[number];
 /** The docked map and the side panel lie beside each other: the one used last closes first. */
 export type DockedLayer = "map" | "panel";

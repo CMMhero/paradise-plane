@@ -1,7 +1,7 @@
 /*
  * Avatar borders that move (2.46), and the new still ones. Loaded after cosmetics.css.
  *
- * How a ring is built. `.pz-border` is the ring itself (a flat paint on its padding, `--pz-ring`
+ * How a ring is built. `.pz-border` is the ring itself (a paint on its padding, `--pz-ring`
  * thick). Its two pseudo elements are layers:
  *   ::before and ::after   behind the photo (z-index -1), painted over the flat ring
  *   .pz-front              a layer in front of the photo, only where art must cross the rim
@@ -208,18 +208,11 @@
 .pz-border--holo::after,
 .pz-border--radar::before,
 .pz-border--radar::after,
-.pz-border--voltage::before,
-.pz-border--voltage::after,
 .pz-border--season-champion::before,
-.pz-border--trophy-gold::after,
 .pz-border--galaxy::before,
-.pz-border--galaxy::after,
-.pz-border--dragon-coil::before,
-.pz-border--dragon-coil::after,
 .pz-border--comet::before,
 .pz-border--liquid-gold::before,
 .pz-border--liquid-gold::after,
-.pz-border--neon-breath::before,
 .pz-border--aurora-sweep::before,
 .pz-border--aurora-sweep::after,
 .pz-border--molten-steel::before,
@@ -229,12 +222,33 @@
 /* A layer that reaches past the ring (flames, petals, flakes): 25% larger, same centre. */
 .pz-border--flame::before,
 .pz-border--flame::after,
+.pz-border--laurel.pz-border::before,
+.pz-border--trophy-bronze.pz-border::after,
+.pz-border--trophy-silver.pz-border::after,
+.pz-border--trophy-gold.pz-border::after,
+.pz-border--season-top10.pz-border::after,
+.pz-border--season-podium.pz-border::after,
+.pz-border--season-champion.pz-border::after,
+.pz-border--rope.pz-border::after,
+.pz-border--sakura.pz-border::before,
+.pz-border--sunburst.pz-border::before,
+.pz-border--vines.pz-border::before,
+.pz-border--gears.pz-border::before,
+.pz-border--crystal.pz-border::before,
+.pz-border--dragon-coil.pz-border::before,
 .pz-border--sakura-fall.pz-border::after,
 .pz-border--koi.pz-border::after,
 .pz-border--wayang.pz-border::after,
 .pz-border--snow.pz-border::after {
   inset: -12.5%;
 }
+.pz-border--trophy-bronze::after,
+.pz-border--trophy-silver::after,
+.pz-border--trophy-gold::after,
+.pz-border--season-top10::after,
+.pz-border--season-podium::after,
+.pz-border--season-champion::after,
+.pz-border--rope::after,
 .pz-border--sakura-fall::after,
 .pz-border--koi::after,
 .pz-border--wayang::after,
@@ -247,61 +261,227 @@
   animation-play-state: paused;
 }
 
-/* The flat paint of every border below paints on the ring; keep it a plain 100% box. */
-.pz-border--comet,
-.pz-border--liquid-gold,
-.pz-border--neon-breath,
-.pz-border--gear-turn,
-.pz-border--koi,
-.pz-border--sakura-fall,
-.pz-border--arc-flash,
-.pz-border--aurora-sweep,
-.pz-border--pixel-marquee,
-.pz-border--kawung,
-.pz-border--wayang,
-.pz-border--equaliser,
-.pz-border--snow,
-.pz-border--flange-spin,
-.pz-border--molten-steel,
-.pz-border--scallop,
-.pz-border--checker,
-.pz-border--bamboo,
-.pz-border--patina,
-.pz-border--shimmer,
-.pz-border--flame,
-.pz-border--holo,
-.pz-border--radar,
-.pz-border--voltage,
-.pz-border--galaxy,
-.pz-border--dragon-coil,
-.pz-border--neon-tube,
-.pz-border--season-champion,
+/* ---------- drawn rings (2.48): scripts/cosmetics-art/rings.mjs ---------- */
+
+/*
+ * Metal, rope, leather and glass are pictures lit from the upper left, not a split of two flat colours: a straight
+ * cut across a round ring read as a broken circle. Where a paint has several colours they blend round the ring.
+ */
+.pz-border--common {
+  --pz-paint: var(--pz-art-steel);
+}
+.pz-border--uncommon {
+  --pz-paint: var(--pz-art-stainless);
+}
+.pz-border--rare {
+  --pz-paint: var(--pz-art-duplex);
+}
+.pz-border--epic {
+  --pz-paint: var(--pz-art-super-duplex);
+}
+.pz-border--legendary {
+  --pz-paint: var(--pz-art-inconel);
+}
+/* Titanium: the colours heat leaves on it. */
+.pz-border--mythic {
+  --pz-paint:
+    var(--pz-art-titanium), conic-gradient(from 200deg, #ff6b9a, #ffb45c, #ffe95c, #5fe8a8, #55c4ff, #9a6bff, #ff6b9a);
+  box-shadow: 0 0 0 1px #6a4a9c;
+}
+.pz-border--gradient-dusk {
+  --pz-paint: var(--pz-art-dusk-stars), linear-gradient(135deg, #ffa648 8%, #f2563f 32%, #c92a7e 60%, #4c2399 92%);
+  box-shadow: 0 0 0 1px #6b1f63;
+}
+.pz-border--gradient-sea {
+  --pz-paint: var(--pz-art-sea-swell), linear-gradient(135deg, #46e2ee 8%, #1f8fe8 42%, #1c3fa8 90%);
+  box-shadow: 0 0 0 1px #173a86;
+}
+.pz-border--pixel {
+  --pz-paint: none;
+}
+.pz-border--pixel::before {
+  background-image: var(--pz-art-pixel);
+}
+.pz-border--laurel {
+  --pz-paint: none;
+}
+.pz-border--laurel::before {
+  background-image: var(--pz-art-laurel);
+}
+.pz-border--trophy-bronze {
+  --pz-paint: var(--pz-art-bronze);
+}
+.pz-border--trophy-silver {
+  --pz-paint: var(--pz-art-silver);
+}
 .pz-border--trophy-gold {
-  background-size: 100% 100%;
+  --pz-paint: var(--pz-art-gold-laurel);
+}
+.pz-border--trophy-bronze::after {
+  background-image: var(--pz-art-plate-bronze);
+}
+.pz-border--trophy-silver::after {
+  background-image: var(--pz-art-plate-silver);
+}
+.pz-border--trophy-gold::after {
+  background-image: var(--pz-art-plate-gold);
+}
+/* Light running round the gold, under its plate. */
+.pz-border--trophy-gold::before {
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 78%, #fffbe0cc 88%, transparent 96%);
+  rotate: 40deg;
+  animation: pz-turn 3.8s linear infinite;
+}
+.pz-border--season-top10 {
+  --pz-paint: var(--pz-art-top10);
+}
+.pz-border--season-top10::after {
+  background-image: var(--pz-art-plate-top10);
+}
+.pz-border--season-podium {
+  --pz-paint: var(--pz-art-podium);
+}
+.pz-border--season-podium::after {
+  background-image: var(--pz-art-podium-steps);
+}
+.pz-border--season-champion {
+  --pz-paint: #f2c14e;
+}
+.pz-border--season-champion::before {
+  background:
+    var(--pz-art-champion),
+    conic-gradient(#ffd65c, #fff3b8 12%, #ffb03b 28%, #ff86c4 42%, #ffd65c 56%, #fff3b8 66%, #59c6ff 82%, #ffd65c);
+  animation: pz-turn 6s linear infinite;
+}
+.pz-border--season-champion::after {
+  background-image: var(--pz-art-crown);
+}
+.pz-border--hazard {
+  --pz-paint: var(--pz-art-hazard);
+}
+.pz-border--rope {
+  --pz-paint: var(--pz-art-rope);
+}
+.pz-border--rope::after {
+  background-image: var(--pz-art-knot);
+}
+.pz-border--stitch {
+  --pz-paint: var(--pz-art-stitch);
+}
+.pz-border--flange {
+  --pz-paint: var(--pz-art-studs);
+}
+.pz-border--sakura {
+  --pz-paint: none;
+}
+.pz-border--sakura::before {
+  background-image: var(--pz-art-sakura-wreath);
+}
+.pz-border--sunburst {
+  --pz-paint: none;
+}
+.pz-border--sunburst::before {
+  background-image: var(--pz-art-sun);
+}
+.pz-border--vines {
+  --pz-paint: none;
+}
+.pz-border--vines::before {
+  background-image: var(--pz-art-ivy);
+}
+.pz-border--gears {
+  --pz-paint: none;
+}
+.pz-border--gears::before {
+  background-image: var(--pz-art-cogs);
+}
+.pz-border--crystal {
+  --pz-paint: none;
+}
+.pz-border--crystal::before {
+  background-image: var(--pz-art-shards);
+}
+.pz-border--bamboo {
+  --pz-paint: var(--pz-art-cane);
+}
+.pz-border--patina {
+  --pz-paint: var(--pz-art-copper);
 }
 
 /* ---------- upgraded: the ones that used to repaint a gradient every frame ---------- */
 
 .pz-border--shimmer::before {
-  background: repeating-conic-gradient(#a46be8 0 11deg, #cfa9f7 11deg 22deg);
+  background: conic-gradient(
+    #8f55dd,
+    #d9bbff 9%,
+    #a46be8 18%,
+    #8f55dd 34%,
+    #ecdcff 45%,
+    #a46be8 56%,
+    #8f55dd 70%,
+    #cfa9f7 82%,
+    #8f55dd
+  );
   rotate: 8deg;
   animation: pz-turn 7s linear infinite;
 }
+.pz-border--shimmer::after {
+  background-image: var(--pz-art-shimmer-stars);
+  animation: pz-turn-r 16s linear infinite;
+}
+.pz-border--holo {
+  box-shadow: 0 0 0 1px #a78bd0;
+}
 .pz-border--holo::before {
-  background: conic-gradient(#ff9ad5 0 20%, #9ad7ff 0 40%, #b8ffd9 0 60%, #fff59a 0 80%, #d6b3ff 0);
+  background: conic-gradient(#ff8fd0, #8fd2ff 20%, #a4ffcf 40%, #fff48a 60%, #cfa4ff 80%, #ff8fd0);
   rotate: 20deg;
   animation: pz-turn 6s linear infinite;
 }
 .pz-border--holo::after {
-  /* A pale wedge that crosses the colours the other way: the foil catching light. */
-  background: conic-gradient(transparent 0 70%, #ffffffaa 70% 78%, transparent 78%);
+  /* A pale beam that crosses the colours the other way: the foil catching light. */
+  background: conic-gradient(transparent 0 20%, #ffffffe6 25%, transparent 30% 66%, #ffffffb3 74%, transparent 80%);
   animation: pz-turn-r 9s linear infinite;
 }
 .pz-border--radar::before {
-  /* A hard sweep wedge going round, its leading edge a pale step. */
-  background: conic-gradient(#052e16 0 52%, #0f6b32 52% 66%, #16a34a 66% 80%, #5fe08a 80% 92%, #bbf7d0 92%);
+  /* The sweep: a bright leading edge and the glow it leaves behind. */
+  background: conic-gradient(#052e1600 0 42%, #1c9a4a99 72%, #5fe08a 96%, #d6ffe2 99.4%, #052e1600);
   animation: pz-turn 2.4s linear infinite;
 }
+.pz-border--voltage {
+  --pz-paint: var(--pz-art-volt-base);
+}
+.pz-border--voltage::before {
+  background-image: var(--pz-art-volts);
+  animation: pz-turn 14s linear infinite;
+}
+.pz-border--voltage::after {
+  background-image: var(--pz-art-bolts-b);
+  animation:
+    pz-turn-r 9s linear infinite,
+    pz-zap 3.4s linear infinite;
+}
+.pz-border--galaxy {
+  --pz-paint: #1e1b4b;
+  box-shadow: 0 0 0 1px #4c1d95;
+}
+.pz-border--galaxy::before {
+  background: conic-gradient(#1a1745, #6d32d6 18%, #e24a9c 33%, #40207a 48%, #1a1745 60%, #2a62e6 78%, #1a1745);
+  animation: pz-turn 12s linear infinite;
+}
+.pz-border--galaxy::after {
+  background-image: var(--pz-art-galaxy-stars);
+  animation: pz-twinkle-ring 2.6s ease-in-out infinite;
+}
+/* A dragon that has the whole ring to itself, chasing its own tail. */
+.pz-border--dragon-coil {
+  --pz-paint: none;
+}
+.pz-border--dragon-coil::before {
+  background-image: var(--pz-art-dragon);
+  animation: pz-turn 26s linear infinite;
+}
+
 .pz-border--radar::after {
   /* The blip the sweep lights up. */
   background: radial-gradient(
@@ -311,25 +491,6 @@
   );
   animation: pz-heat 2.4s linear infinite;
 }
-.pz-border--voltage::before {
-  background: repeating-conic-gradient(#fde047 0 6deg, #1d4ed8 6deg 22deg, #e0f2fe 22deg 26deg, #1d4ed8 26deg 30deg);
-  animation: pz-turn 6s linear infinite;
-}
-.pz-border--voltage::after {
-  background: conic-gradient(transparent 0 84%, #e0f2fe 84% 87%, transparent 87%);
-  animation:
-    pz-turn-r 2.2s linear infinite,
-    pz-zap 3.4s linear infinite;
-}
-.pz-border--season-champion::before {
-  background: conic-gradient(#f2c14e 0 25%, #ff9ad5 0 40%, #c48a1c 0 60%, #6bd3ff 0 75%, #f2c14e 0);
-  animation: pz-turn 4s linear infinite;
-}
-.pz-border--trophy-gold::after {
-  background: conic-gradient(transparent 0 90%, #fffbe0cc 90% 95%, transparent 95%);
-  rotate: 40deg;
-  animation: pz-turn 3.8s linear infinite;
-}
 .pz-border--neon-tube::after {
   inset: calc(var(--pz-ring) * -1.4);
   z-index: -2;
@@ -337,25 +498,6 @@
   border-radius: 50%;
   background: none;
   animation: pz-halo 2.8s ease-in-out infinite;
-}
-.pz-border--galaxy::before {
-  background: conic-gradient(#1e1b4b 0 20%, #7c3aed 0 40%, #ec4899 0 55%, #1e1b4b 0 75%, #2563eb 0 90%, #1e1b4b 0);
-  animation: pz-turn 8s linear infinite;
-}
-.pz-border--galaxy::after {
-  background:
-    radial-gradient(1px 1px at 30% 20%, #fff 60%, transparent) 0 0 / 11px 11px,
-    radial-gradient(1px 1px at 70% 80%, #ffe9a8 60%, transparent) 4px 5px / 13px 13px;
-  animation: pz-twinkle-ring 2.6s ease-in-out infinite;
-}
-.pz-border--dragon-coil::before {
-  background: conic-gradient(#b91c1c 0 20%, #f97316 0 35%, #fde047 0 45%, #b91c1c 0 70%, #7f1d1d 0 85%, #b91c1c 0);
-  animation: pz-turn 6s linear infinite;
-}
-.pz-border--dragon-coil::after {
-  /* Scales: pale ticks running the other way. */
-  background: repeating-conic-gradient(#fde68acc 0 3deg, transparent 3deg 14deg);
-  animation: pz-turn-r 11s linear infinite;
 }
 
 /* The flame ring: two layers of tongues that reach out past the ring, flickering. */
@@ -380,24 +522,14 @@
   box-shadow: 0 0 0 1px #3b5ea8;
 }
 .pz-border--comet::before {
-  background:
-    conic-gradient(
-      from 180deg,
-      transparent 0 82%,
-      #7fb6ff44 82% 90%,
-      #b6dbffaa 90% 97%,
-      #fff 97% 99.4%,
-      transparent 99.4%
-    ),
-    conic-gradient(
-      transparent 0 52%,
-      #7fb6ff33 52% 62%,
-      #9fd0ff66 62% 72%,
-      #c3e4ffaa 72% 82%,
-      #e6f5ff 82% 91%,
-      #fff 91% 99.4%,
-      transparent 99.4%
-    );
+  background: conic-gradient(
+    transparent 0 34%,
+    #4d86d822 40%,
+    #7fb6ff88 66%,
+    #cfe8ff 90%,
+    #fff 98.6%,
+    transparent 99.4%
+  );
   rotate: 40deg;
   animation: pz-turn 2.8s linear infinite;
 }
@@ -422,28 +554,28 @@
 }
 .pz-border--liquid-gold::before {
   background: conic-gradient(
-    #8a5d00 0 5%,
-    #e9b730 0 17%,
-    #fff0a8 0 21%,
-    #f5c451 0 33%,
-    #b07a12 0 47%,
-    #e9b730 0 61%,
-    #fff0a8 0 64%,
-    #f5c451 0 79%,
-    #8a5d00 0
+    #8f5f04,
+    #e9b730 11%,
+    #fff3b4 19%,
+    #f5c451 28%,
+    #a56c0c 42%,
+    #e9b730 54%,
+    #fff3b4 63%,
+    #f5c451 76%,
+    #8f5f04
   );
   rotate: 70deg;
   animation: pz-turn 9s linear infinite;
 }
 .pz-border--liquid-gold::after {
   background: conic-gradient(
-    transparent 0 14%,
-    #fff7cfaa 14% 18%,
-    transparent 18% 52%,
-    #ffffffbb 52% 55%,
-    transparent 55% 84%,
-    #fff0a888 84% 88%,
-    transparent 88%
+    transparent 0 10%,
+    #fff7cfcc 16%,
+    transparent 22% 48%,
+    #ffffffdd 54%,
+    transparent 60% 80%,
+    #fff0a8aa 86%,
+    transparent 92%
   );
   rotate: 20deg;
   animation:
@@ -451,15 +583,12 @@
     pz-breathe 4.2s ease-in-out infinite;
 }
 
-/* Breathing neon: a cyan tube with one dark break, its halo (a real ring) swelling and fading. */
+/* Breathing neon: a cyan tube, its halo (a real ring) swelling and fading. */
 .pz-border--neon-breath {
   --pz-paint: #19e3d0;
   box-shadow:
     0 0 0 1px #0a6b62,
     inset 0 0 0 1px #e2fffb;
-}
-.pz-border--neon-breath::before {
-  background: conic-gradient(from 150deg, #06242a 0 9deg, transparent 9deg);
 }
 .pz-border--neon-breath::after {
   inset: calc(var(--pz-ring) * -1.5);
@@ -482,7 +611,7 @@
 
 /* Koi: water with ripples, an orange and a pearl koi circling. */
 .pz-border--koi {
-  --pz-paint: linear-gradient(135deg, #2aa6cf 0 58%, #1b7fa5 58%);
+  --pz-paint: linear-gradient(135deg, #3fc0e0, #15739b);
   box-shadow: 0 0 0 1px #16688a;
 }
 .pz-border--koi::before {
@@ -496,7 +625,7 @@
 
 /* Sakura fall: petals behind the photo and larger ones crossing in front of its rim. */
 .pz-border--sakura-fall {
-  --pz-paint: linear-gradient(135deg, #ffd3e2 0 58%, #e89ab5 58%);
+  --pz-paint: linear-gradient(135deg, #ffe0ea, #ef9fbb);
   box-shadow: 0 0 0 1px #c76a8c;
 }
 .pz-border--sakura-fall::before {
@@ -537,18 +666,12 @@
   box-shadow: 0 0 0 1px #2ee6c5;
 }
 .pz-border--aurora-sweep::before {
-  background: conic-gradient(#2ee6c5 0 20%, #7bf59b 0 38%, #a98bff 0 60%, #f06bd0 0 78%, #2ee6c5 0);
+  background: conic-gradient(#2ee6c5, #7bf59b 22%, #38c8e8 40%, #a98bff 60%, #f06bd0 78%, #2ee6c5);
   rotate: 30deg;
   animation: pz-turn 9s linear infinite;
 }
 .pz-border--aurora-sweep::after {
-  background: conic-gradient(
-    transparent 0 25%,
-    #ffffff66 25% 33%,
-    transparent 33% 70%,
-    #5bd0ff77 70% 82%,
-    transparent 82%
-  );
+  background: conic-gradient(transparent 0 18%, #ffffff80 29%, transparent 40% 64%, #5bd0ff99 76%, transparent 88%);
   animation: pz-turn-r 14s linear infinite;
 }
 
@@ -611,7 +734,7 @@
 
 /* Snow: flakes drifting round behind the photo and bigger ones crossing in front. */
 .pz-border--snow {
-  --pz-paint: linear-gradient(135deg, #e6f4ff 0 58%, #a9cbe8 58%);
+  --pz-paint: linear-gradient(135deg, #f2f9ff, #9cc3e4);
   box-shadow: 0 0 0 1px #7aa6cc;
 }
 .pz-border--snow::before {
@@ -628,7 +751,7 @@
 
 /* Pipe flange: eight bolt heads on a steel face, turning slowly. */
 .pz-border--flange-spin {
-  --pz-paint: linear-gradient(135deg, #d7dde5 0 58%, #8d97a5 58%);
+  --pz-paint: var(--pz-art-steel-face);
   box-shadow: 0 0 0 1px #4b5563;
 }
 .pz-border--flange-spin::before {
@@ -644,13 +767,14 @@
 }
 .pz-border--molten-steel::before {
   background: conic-gradient(
-    #ffe9a0 0 8%,
-    #ffae2b 0 22%,
-    #ff6a1a 0 44%,
-    #c8330c 0 60%,
-    #ff8a1f 0 78%,
-    #ffe9a0 0 86%,
-    #ff6a1a 0
+    #fff0b0,
+    #ffae2b 14%,
+    #ff6a1a 34%,
+    #c8330c 52%,
+    #ff8a1f 70%,
+    #fff0b0 84%,
+    #ff8a1f 93%,
+    #fff0b0
   );
   rotate: 90deg;
   animation:
@@ -679,14 +803,6 @@
 .pz-border--checker::before {
   background-image: var(--pz-art-checker);
 }
-.pz-border--bamboo {
-  --pz-paint: repeating-conic-gradient(#4aa33f 0 15deg, #1f5a24 15deg 17deg, #8fd67a 17deg 19deg, #4aa33f 19deg 24deg);
-  box-shadow: 0 0 0 1px #1f5a24;
-}
-.pz-border--patina {
-  --pz-paint: linear-gradient(135deg, #d2824d 0 58%, #9a5a2c 58%);
-  box-shadow: 0 0 0 1px #6f3f1c;
-}
 .pz-border--patina::before {
   background-image: var(--pz-art-patina);
 }
@@ -710,8 +826,7 @@
     opacity: 0.45;
   }
   .pz-border--voltage::after,
-  .pz-border--radar::after,
-  .pz-border--trophy-gold::after {
+  .pz-border--radar::after {
     opacity: 1;
   }
 }

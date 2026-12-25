@@ -25,6 +25,14 @@ function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimiti
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
+/**
+ * The tip's own fill, always opaque. Space's `--bg-inverse` is 80% alpha, which let whatever was under
+ * the tip read through its text; this is that colour at full alpha, or the text colour (its opaque
+ * neighbour in every theme) where relative colours are not supported.
+ */
+const TIP_FILL =
+  "bg-(--tip) [--tip:var(--txt-primary)] supports-[color:oklch(from_red_l_c_h)]:[--tip:oklch(from_var(--bg-inverse)_l_c_h/1)]";
+
 function TooltipContent({
   className,
   sideOffset = 0,
@@ -43,13 +51,14 @@ function TooltipContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          "z-50 inline-flex w-fit max-w-[min(20rem,calc(100vw-1rem))] min-w-0 origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-inverse px-3 py-1.5 text-12 text-inverse [overflow-wrap:anywhere] has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
+          TIP_FILL,
+          "z-50 inline-flex w-fit max-w-[min(20rem,calc(100vw-1rem))] min-w-0 origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md px-3 py-1.5 text-12 text-inverse [overflow-wrap:anywhere] has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-inverse fill-(--bg-inverse)" />
+        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-(--tip) fill-(--tip)" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );

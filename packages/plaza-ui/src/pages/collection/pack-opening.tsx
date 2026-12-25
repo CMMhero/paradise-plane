@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -16,14 +17,16 @@ import {
   PACK_SPECS,
   packCategoryName,
   packTier,
+  type ItemPackKind,
   type PackCategory,
   type PackKind,
   type Rarity,
 } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
-import { finishLabel, RARE_GLOW, RARITY_INFO, RARITY_ORDER, type CardDef } from "../../components/cards/card-model";
-import { ACTIVE_CARDS, CARD_BY_ID, CARD_TOTAL } from "../../components/cards/catalog";
+import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
+import { CARD_BY_ID, CARD_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
+import { CardBack } from "../../components/cards/card-back";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
 import { prefersReducedMotion, resetTilt, setTilt, useTilt } from "../../components/cards/use-tilt";
@@ -33,13 +36,15 @@ import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { useFullscreen } from "./use-fullscreen";
+import { useNoSelect } from "./use-no-select";
 import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
-import { cardArtUrl } from "../../components/cards/card-art";
 import { hasBonus, PackBonusMoment, PackBonusStrip } from "./pack-bonus";
 import { createParticles } from "./pack-fx";
 import { ITEM_PACKS_KEY } from "../../lib/packs-api";
-import { PACK_FACE, PackCrest } from "./pack-face";
+import { CardCover } from "./pack-cover";
+import { ItemPackCrest, PACK_FACE, packSizeLine } from "./pack-face";
 import {
+  afterShown,
   canAdvance,
   ENTRANCE,
   initialFlow,
@@ -126,18 +131,6 @@ export function dealtCards(pulls: readonly Pull[]): Dealt[] {
   });
 }
 
-/**
- * The art on the pack wrapper: the best card of the pack's own collection, a valve on a mixed one. Never above
- * legendary, so the wrapper does not give the chase cards away.
- */
-export function packArt(category?: PackCategory): CardDef | undefined {
-  const rank = (card: CardDef) => RARITY_ORDER.indexOf(card.rarity);
-  const top = RARITY_ORDER.indexOf("legendary");
-  return ACTIVE_CARDS.filter((card) => card.collection === (category ?? "valves") && rank(card) <= top).sort(
-    (a, b) => rank(b) - rank(a),
-  )[0];
-}
-
 const restart = (element: HTMLElement | null, className: string) => {
   if (!element) return;
   element.classList.remove(className);
@@ -190,7 +183,6 @@ export function SealedPack({
   ripped,
   kind,
   category = null,
-  note = null,
   face: printed,
   label = "Open pack",
 }: {
@@ -198,7 +190,6 @@ export function SealedPack({
   ripped: boolean;
   kind: PackKind | string;
   category?: PackCategory;
-  note?: string | null;
   /** The printed front for a pack that is not a card pack; the card pack face when absent. */
   face?: ReactNode;
   label?: string;
@@ -208,13 +199,14 @@ export function SealedPack({
   const ref = useRef<HTMLDivElement>(null);
   const tearRef = useRef<HTMLDivElement>(null);
   useTilt(ref, 0.6, !ripped);
-  const art = useMemo(() => packArt(category), [category]);
 
   const [clips] = useState(makeClips);
 
   const packName_ = category
     ? packCategoryName(category).toUpperCase()
-    : PACK_SPECS[cardKind].label.replace(/ pack$/i, "").toUpperCase();
+    : cardKind === "god"
+      ? face_.badge
+      : PACK_SPECS[cardKind].label.replace(/ pack$/i, "").toUpperCase();
   const face = printed ? (
     <>
       {printed}
@@ -224,39 +216,18 @@ export function SealedPack({
     </>
   ) : (
     <>
-      <PackCrest kind={cardKind} />
-      {/* Hierarchy like a real booster: one small brand line, the pack's name biggest (sized to fit
-          its length, so it never wraps or clips), the tier under it, the counts small at the foot. */}
+      {/* Name, tier and card count, nothing else: the picture says the rest. */}
       <div className="tcg-pk-brand">
         <span className="tcg-pk-mark">
           <ParadiseMark fill="#fff" />
         </span>
         <b>PARADISE TCG</b>
       </div>
-      <div className="tcg-pk-logo">
+      <CardCover category={category} kind={cardKind} large />
+      <div className="tcg-pk-words">
         <b style={{ fontSize: `${packNameSize(packName_)}cqw` }}>{packName_}</b>
-        <em className="tcg-pk-kind" data-testid="pack-tier">
-          {category ? `${face_.badge} · ${packCategoryName(category).toUpperCase()}` : face_.badge}
-        </em>
-      </div>
-      <div className="tcg-pk-art">
-        {art && (
-          <img
-            src={cardArtUrl(art.art)}
-            alt=""
-            draggable={false}
-            // A missing file shows the empty window, never a broken-image icon.
-            onError={(event) => (event.currentTarget.style.visibility = "hidden")}
-          />
-        )}
-      </div>
-      <div className="tcg-pk-foot">
-        <small>
-          {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
-          {PACK_SPECS[cardKind].size} CARDS PER PACK
-          {PACK_SPECS[cardKind].sizeLabel === "God" ? "" : ` · SIZE ${PACK_SPECS[cardKind].sizeLabel}`}
-        </small>
-        <span>{note ?? face_.foot}</span>
+        {(cardKind !== "god" || category) && <em data-testid="pack-tier">{face_.badge}</em>}
+        <small>{packSizeLine(cardKind)}</small>
       </div>
       <div className="tcg-plastic" />
       <div className="tcg-crimp tcg-t" />
@@ -383,9 +354,13 @@ export function SealedPack({
         <div className="tcg-pk-edge" style={{ clipPath: clips.body }} aria-hidden />
         {/* What waits inside: card backs that slide out of the mouth once it is open. */}
         <div className="tcg-pk-mouth" aria-hidden>
-          <span />
-          <span />
-          <span />
+          {[0, 1, 2].map((i) => (
+            <span key={i}>
+              <CardBack kind={printed ? kind : undefined}>
+                {printed ? <ItemPackCrest kind={kind as ItemPackKind} className="cbk-mark" /> : undefined}
+              </CardBack>
+            </span>
+          ))}
         </div>
         <div className="tcg-pk tcg-pk-body" style={{ clipPath: clips.body }}>
           {face}
@@ -411,26 +386,25 @@ export const FLIP_AFTER_MS = (rarity: Rarity): number => ENTRANCE[rarity]?.[1] ?
 
 /**
  * The card on top of the stack: it arrives face down, flips to its face (sooner on a tap), then
- * takes a tap, a click, a swipe or a key, and flies off. Without `reveal` (reduced motion) it lands
- * face up.
+ * takes a tap, a click, a swipe or a key, and flies off. Under reduced motion the face replaces the
+ * back without the turn (tcg-card.css).
  */
 function StackCard({
   dealt,
-  entering,
   rise,
   held,
   depth,
   top,
-  reveal,
+  onTurn,
   onNext,
 }: {
   dealt: Dealt;
-  entering: boolean;
   rise: boolean;
   held: boolean;
   depth: number;
   top: boolean;
-  reveal: boolean;
+  /** The card has turned its face up: once, by its timer or by hand. */
+  onTurn: (slot: number) => void;
   onNext: (card: HTMLElement, direction: number) => boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -439,22 +413,26 @@ function StackCard({
   const color = typeof glow === "string" ? glow : "#ff9ad5";
   const level = rareLevel(pull.rarity);
   // Face up once it has flipped; cards under the top one show their backs.
-  const [flipped, setFlipped] = useState(!reveal);
+  const [flipped, setFlipped] = useState(false);
   const down = !flipped || !top;
-  useEffect(() => {
+  // Before the first paint: the earliest tap must already read as "turn it over".
+  useLayoutEffect(() => {
     if (ref.current) ref.current.dataset.facedown = top && down ? "1" : "";
   }, [top, down]);
   useEffect(() => {
     if (!top || flipped) return;
     const element = ref.current;
-    const flip = () => setFlipped(true);
-    const timer = setTimeout(flip, FLIP_AFTER_MS(pull.rarity));
+    const flip = () => {
+      setFlipped(true);
+      onTurn(pull.slot);
+    };
+    const cancel = afterShown(flip, FLIP_AFTER_MS(pull.rarity));
     element?.addEventListener("tcg-reveal", flip);
     return () => {
-      clearTimeout(timer);
+      cancel();
       element?.removeEventListener("tcg-reveal", flip);
     };
-  }, [top, flipped, pull.rarity]);
+  }, [top, flipped, pull.rarity, pull.slot, onTurn]);
 
   useEffect(() => {
     const element = ref.current;
@@ -537,12 +515,12 @@ function StackCard({
       focusable={top}
       down={down}
       className={[
-        // Face-down cards build up on their back and flash on the flip instead of the old entrance.
-        entering && !reveal && `tcg-enter-${pull.rarity}`,
+        // Every card builds up on its back and flashes on the flip.
         rise && "tcg-rise",
         held && "tcg-held",
+        top && level >= 0 && "tcg-arrive",
         top && down && level >= 0 && (level >= 2 ? "tcg-glow-big" : "tcg-glow-rare"),
-        top && flipped && reveal && level >= 0 && "tcg-revealed",
+        top && flipped && level >= 0 && "tcg-revealed",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -574,8 +552,9 @@ type PackStageProps = {
 export function PackStage(props: PackStageProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const full = useFullscreen(frameRef);
+  useNoSelect(frameRef, full.active);
   return (
-    <div ref={frameRef} className={cn("tcg-frame", full.fake && "tcg-frame-fake")}>
+    <div ref={frameRef} className={cn("tcg-screen tcg-nosel", full.fake && "tcg-screen-fake")}>
       <Stage key={props.packId} {...props} full={full} />
     </div>
   );
@@ -683,8 +662,8 @@ function Stage({
     else later(() => setRisen(true), DEAL_MS);
   }, [flow.phase, wrapperOff, instant, opening.data, dealt, later]);
 
-  // A new top card: play its side effects (rays, dim, riser, chime, flash, burst). The entrance itself is
-  // a class on the card, derived from `doneIndex`, so it starts with the card's first paint.
+  // A new top card: play its build-up (rays, dim, riser). The card itself
+  // lies on its back until its peak (`StackCard`).
   const index = flow.phase === "reveal" ? flow.index : -1;
   useEffect(() => {
     if (index < 0) return;
@@ -705,7 +684,24 @@ function Stage({
       dim?.classList.add("tcg-on");
       riser(spec[1] / 1000);
     }
-    const peak = setTimeout(() => {
+    return () => {
+      dim?.classList.remove("tcg-on");
+      rays?.classList.remove("tcg-go");
+    };
+  }, [index, dealt, reduced]);
+
+  // The rare moment (chime, flash, burst, the line that names it) comes with the turn itself, whether the card turned
+  // by its own beat or by a tap, and once a card: `celebrated` holds the slots that had theirs.
+  const celebrated = useRef(new Set<number>());
+  const turned = useCallback(
+    (slot: number) => {
+      const at = dealt.findIndex(({ pull }) => pull.slot === slot);
+      const spec = dealt[at] && ENTRANCE[dealt[at].pull.rarity];
+      if (!spec || celebrated.current.has(slot)) return;
+      celebrated.current.add(slot);
+      const { rarity } = dealt[at]!.pull;
+      const level = rareLevel(rarity);
+      const color = RARE_GLOW[rarity];
       chime(level);
       const flash = flashRef.current;
       if (flash && !reduced) {
@@ -713,19 +709,16 @@ function Stage({
         restart(flash, "tcg-go");
       }
       particles.current?.burst(color ?? "#fff", 60 + level * 50, 1 + level * 0.25);
-      setPeakIndex(index);
-    }, spec[1]);
-    const done = setTimeout(() => {
-      setDoneIndex(index);
-      dim?.classList.remove("tcg-on");
-    }, spec[0]);
-    return () => {
-      clearTimeout(peak);
-      clearTimeout(done);
-      dim?.classList.remove("tcg-on");
-      rays?.classList.remove("tcg-go");
-    };
-  }, [index, dealt, reduced]);
+      setPeakIndex(at);
+      const rest = spec[0] - spec[1];
+      dispatch({ type: "turned", now: performance.now(), rest });
+      later(() => {
+        setDoneIndex(at);
+        dimRef.current?.classList.remove("tcg-on");
+      }, rest);
+    },
+    [dealt, reduced, later],
+  );
 
   const next = useCallback(
     (element: HTMLElement, direction: number) => {
@@ -773,6 +766,7 @@ function Stage({
   const passed = dealt.slice(0, revealIndex);
   const sealedHint = (
     <>
+      {note && <span className="tcg-note">{note}</span>}
       <b>Tap the pack</b> to open it, or drag across the dashed line
       <span className="pkb-odds" data-testid="pack-bonus-odds">
         May also hold: {packBonusText(CARD_PACK_BONUS[kind])}
@@ -834,22 +828,15 @@ function Stage({
     } else if (action === "next-pack") nextPack?.open();
   };
 
-  const preventStageDefaults = {
-    onSelectStart: (event: React.SyntheticEvent) => event.preventDefault(),
-    onDragStart: (event: React.DragEvent) => event.preventDefault(),
-    onMouseDown: (event: React.MouseEvent) => event.detail > 1 && event.preventDefault(),
-  };
-
   return (
     <div
       ref={stageRef}
-      className="tcg-stage tcg-nosel"
+      className="tcg-stage"
       data-testid="pack-stage"
       data-phase={flow.phase}
       data-kind={kind}
       data-category={category ?? "mixed"}
       onClick={blankTap}
-      {...preventStageDefaults}
     >
       <div className="tcg-hint" aria-live="polite">
         {shownHint}
@@ -876,13 +863,7 @@ function Stage({
       <canvas className="tcg-fx" ref={fxRef} />
 
       {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
-        <SealedPack
-          onTear={tearWithShow}
-          ripped={flow.phase === "ripping"}
-          kind={kind}
-          category={category}
-          note={note}
-        />
+        <SealedPack onTear={tearWithShow} ripped={flow.phase === "ripping"} kind={kind} category={category} />
       )}
 
       {flow.phase === "reveal" && (
@@ -897,10 +878,9 @@ function Stage({
                 dealt={item}
                 top={top}
                 depth={depth}
-                entering={top && level >= 0 && doneIndex !== flow.index}
                 rise={!risen && level < 0}
                 held={level >= 0 && !top}
-                reveal={!reduced && !instant}
+                onTurn={turned}
                 onNext={next}
               />
             );

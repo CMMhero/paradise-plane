@@ -89,16 +89,14 @@ export function createTruckSound(): TruckSound {
       motor.pump.frequency.setTargetAtTime(lifting ? 132 : 92, t, 0.12);
     },
     play(event) {
-      if (event.type === "knock") {
-        thud(1, 0.7 + event.hard * 0.5);
-        burst(0.5 + event.hard * 0.5, 1500, 0.12, 0.1, { to: 500, q: 1.4 });
-      } else if (event.type === "lift") {
+      if (event.type === "lift") {
         click(0.5, 0.6);
         burst(0.7, 700, 0.06, 0.1);
       } else if (event.type === "set") {
         thud(1, 0.9);
         burst(0.8, 950, 0.07, 0.12, { q: 1.6, delay: 0.05 });
-      } else if (event.type === "level") click(0.35, 0.5);
+      } else if (event.type === "select") click(0.35, 0.5);
+      else if (event.type === "queue") tone(0.7, 740, 0.12, { type: "triangle", vol: 0.06 });
       else if (event.type === "right") {
         tone(1, 659, 0.22, { type: "triangle", vol: 0.1 });
         tone(1, 988, 0.4, { type: "triangle", vol: 0.1, delay: 0.1 });

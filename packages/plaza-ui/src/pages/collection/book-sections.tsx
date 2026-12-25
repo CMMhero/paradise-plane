@@ -42,6 +42,7 @@ import { EmptyFilter } from "./filter-toolbar";
 import { BookHead, FlipBook, useNarrow } from "./flip-book";
 import { achievementMeta, TIER_STEP, timeOf, viewItemMeta, type ItemMeta } from "./item-filter";
 import { useItemFilter } from "./item-filters";
+import { detailTip } from "./item-how";
 import { ItemPreview } from "./item-preview";
 import { shopKeyOf } from "./shop-filter";
 import { fieldTitle, STYLE_TITLE } from "./style-labels";
@@ -379,22 +380,13 @@ export function achievementCounts(badges: readonly CollectionBadge[], achievemen
   };
 }
 
-/**
- * The detail dialog's content for one award. An achievement brings its tier ladder; a held achievement or event
- * badge gets Pin to profile / Unpin beside Show off.
- */
-function awardDetail(entry: AwardEntry, pins: ProfilePins): DetailData {
-  const code = pinCodeOf(entry);
-  const pin = code !== null && pins.held.has(code) ? <ProfilePinButton pins={pins} code={code} /> : undefined;
+/** What one award is and how it was earned, for its detail dialog and its tile's hint. */
+function awardFacts(entry: AwardEntry): DetailData {
   switch (entry.kind) {
     case "achievement":
-      return {
-        ...achievementDetail(entry.achievement),
-        ladder: <TierLadder achievement={entry.achievement} />,
-        actions: achievementHeld(entry.achievement) ? pin : undefined,
-      };
+      return achievementDetail(entry.achievement);
     case "event":
-      return { ...eventDetail(entry.badge), actions: pin };
+      return eventDetail(entry.badge);
     case "trophy":
       return trophyDetail(entry.trophy);
     case "reward":
@@ -405,6 +397,21 @@ function awardDetail(entry: AwardEntry, pins: ProfilePins): DetailData {
         how: `Rank #${entry.reward.rank} when the ${entry.reward.season} season closed.`,
       };
   }
+}
+
+/**
+ * The detail dialog's content for one award. An achievement brings its tier ladder; a held achievement or event
+ * badge gets Pin to profile / Unpin beside Show off.
+ */
+function awardDetail(entry: AwardEntry, pins: ProfilePins): DetailData {
+  const facts = awardFacts(entry);
+  const code = pinCodeOf(entry);
+  return {
+    ...facts,
+    ladder: entry.kind === "achievement" ? <TierLadder achievement={entry.achievement} /> : undefined,
+    actions:
+      code !== null && facts.owned && pins.held.has(code) ? <ProfilePinButton pins={pins} code={code} /> : undefined,
+  };
 }
 
 const AWARD_CATEGORY: Record<string, string> = {
@@ -564,6 +571,7 @@ function AwardTile({
   pinned: boolean;
   onOpen: () => void;
 }) {
+  const tip = detailTip(awardFacts(entry));
   switch (entry.kind) {
     case "trophy": {
       const view = trophyView(entry.trophy);
@@ -577,6 +585,7 @@ function AwardTile({
           state="owned"
           stateLabel="Won"
           onOpen={onOpen}
+          tip={tip}
         />
       );
     }
@@ -594,6 +603,7 @@ function AwardTile({
           state="owned"
           stateLabel="Earned"
           onOpen={onOpen}
+          tip={tip}
         />
       );
     }
@@ -608,6 +618,7 @@ function AwardTile({
           state="owned"
           stateLabel="Earned"
           onOpen={onOpen}
+          tip={tip}
         />
       );
     case "achievement": {
@@ -626,6 +637,7 @@ function AwardTile({
           state={held ? "owned" : "locked"}
           stateLabel={held ? "Earned" : undefined}
           onOpen={onOpen}
+          tip={tip}
         />
       );
     }

@@ -1,152 +1,198 @@
-import { drawParadiseMark, MARK_RED } from "./paradise-mark.ts";
+import { drawParadiseMark } from "./paradise-mark.ts";
 import type { LobbyRoomDef } from "@plaza/contracts";
+import { onCanvasReset } from "./canvas-reset";
+import { celShadow } from "./cel";
 import { boxInView, type ViewBox } from "./cull";
-import { celOval, celShade, celShadow } from "./cel";
+import { canvasFont, FALLBACK_FONT } from "./lobby-font";
+import { crate, richPaint, type Box, type Paint } from "./room-art-kit";
 import { skyAt } from "./sky";
-import { CYCLE_S, LENGTH, vehiclesIn, WHEEL_R, type VehiclePose } from "./vehicles";
+import {
+  AXLES,
+  boxTruckBody,
+  boxTruckUnder,
+  CAR,
+  carBody,
+  carUnder,
+  forkliftBody,
+  forkliftForks,
+  forkliftMast,
+  forkliftUnder,
+  paintRim,
+  paintTyre,
+  PARADISE_RED,
+  pickupBody,
+  pickupUnder,
+  tipperBody,
+  tipperUnder,
+  vanBody,
+  vanUnder,
+  type CarLook,
+  type WheelLook,
+} from "./vehicle-art";
+import { CYCLE_S, LENGTH, vehiclesIn, type VehicleKind, type VehiclePose } from "./vehicles";
 
 /**
- * Draws the garage's vehicles every frame (vehicles.ts says where they are): cel-shaded side-on bodies
- * (flat colour, one hard shade step), glass with a glint, turning wheels, a hard shadow, lights that come on at
- * dusk, brake and reversing lights, a reversing beeper's pulses and exhaust puffs.
+ * Draws the vehicles that move or change, every frame (vehicles.ts says where the garage's are). Their
+ * art (vehicle-art.ts) is painted once per kind, colour, side and zoom into sprites: what is behind
+ * the wheels, a tyre, a rim, the body. A frame copies those, turns the rims, dips the body on its
+ * springs and adds the lights, exhaust and reversing beeps, a few small fills each.
  *
  * Each vehicle is drawn in its own frame: origin on the ground under its middle, x towards the cab
- * (mirrored for `dir` -1), y up negative. One frame costs a few dozen path fills per vehicle.
+ * (mirrored for `dir` -1, the lettering never), y up negative.
  */
 
 type Ctx = CanvasRenderingContext2D;
-
 const TAU = Math.PI * 2;
-const GLASS_TOP = "#cfe6f2";
-const GLASS_LOW = "#6f97ad";
-const TYRE = "#1d1e21";
 
-function shadeHex(hex: string, amount: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.min(255, Math.max(0, Math.round(c + amount * 255)));
-  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
-}
+// ---------------------------------------------------------------------------------------------
+// Sprites
+// ---------------------------------------------------------------------------------------------
 
-/** Fills made once: they are the same every frame, in each vehicle's own frame. */
-const bodyFills = new Map<string, Map<number, CanvasGradient>>();
-const glassFills = new Map<number, CanvasGradient>();
+type Sprite = Box & { image: HTMLCanvasElement };
+const sprites = new Map<string, Sprite>();
+onCanvasReset(() => sprites.clear());
+const MAX_SPRITES = 72;
+/** Past this many pixels a unit a truck's sprite gets heavy; it is scaled up from here. */
+const MAX_SCALE = 4;
 
-/**
- * A body panel's fill in the cel look: the flat lit colour, and below the shoulder line (68% of the
- * way down) the one hard shade step. A hard-stop gradient is just two solid areas.
- */
-function bodyFill(ctx: Ctx, colour: string, top: number, bottom: number): CanvasGradient {
-  let byBox = bodyFills.get(colour);
-  if (!byBox) bodyFills.set(colour, (byBox = new Map()));
-  const box = top * 1_000 + bottom;
-  const known = byBox.get(box);
+/** Device pixels per unit `ctx` draws at now, in half steps. */
+export const spriteScale = (ctx: Ctx): number => {
+  const m = ctx.getTransform?.();
+  return Math.min(MAX_SCALE, Math.max(1, Math.ceil((m ? Math.hypot(m.a, m.b) : 2) * 2) / 2));
+};
+
+/** The sprite `key`: `box` round the origin, painted by `paint` (mirrored for `dir` -1) and then `letter` (not mirrored). */
+export function vehicleSprite(
+  key: string,
+  box: Box,
+  scale: number,
+  dir: 1 | -1,
+  paint: (p: Paint, ctx: Ctx) => void,
+  letter?: (ctx: Ctx, dir: 1 | -1) => void,
+): Sprite | null {
+  if (typeof document === "undefined") return null;
+  const id = `${key}|${dir}@${scale}`;
+  const known = sprites.get(id);
   if (known) return known;
-  const g = ctx.createLinearGradient(0, top, 0, bottom);
-  byBox.set(box, g);
-  const lit = shadeHex(colour, 0.02);
-  const dark = colour.startsWith("#") ? celShade(colour) : shadeHex(colour, -0.12);
-  g.addColorStop(0, lit);
-  g.addColorStop(0.68, lit);
-  g.addColorStop(0.68, dark);
-  g.addColorStop(1, dark);
-  return g;
-}
-
-function rounded(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number | number[],
-  fill: string | CanvasGradient,
-) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-}
-
-function glass(ctx: Ctx, draw: () => void, top: number, bottom: number) {
-  // Glass in two hard bands: sky reflected above, the dark cabin below.
-  const box = top * 1_000 + bottom;
-  let g = glassFills.get(box);
-  if (!g) {
-    g = ctx.createLinearGradient(0, top, 0, bottom);
-    g.addColorStop(0, GLASS_TOP);
-    g.addColorStop(0.45, GLASS_TOP);
-    g.addColorStop(0.45, GLASS_LOW);
-    g.addColorStop(1, GLASS_LOW);
-    glassFills.set(box, g);
+  const image = document.createElement("canvas");
+  image.width = Math.ceil(box.w * scale);
+  image.height = Math.ceil(box.h * scale);
+  const g = image.getContext("2d");
+  if (!g) return null;
+  const x = dir === 1 ? box.x : -box.x - box.w;
+  g.setTransform(scale * dir, 0, 0, scale, -x * scale, -box.y * scale);
+  paint(richPaint(g, { scale }).p, g);
+  if (letter) {
+    g.setTransform(scale, 0, 0, scale, -x * scale, -box.y * scale);
+    letter(g, dir);
   }
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  draw();
-  ctx.fill();
-  // The glint: one pale slanted band across the pane.
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.3)";
-  ctx.beginPath();
-  ctx.moveTo(-400, bottom);
-  ctx.lineTo(400, top - 400);
-  ctx.lineTo(408, top - 400);
-  ctx.lineTo(-388, bottom);
-  ctx.fill();
-  ctx.restore();
+  const made = { image, x, y: box.y, w: image.width / scale, h: image.height / scale };
+  if (sprites.size >= MAX_SPRITES) sprites.delete(sprites.keys().next().value!);
+  sprites.set(id, made);
+  return made;
+}
+export const putSprite = (ctx: Ctx, s: Sprite | null): void => {
+  if (s) ctx.drawImage(s.image, s.x, s.y, s.w, s.h);
+};
+
+/** A wheel at (`x`, `y`): the tyre, and the rim turned by `angle`. */
+export function drawWheel(ctx: Ctx, look: WheelLook, r: number, x: number, y: number, angle: number, scale: number) {
+  const box = { x: -r - 1, y: -r - 1, w: r * 2 + 2, h: r * 2 + 2 };
+  const tyre = vehicleSprite(`tyre-${look}-${r}`, box, scale, 1, (p) => paintTyre(p, r, look));
+  const rim = vehicleSprite(`rim-${look}-${r}`, box, scale, 1, (p) => paintRim(p, r, look));
+  ctx.translate(x, y);
+  putSprite(ctx, tyre);
+  // Five or six alike spokes: only the part of the turn that shows is applied.
+  const turn = angle % TAU;
+  ctx.rotate(turn);
+  putSprite(ctx, rim);
+  ctx.rotate(-turn);
+  ctx.translate(-x, -y);
 }
 
-/** How the body of the vehicle being drawn sits on its springs: the wheels stay on the ground. */
-let bodyBob = 0;
-let bodyPitch = 0;
+// ---------------------------------------------------------------------------------------------
+// The company's name on its vehicles
+// ---------------------------------------------------------------------------------------------
 
-/** A wheel: tyre, rim, five spokes turned by `angle`, a hub, and an arch shadow over it. */
-function wheel(ctx: Ctx, x: number, r: number, angle: number) {
-  const y = -r - bodyBob - x * bodyPitch;
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.beginPath();
-  ctx.arc(x, y, r + 3, Math.PI, TAU);
-  ctx.fill();
-  ctx.fillStyle = TYRE;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.fill();
-  celOval(ctx, x, y, r * 0.6, r * 0.6, "#d9dde1", 0, "#9aa2a9");
-  ctx.strokeStyle = "#5f6870";
-  ctx.lineWidth = Math.max(1, r * 0.1);
-  ctx.beginPath();
-  for (let i = 0; i < 5; i++) {
-    const a = angle + (i * TAU) / 5;
-    ctx.moveTo(x + Math.cos(a) * r * 0.15, y + Math.sin(a) * r * 0.15);
-    ctx.lineTo(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55);
+const NAME = "PARADISE PERKASA";
+const TAGLINE = "PIPES \u00b7 FLANGES \u00b7 FITTINGS";
+/** `lines` of text left-aligned at (`x`, `y`), the first `size` high. */
+function text(ctx: Ctx, words: string, x: number, y: number, size: number, colour: string, wide?: number) {
+  ctx.font = canvasFont(FALLBACK_FONT, size, 700);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = colour;
+  ctx.fillText(words, x, y, wide);
+}
+/** The mark with the name beside it, centred on (`cx`, `cy`): on one line, or stacked. */
+function logo(ctx: Ctx, cx: number, cy: number, h: number, stacked: boolean, mark: string, ink: string, tag = false) {
+  const [first, second] = NAME.split(" ") as [string, string];
+  const size = stacked ? h * 0.46 : h * 0.56;
+  ctx.font = canvasFont(FALLBACK_FONT, size, 700);
+  const wide = ctx.measureText(stacked ? first : NAME).width;
+  const markW = h * 1.12;
+  const x = cx - (markW + h * 0.24 + wide) / 2;
+  drawParadiseMark(ctx, x + markW / 2, cy, h, mark);
+  const tx = x + markW + h * 0.24;
+  if (stacked) {
+    text(ctx, first, tx, cy - h * 0.03, size, ink);
+    text(ctx, second, tx, cy + h * 0.46, size, ink, wide);
+    return;
   }
-  ctx.stroke();
-  ctx.fillStyle = "#3a3f46";
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.16, 0, TAU);
-  ctx.fill();
-  // Tread blocks round the edge, turning too.
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = angle + (i * TAU) / 10;
-    const tx = x + Math.cos(a) * r * 0.86;
-    const ty = y + Math.sin(a) * r * 0.86;
-    ctx.moveTo(tx + r * 0.08, ty);
-    ctx.arc(tx, ty, r * 0.08, 0, TAU);
-  }
-  ctx.fill();
+  text(ctx, NAME, tx, cy + (tag ? h * 0.1 : h * 0.2), size, ink);
+  if (tag) text(ctx, TAGLINE, tx, cy + h * 0.44, size * 0.42, ink, wide);
 }
+const INK = "#2b3038";
+const BRANDS: Partial<Record<VehicleKind, (ctx: Ctx, dir: 1 | -1) => void>> = {
+  boxtruck: (ctx, d) => {
+    logo(ctx, -37 * d, -113, 27, false, PARADISE_RED, INK, true);
+    drawParadiseMark(ctx, 116 * d, -54, 13, "#ffffff");
+  },
+  van: (ctx, d) => logo(ctx, -36 * d, -87, 21, true, PARADISE_RED, INK),
+  pickup: (ctx, d) => logo(ctx, 13 * d, -42, 13, true, PARADISE_RED, INK),
+  flatbed: (ctx, d) => {
+    logo(ctx, -59.5 * d, -80.2, 11.5, false, "#ffffff", "#ffffff");
+    drawParadiseMark(ctx, 80 * d, -53, 12, "#ffffff");
+  },
+  forklift: (ctx, d) => drawParadiseMark(ctx, -9 * d, -21, 9, INK),
+};
 
-function lamp(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string, glow: number) {
-  rounded(ctx, x, y, w, h, Math.min(w, h) / 2, colour);
-  if (glow <= 0) return;
-  // A flat hard-edged halo round the lit lamp.
-  ctx.fillStyle = colour.replace("rgb(", "rgba(").replace(")", `,${0.3 * glow})`);
+const ART: Record<VehicleKind, { box: Box; under: (p: Paint) => void; body: (p: Paint, colour: string) => void }> = {
+  boxtruck: { box: { x: -197, y: -156, w: 394, h: 160 }, under: boxTruckUnder, body: boxTruckBody },
+  pickup: { box: { x: -122, y: -122, w: 244, h: 126 }, under: pickupUnder, body: pickupBody },
+  van: { box: { x: -115, y: -118, w: 230, h: 122 }, under: vanUnder, body: vanBody },
+  flatbed: { box: { x: -158, y: -122, w: 316, h: 126 }, under: tipperUnder, body: tipperBody },
+  forklift: { box: { x: -58, y: -112, w: 140, h: 118 }, under: forkliftUnder, body: forkliftBody },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Lights and engine
+// ---------------------------------------------------------------------------------------------
+
+/** A lit lamp: its lens bright, a soft halo round it. */
+function lit(ctx: Ctx, x: number, y: number, w: number, h: number, rgb: string, k: number) {
+  if (k <= 0) return;
+  ctx.globalAlpha = 0.16 * k;
+  ctx.fillStyle = `rgb(${rgb})`;
+  for (const r of [15, 9]) {
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = k;
   ctx.beginPath();
-  ctx.arc(x + w / 2, y + h / 2, 9, 0, TAU);
+  ctx.roundRect(x, y, w, h, Math.min(w, h) * 0.35);
   ctx.fill();
+  ctx.globalAlpha = 1;
 }
+/** Where each kind's lamps are: head, then tail, as x, y, w, h. */
+const LAMPS: Record<VehicleKind, { head: readonly number[]; tail: readonly number[] }> = {
+  boxtruck: { head: [180, -39, 9, 5], tail: [-192, -42, 6, 6] },
+  pickup: { head: [99.6, -50.8, 11, 6], tail: [-113, -53, 5, 13] },
+  van: { head: [95.4, -55.6, 11.6, 6.6], tail: [-109, -73, 5, 17] },
+  flatbed: { head: [140, -39, 9, 5], tail: [-151, -42, 6, 6] },
+  forklift: { head: [24.6, -51.4, 5, 5], tail: [-52.6, -39, 3, 6] },
+};
 
 /** A headlight's beam along the ground ahead, at dusk and after dark. */
 function beam(ctx: Ctx, x: number, y: number) {
@@ -159,18 +205,7 @@ function beam(ctx: Ctx, x: number, y: number) {
   ctx.fill();
 }
 
-const RED = "rgb(229,57,53)";
-const RED_DIM = "rgb(140,30,28)";
-const AMBER = "rgb(255,176,46)";
-const WHITE = "rgb(255,250,235)";
-
 type Lights = { head: boolean; t: number };
-
-/** Tail lights at `x` (rear edge): brake red, and the white reversing lamp. */
-function tail(ctx: Ctx, v: VehiclePose, x: number, y: number) {
-  lamp(ctx, x, y, 5, 12, v.braking ? RED : RED_DIM, v.braking ? 1 : 0);
-  lamp(ctx, x, y + 14, 5, 6, v.reversing ? WHITE : "rgb(200,200,200)", v.reversing ? 0.8 : 0);
-}
 
 /** Pulses from a reversing beeper behind the vehicle, and a small "beep". */
 function beeper(ctx: Ctx, v: VehiclePose, x: number, y: number, t: number) {
@@ -205,309 +240,131 @@ function exhaust(ctx: Ctx, v: VehiclePose, x: number, y: number, t: number, up: 
   }
 }
 
-/** A wooden crate, side on. */
-function crateSide(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  ctx.translate(x, y);
-  rounded(ctx, 0, 0, w, h, 2, bodyFill(ctx, "#c99a68", 0, h));
-  ctx.strokeStyle = "rgba(110,70,30,0.6)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.rect(3, 3, w - 6, h - 6);
-  ctx.moveTo(3, 3);
-  ctx.lineTo(w - 3, h - 3);
-  ctx.stroke();
-  ctx.translate(-x, -y);
-}
-
-function boxTruck(ctx: Ctx, v: VehiclePose, lights: Lights) {
-  const L = LENGTH.boxtruck;
-  const r = WHEEL_R.boxtruck;
-  const rear = -L / 2;
-  const front = L / 2;
-  // Chassis, then the box with its roof face, logo stripe and ribs.
-  rounded(ctx, rear + 6, -44, L - 14, 12, 3, "#2b2e33");
-  const boxTop = -150;
-  rounded(ctx, rear, boxTop + 8, 272, 110, 6, bodyFill(ctx, "#f2f4f6", boxTop, -30));
-  rounded(ctx, rear + 2, boxTop, 268, 12, [6, 6, 0, 0], "#ffffff");
-  ctx.fillStyle = "rgba(0,0,0,0.06)";
-  for (let x = rear + 30; x < rear + 268; x += 34) ctx.fillRect(x, boxTop + 12, 2, 100);
-  rounded(ctx, rear + 10, -98, 252, 16, 3, bodyFill(ctx, v.colour, -98, -82));
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(rear + 136, -90, 13, 0, TAU);
-  ctx.fill();
-  drawParadiseMark(ctx, rear + 136, -90, 14, MARK_RED);
-  // The back: open doors show the crates still inside.
-  if (v.doors > 0) {
-    rounded(ctx, rear, boxTop + 10, 30, 106, 3, "#2a2b2f");
-    for (let i = 0; i < v.load; i++) crateSide(ctx, rear + 4, -66 - i * 22, 24, 20);
-    const swing = Math.cos(v.doors * Math.PI * 0.5);
-    rounded(ctx, rear - 30 * (1 - swing) - 4, boxTop + 10, Math.max(4, 30 * (1 - swing) * 0.4 + 4), 106, 3, "#d8dde1");
-  }
-  // The cab: a rounded nose, the windscreen and side window, door line and handle, mirror.
-  const cabX = rear + 276;
-  ctx.fillStyle = bodyFill(ctx, v.colour, -118, -30);
-  ctx.beginPath();
-  ctx.moveTo(cabX, -32);
-  ctx.lineTo(cabX, -112);
-  ctx.quadraticCurveTo(cabX, -118, cabX + 8, -118);
-  ctx.lineTo(front - 30, -118);
-  ctx.quadraticCurveTo(front - 14, -116, front - 8, -86);
-  ctx.lineTo(front - 2, -60);
-  ctx.quadraticCurveTo(front, -34, front - 6, -32);
-  ctx.closePath();
-  ctx.fill();
-  glass(
-    ctx,
-    () => {
-      ctx.moveTo(cabX + 52, -110);
-      ctx.lineTo(front - 30, -110);
-      ctx.quadraticCurveTo(front - 18, -108, front - 13, -84);
-      ctx.lineTo(cabX + 52, -84);
-      ctx.closePath();
-    },
-    -110,
-    -84,
+const CRATE = { w: 30, h: 28 } as const;
+const crateSprite = (scale: number) =>
+  vehicleSprite("crate", { x: -1, y: -1, w: CRATE.w + 4, h: CRATE.h + 4 }, scale, 1, (p) =>
+    crate(p, 0, 0, CRATE.w, CRATE.h),
   );
-  glass(ctx, () => ctx.roundRect(cabX + 10, -108, 36, 26, 4), -108, -82);
-  ctx.strokeStyle = "rgba(0,0,0,0.25)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(cabX + 50, -112);
-  ctx.lineTo(cabX + 50, -40);
-  ctx.stroke();
-  rounded(ctx, cabX + 38, -76, 10, 3, 1.5, "#d8dde1");
-  rounded(ctx, cabX + 4, -104, 5, 18, 2, "#2b2e33");
-  // Bumper, grille, lights.
-  rounded(ctx, front - 14, -42, 16, 12, 3, "#3a3f46");
-  lamp(ctx, front - 8, -60, 7, 10, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 1 : 0);
-  lamp(ctx, front - 6, -48, 5, 4, AMBER, 0);
-  tail(ctx, v, rear - 2, -64);
-  rounded(ctx, rear - 4, -42, 20, 8, 2, "#3a3f46");
-  // An exhaust stack behind the cab.
-  rounded(ctx, cabX - 6, -138, 5, 100, 2, "#9aa3ab");
-  exhaust(ctx, v, cabX - 4, -140, lights.t, true);
-  for (const wx of [rear + 60, rear + 106, front - 52]) wheel(ctx, wx, r, v.wheel);
+/** A crate with its lower left corner at (`x`, `y`), never mirrored. */
+function putCrate(ctx: Ctx, x: number, y: number, scale: number, k = 1) {
+  const s = crateSprite(scale);
+  if (s) ctx.drawImage(s.image, x - k, y - (CRATE.h + 1) * k, s.w * k, s.h * k);
 }
 
-function pickup(ctx: Ctx, v: VehiclePose, lights: Lights) {
-  const L = LENGTH.pickup;
-  const r = WHEEL_R.pickup;
-  const rear = -L / 2;
-  const front = L / 2;
-  ctx.fillStyle = bodyFill(ctx, v.colour, -96, -18);
+/** The delivery's open back: the dark box, the crates still in it, the door swung out. */
+function openDoors(ctx: Ctx, v: VehiclePose, scale: number) {
+  if (v.doors <= 0) return;
+  ctx.globalAlpha = Math.min(1, v.doors * 4);
+  ctx.fillStyle = "#23262c";
   ctx.beginPath();
-  ctx.moveTo(rear + 2, -22);
-  ctx.lineTo(rear, -62);
-  ctx.lineTo(rear + 108, -62);
-  ctx.lineTo(rear + 112, -92);
-  ctx.quadraticCurveTo(rear + 114, -98, rear + 124, -98);
-  ctx.lineTo(rear + 160, -98);
-  ctx.quadraticCurveTo(rear + 170, -97, rear + 182, -66);
-  ctx.lineTo(front - 10, -62);
-  ctx.quadraticCurveTo(front, -60, front, -44);
-  ctx.lineTo(front - 2, -22);
-  ctx.closePath();
+  ctx.roundRect(-190, -140, 34, 92, 2);
   ctx.fill();
-  // The bed's inside rim and a toolbox, the cab glass, door line, handle.
-  rounded(ctx, rear + 4, -66, 102, 6, 2, shadeHex(v.colour, -0.25));
-  rounded(ctx, rear + 10, -80, 40, 16, 3, "#5f6870");
-  glass(
-    ctx,
-    () => {
-      ctx.moveTo(rear + 120, -92);
-      ctx.lineTo(rear + 158, -92);
-      ctx.quadraticCurveTo(rear + 166, -90, rear + 174, -68);
-      ctx.lineTo(rear + 118, -68);
-      ctx.closePath();
-    },
-    -92,
-    -68,
-  );
-  ctx.strokeStyle = "rgba(0,0,0,0.22)";
-  ctx.lineWidth = 1.2;
+  ctx.fillStyle = "#3a3f47";
+  ctx.fillRect(-190, -52, 34, 4);
+  for (let i = 0; i < v.load; i++) putCrate(ctx, -188, -52 - i * 21.4, scale, 0.76);
+  ctx.globalAlpha = 1;
+  // The near door swings out past the tail.
+  const out = Math.sin(v.doors * Math.PI * 0.5) * 32;
+  ctx.fillStyle = "#c9cfd6";
   ctx.beginPath();
-  ctx.moveTo(rear + 144, -92);
-  ctx.lineTo(rear + 144, -30);
-  ctx.stroke();
-  rounded(ctx, rear + 128, -60, 9, 3, 1.5, "#9aa3ab");
-  rounded(ctx, rear - 2, -32, 14, 8, 2, "#3a3f46");
-  rounded(ctx, front - 12, -34, 14, 9, 3, "#3a3f46");
-  lamp(ctx, front - 8, -56, 7, 8, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 1 : 0);
-  tail(ctx, v, rear - 2, -58);
-  exhaust(ctx, v, rear + 4, -20, lights.t, false);
-  for (const wx of [rear + 44, front - 42]) wheel(ctx, wx, r, v.wheel);
-}
-
-function van(ctx: Ctx, v: VehiclePose, lights: Lights) {
-  const L = LENGTH.van;
-  const r = WHEEL_R.van;
-  const rear = -L / 2;
-  const front = L / 2;
-  ctx.fillStyle = bodyFill(ctx, v.colour, -112, -18);
-  ctx.beginPath();
-  ctx.moveTo(rear + 2, -22);
-  ctx.lineTo(rear, -104);
-  ctx.quadraticCurveTo(rear, -112, rear + 10, -112);
-  ctx.lineTo(front - 58, -112);
-  ctx.quadraticCurveTo(front - 40, -110, front - 16, -66);
-  ctx.quadraticCurveTo(front, -60, front, -44);
-  ctx.lineTo(front - 2, -22);
-  ctx.closePath();
+  ctx.moveTo(-190, -142);
+  ctx.lineTo(-190 - out, -138);
+  ctx.lineTo(-190 - out, -44);
+  ctx.lineTo(-190, -48);
   ctx.fill();
-  glass(
-    ctx,
-    () => {
-      ctx.moveTo(front - 74, -104);
-      ctx.lineTo(front - 58, -104);
-      ctx.quadraticCurveTo(front - 44, -100, front - 26, -70);
-      ctx.lineTo(front - 74, -70);
-      ctx.closePath();
-    },
-    -104,
-    -70,
-  );
-  glass(ctx, () => ctx.roundRect(rear + 12, -102, 50, 26, 4), -102, -76);
-  // A teal stripe, the sliding door's rail and line, a handle.
-  rounded(ctx, rear + 4, -64, L - 30, 8, 2, "#2f9e8e");
-  ctx.strokeStyle = "rgba(0,0,0,0.22)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(rear + 76, -108);
-  ctx.lineTo(rear + 76, -28);
-  ctx.moveTo(front - 78, -108);
-  ctx.lineTo(front - 78, -28);
-  ctx.moveTo(rear + 66, -98);
-  ctx.lineTo(front - 82, -98);
-  ctx.stroke();
-  rounded(ctx, front - 96, -58, 9, 3, 1.5, "#9aa3ab");
-  rounded(ctx, front - 12, -34, 14, 9, 3, "#3a3f46");
-  rounded(ctx, rear - 2, -32, 14, 9, 2, "#3a3f46");
-  lamp(ctx, front - 9, -56, 8, 8, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 1 : 0);
-  tail(ctx, v, rear - 2, -76);
-  exhaust(ctx, v, rear + 4, -20, lights.t, false);
-  for (const wx of [rear + 40, front - 40]) wheel(ctx, wx, r, v.wheel);
+  ctx.fillStyle = "#8b949d";
+  ctx.fillRect(-190 - out * 0.62, -139, 2, 92);
+  ctx.fillRect(-191 - out, -138, 2, 94);
 }
-
-function flatbed(ctx: Ctx, v: VehiclePose, lights: Lights) {
-  const L = LENGTH.flatbed;
-  const r = WHEEL_R.flatbed;
-  const rear = -L / 2;
-  const front = L / 2;
-  rounded(ctx, rear + 4, -40, L - 10, 10, 3, "#2b2e33");
-  // A green tipper body, like the office's dump trucks: a tall open steel box, ribbed, scuffed,
-  // with a tarp rolled on top and a hinge at the tail.
-  const bed = shadeHex(v.colour, 0.14);
-  rounded(ctx, rear, -50, 196, 10, 2, "#2b2e33");
-  rounded(ctx, rear + 2, -98, 192, 50, [4, 4, 2, 2], bodyFill(ctx, v.colour, -98, -48));
-  ctx.fillStyle = bed;
-  ctx.fillRect(rear + 4, -96, 188, 4);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  for (let x = rear + 22; x < rear + 190; x += 30) ctx.fillRect(x, -94, 4, 44);
-  ctx.fillStyle = "rgba(60,40,20,0.22)";
-  for (const [x, y, w] of [
-    [rear + 40, -70, 18],
-    [rear + 120, -82, 12],
-    [rear + 150, -62, 22],
-  ] as const)
-    ctx.fillRect(x, y, w, 3);
-  rounded(ctx, rear + 10, -106, 150, 9, 4.5, "#2f8a8a");
-  rounded(ctx, rear - 4, -60, 8, 10, 2, "#3a3f46");
-  // The cab.
-  const cabX = rear + 200;
-  ctx.fillStyle = bodyFill(ctx, v.colour, -112, -30);
-  ctx.beginPath();
-  ctx.moveTo(cabX, -32);
-  ctx.lineTo(cabX, -104);
-  ctx.quadraticCurveTo(cabX, -112, cabX + 8, -112);
-  ctx.lineTo(front - 30, -112);
-  ctx.quadraticCurveTo(front - 14, -110, front - 8, -82);
-  ctx.lineTo(front - 2, -58);
-  ctx.quadraticCurveTo(front, -34, front - 6, -32);
-  ctx.closePath();
-  ctx.fill();
-  glass(
-    ctx,
-    () => {
-      ctx.moveTo(cabX + 46, -104);
-      ctx.lineTo(front - 30, -104);
-      ctx.quadraticCurveTo(front - 18, -102, front - 13, -80);
-      ctx.lineTo(cabX + 46, -80);
-      ctx.closePath();
-    },
-    -104,
-    -80,
-  );
-  glass(ctx, () => ctx.roundRect(cabX + 8, -102, 32, 24, 4), -102, -78);
-  rounded(ctx, front - 14, -42, 16, 12, 3, "#3a3f46");
-  lamp(ctx, front - 8, -58, 7, 10, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 1 : 0);
-  tail(ctx, v, rear - 2, -62);
-  exhaust(ctx, v, cabX - 2, -120, lights.t, true);
-  for (const wx of [rear + 40, rear + 84, front - 46]) wheel(ctx, wx, r, v.wheel);
-}
-
-function forkliftBody(ctx: Ctx, v: VehiclePose, lights: Lights) {
-  const r = WHEEL_R.forklift;
-  const forkY = -8 - v.lift * 38;
-  // Mast and carriage at the front, then the forks (with a crate when carrying one).
-  rounded(ctx, 28, -118, 7, 118, 2, "#3a3f46");
-  rounded(ctx, 36, forkY - 30, 6, 32, 2, "#5f6870");
-  rounded(ctx, 42, forkY - 2, 30, 4, 1, "#2b2e33");
-  if (v.load > 0) {
-    rounded(ctx, 40, forkY - 6, 34, 4, 1, "#9a7a52");
-    crateSide(ctx, 42 + (1 - v.load) * 32, forkY - 34, 30, 28);
-  }
-  // The body: a rounded counterweight at the back, the seat, the overhead guard.
-  ctx.fillStyle = bodyFill(ctx, v.colour, -60, -10);
-  ctx.beginPath();
-  ctx.moveTo(-50, -12);
-  ctx.quadraticCurveTo(-58, -14, -56, -36);
-  ctx.quadraticCurveTo(-54, -58, -36, -58);
-  ctx.lineTo(10, -58);
-  ctx.lineTo(28, -40);
-  ctx.lineTo(28, -12);
-  ctx.closePath();
-  ctx.fill();
-  rounded(ctx, -52, -40, 14, 22, 5, shadeHex(v.colour, -0.2));
-  rounded(ctx, -24, -74, 18, 18, [6, 6, 2, 2], "#2b2e33");
-  ctx.strokeStyle = "#2b2e33";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-32, -58);
-  ctx.lineTo(-30, -104);
-  ctx.moveTo(18, -50);
-  ctx.lineTo(16, -104);
-  ctx.stroke();
-  rounded(ctx, -36, -108, 56, 6, 2, "#2b2e33");
-  // The beacon flashes amber while it works.
-  const flash = v.engine ? Math.max(0, Math.sin(lights.t * 9)) ** 2 : 0;
-  lamp(ctx, -8, -116, 8, 8, `rgb(${150 + flash * 105},${100 + flash * 76},${30 + flash * 16})`, flash);
-  lamp(ctx, 22, -50, 5, 6, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 0.8 : 0);
-  tail(ctx, v, -58, -44);
-  exhaust(ctx, v, -50, -14, lights.t, false);
-  wheel(ctx, -32, r - 2, v.wheel * 1.2);
-  wheel(ctx, 14, r, v.wheel);
-}
-
-const DRAW = { boxtruck: boxTruck, pickup, van, flatbed, forklift: forkliftBody } as const;
 
 /** One vehicle at its pose. */
 export function drawVehicle(ctx: Ctx, v: VehiclePose, lights: Lights) {
   const L = LENGTH[v.kind];
+  const { box, under, body } = ART[v.kind];
+  const { wheels, r, look } = AXLES[v.kind];
+  const scale = spriteScale(ctx);
+  const smooth = ctx.imageSmoothingEnabled;
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.translate(v.x, v.y);
   // The shadow under it, a touch wider than the body, and the one the lights throw.
   celShadow(ctx, 0, 0, L / 2 + 8, (L / 2 + 8) * 0.14, 0.24, 60);
+  const on = lights.head && v.engine;
+  // Mirrored for lights and puffs; the sprites come ready for their side.
   ctx.scale(v.dir, 1);
-  if (lights.head && v.engine) beam(ctx, L / 2 - 4, -12);
+  if (on) beam(ctx, L / 2 - 4, -12);
   beeper(ctx, v, -L / 2 - 6, -60, lights.t);
-  bodyBob = v.bob;
-  bodyPitch = v.pitch * v.dir;
-  ctx.translate(0, v.bob);
-  ctx.rotate(bodyPitch);
-  // Parked vehicles keep their lights off.
-  DRAW[v.kind](ctx, v, { ...lights, head: lights.head && v.engine });
+  ctx.scale(v.dir, 1);
+  // The body rides on its springs; the wheels stay on the ground.
+  const sprung = (paint: () => void) => {
+    ctx.save();
+    ctx.translate(0, v.bob);
+    ctx.rotate(v.pitch);
+    paint();
+    ctx.restore();
+  };
+  sprung(() => putSprite(ctx, vehicleSprite(`${v.kind}-under`, box, scale, v.dir, under)));
+  for (const wx of wheels) drawWheel(ctx, look, r, wx * v.dir, -r, v.wheel, scale);
+  sprung(() => {
+    putSprite(
+      ctx,
+      vehicleSprite(`${v.kind}-${v.colour}`, box, scale, v.dir, (p) => body(p, v.colour), BRANDS[v.kind]),
+    );
+    ctx.scale(v.dir, 1);
+    if (v.kind === "forklift") mast(ctx, v, lights, scale);
+    if (v.kind === "boxtruck") openDoors(ctx, v, scale);
+    const { head, tail } = LAMPS[v.kind];
+    lit(ctx, head[0]!, head[1]!, head[2]!, head[3]!, "255,250,232", on ? 1 : 0);
+    lit(ctx, tail[0]!, tail[1]!, tail[2]!, tail[3]! * 0.7, "255,74,66", v.braking ? 1 : on ? 0.45 : 0);
+    lit(ctx, tail[0]!, tail[1]! + tail[3]! * 0.72, tail[2]!, tail[3]! * 0.28, "255,252,240", v.reversing ? 0.9 : 0);
+    const [ex, ey, up] = EXHAUST[v.kind];
+    exhaust(ctx, v, ex, ey, lights.t, up);
+  });
+  ctx.imageSmoothingEnabled = smooth;
   ctx.restore();
+}
+
+const EXHAUST: Record<VehicleKind, readonly [x: number, y: number, up: boolean]> = {
+  boxtruck: [72, -40, false],
+  pickup: [-112, -16, false],
+  van: [-108, -14, false],
+  flatbed: [38, -38, false],
+  forklift: [-52, -14, false],
+};
+
+/** The mast and what slides on it: forks, and the crate as it comes across from the truck. */
+function mast(ctx: Ctx, v: VehiclePose, lights: Lights, scale: number) {
+  const { box } = ART.forklift;
+  const up = -6 - v.lift * 38;
+  ctx.translate(0, up);
+  putSprite(ctx, vehicleSprite("forklift-forks", box, scale, 1, forkliftForks));
+  if (v.load > 0) putCrate(ctx, 43 + (1 - v.load) * 32, 0, scale);
+  ctx.translate(0, -up);
+  putSprite(ctx, vehicleSprite("forklift-mast", box, scale, 1, forkliftMast));
+  // The beacon flashes amber while it works.
+  const flash = v.engine ? Math.max(0, Math.sin(lights.t * 9)) ** 2 : 0;
+  ctx.fillStyle = flash > 0.3 ? "#ffb52e" : "#a5682a";
+  ctx.beginPath();
+  ctx.roundRect(-18, -110, 9, 7, [4, 4, 1, 1]);
+  ctx.fill();
+  lit(ctx, -17, -109, 7, 5, "255,190,60", flash);
+}
+
+/** A car in its own frame (origin on the ground under its middle), wheels turned by `angle`; `over` draws on its paint. */
+export function drawCar(ctx: Ctx, look: CarLook, dir: 1 | -1, angle = 0, drop = 0, over?: (scale: number) => void) {
+  const { half, top, wheels, r } = CAR[look.shape];
+  const scale = spriteScale(ctx);
+  const box = { x: -half - 3, y: -top - 6, w: half * 2 + 6, h: top + 10 };
+  putSprite(
+    ctx,
+    vehicleSprite(`car-${look.shape}-under`, box, scale, dir, (p) => carUnder(p, look.shape)),
+  );
+  for (const wx of wheels) drawWheel(ctx, look.electric ? "aero" : "alloy", r, wx * dir, -r + drop, angle, scale);
+  putSprite(
+    ctx,
+    vehicleSprite(`car-${look.shape}-${look.colour}-${look.roof ?? ""}`, box, scale, dir, (p) => carBody(p, look)),
+  );
+  over?.(scale);
 }
 
 let lampCache = { at: -1, on: false };

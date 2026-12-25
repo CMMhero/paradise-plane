@@ -94,11 +94,7 @@ export const MUSHOLLA_ROOMS: readonly LobbyRoomDef[] = [
     seats: SHAF_TOPS.flatMap((top, row) =>
       seatRow(`rug-${"abc"[row]}`, "stool", "up", top + RUG_SIZE.h / 2 + 10, [...RUG_XS]),
     ),
-    areas: [
-      { id: "entrance", name: "Shoes off", emoji: "👞", x: 40, y: 400, w: 190, h: 260, link: null },
-      { id: "hall", name: "Prayer hall", emoji: "🕌", x: 250, y: 130, w: 510, h: 420, link: null },
-      { id: "wudhu", name: "Wudhu", emoji: "💧", x: 800, y: 126, w: 250, h: 262, link: null },
-    ],
+    areas: [],
     objects: mushollaObjects(),
     blocks: [
       // The wudhu area's tiled wall (left of it, and below it, leaving a doorway into the hall).

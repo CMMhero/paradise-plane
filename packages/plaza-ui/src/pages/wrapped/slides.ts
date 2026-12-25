@@ -176,8 +176,8 @@ export function statSections(stats: WrappedStats): StatSection[] {
     ...row("Task XP", formatNumber(stats.xp.work), stats.xp.work > 0),
     ...row(
       "Plaza XP",
-      formatNumber(stats.xp.achievements + stats.xp.games + stats.xp.packs),
-      stats.xp.achievements + stats.xp.games + stats.xp.packs > 0,
+      formatNumber(stats.xp.achievements + stats.xp.games + stats.xp.packs + stats.xp.weekly),
+      stats.xp.achievements + stats.xp.games + stats.xp.packs + stats.xp.weekly > 0,
     ),
     ...row("Level reached", String(stats.level.reached), stats.level.reached > 1),
     ...row("Best streak", `${stats.streak.longest} days`, stats.streak.longest > 0),

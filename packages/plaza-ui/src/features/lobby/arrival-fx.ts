@@ -1,4 +1,5 @@
-import { AVATAR_RADIUS, type LobbyArrival } from "@plaza/contracts";
+import { AVATAR_RADIUS, type LobbyArrival, type LobbyAvatar } from "@plaza/contracts";
+import { MORE_BACK, MORE_FREE_AT, MORE_FRONT, MORE_POSES, MORE_RUNS, type MoreArrival } from "./arrival-fx-more";
 import {
   clamp01,
   easeInCubic,
@@ -20,7 +21,7 @@ import {
  */
 
 type Ctx = CanvasRenderingContext2D;
-type Effect = Exclude<LobbyArrival, "none">;
+export type Effect = Exclude<LobbyArrival, "none">;
 const R = AVATAR_RADIUS;
 const TAU = Math.PI * 2;
 /** The floor under the feet, below a figure's own point. */
@@ -28,6 +29,7 @@ const GROUND = R * 0.92;
 
 /** How long each runs. */
 const RUNS: Record<Effect, number> = {
+  ...MORE_RUNS,
   poof: 850,
   splash: 1050,
   parcel: 1350,
@@ -51,10 +53,24 @@ export function arrivalPhase(
   const p = (now - arrival.at) / RUNS[effect];
   return p >= 0 && p < 1 ? p : null;
 }
+
+/** Which of someone's effects a moment calls for: walking in, going away, or a teleport at either end. */
+export type Coming = "in" | "exit" | "tp";
+export function comingEffect(avatar: Pick<LobbyAvatar, "arrival" | "leaving" | "teleport">, how: Coming): LobbyArrival {
+  const pick = how === "in" ? avatar.arrival : how === "exit" ? avatar.leaving : avatar.teleport;
+  return pick === "follow" ? avatar.arrival : pick;
+}
+
+/** Going away is the same effect run backwards, a touch quicker: its phase, 1 down to 0; null once gone. */
+export function departurePhase(at: number, effect: Effect, now: number): number | null {
+  const p = 1 - (now - at) / (RUNS[effect] * 0.9);
+  return p > 0 ? Math.min(0.999, p) : null;
+}
 export const arrivalMs = (effect: LobbyArrival): number => (effect === "none" ? 0 : RUNS[effect]);
 
 /** When they are out of the smoke, box or lift, on their own feet. Until then they stay where they came in. */
 const FREE_AT: Record<Effect, number> = {
+  ...MORE_FREE_AT,
   poof: 0.4,
   splash: 0.62,
   parcel: 0.68,
@@ -95,10 +111,12 @@ export type ArrivalPose = {
   hole: number;
   /** Shown only from this height above the floor up; null shows everything. */
   from: number | null;
+  /** Shown only up to this height above the floor; null shows everything. */
+  upto: number | null;
   /** Shown only this far either side; null shows everything. */
   slit: number | null;
 };
-const pose: ArrivalPose = { hidden: false, sx: 1, sy: 1, dy: 0, hole: 0, from: null, slit: null };
+const pose: ArrivalPose = { hidden: false, sx: 1, sy: 1, dy: 0, hole: 0, from: null, upto: null, slit: null };
 
 /** The share of `p` between `a` and `b`, 0 to 1. */
 const span = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
@@ -110,7 +128,11 @@ export function arrivalPose(effect: Effect, p: number): ArrivalPose {
   pose.hidden = false;
   pose.sx = pose.sy = 1;
   pose.dy = pose.hole = 0;
-  pose.from = pose.slit = null;
+  pose.from = pose.upto = pose.slit = null;
+  if (effect in MORE_POSES) {
+    MORE_POSES[effect as MoreArrival](p, pose);
+    return pose;
+  }
   switch (effect) {
     case "poof": {
       const k = span(p, 0.16, 0.5);
@@ -347,6 +369,7 @@ function burst(ctx: Ctx, p: number, i: number, x: number, y: number, at: number,
 const portalOpen = (p: number) => easeOutBack(span(p, 0, 0.2), 1.4) * (1 - easeInCubic(span(p, 0.68, 0.92)));
 
 const BACK: Record<Effect, Pass> = {
+  ...MORE_BACK,
   poof(ctx, p) {
     poofSmoke(ctx, p, 0, 6);
   },
@@ -503,6 +526,7 @@ function drops(ctx: Ctx, p: number, behind: boolean) {
 }
 
 const FRONT: Record<Effect, Pass> = {
+  ...MORE_FRONT,
   poof(ctx, p) {
     poofSmoke(ctx, p, 6, 11);
     // The first thick clump, before anyone can be seen in it.
@@ -757,13 +781,28 @@ export function drawArriving(
   spot: { x: number; y: number },
   feet: { x: number; y: number },
   drawFigure: () => void,
+  /** One of too many at once: a ring on the floor and a small pop instead of the whole show. */
+  lite = false,
 ): void {
+  if (lite) {
+    const k = easeOutCubic(p);
+    ring(ctx, spot.x, spot.y + GROUND, R * (0.5 + 1.4 * k), R * (0.17 + 0.45 * k), 3 * (1 - k), "#ffffff");
+    const size = easeOutBack(clamp01(p / 0.35));
+    const floor = feet.y + GROUND;
+    ctx.save();
+    ctx.translate(feet.x, floor);
+    ctx.scale(size, size);
+    ctx.translate(-feet.x, -floor);
+    if (size > 0.01) drawFigure();
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(spot.x, spot.y);
   BACK[effect](ctx, p);
   ctx.restore();
 
-  const { hidden, sx, sy, dy, hole, from, slit } = arrivalPose(effect, p);
+  const { hidden, sx, sy, dy, hole, from, upto, slit } = arrivalPose(effect, p);
   if (!hidden) {
     const floor = feet.y + GROUND;
     ctx.save();
@@ -775,6 +814,10 @@ export function drawArriving(
     } else if (from !== null) {
       ctx.beginPath();
       ctx.rect(feet.x - R * 7, floor - R * 14, R * 14, R * 14 - from);
+      ctx.clip();
+    } else if (upto !== null) {
+      ctx.beginPath();
+      ctx.rect(feet.x - R * 7, floor - upto, R * 14, upto + R);
       ctx.clip();
     } else if (slit !== null) {
       ctx.beginPath();

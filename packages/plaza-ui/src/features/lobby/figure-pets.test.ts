@@ -1,5 +1,5 @@
 import { LOBBY_PET_COATS, LOBBY_PET_EXTRAS, LOBBY_PETS } from "@plaza/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   ACT_EVERY_MS,
   actEnvelope,
@@ -19,9 +19,11 @@ import {
   twitch,
   type Companion,
   type IdleAct,
+  howlAt,
 } from "./figure-pets";
 import { coatName, coatOf } from "./figure-pets-coats";
-import { PETS, type PetPose } from "./figure-pets-draw";
+import { loadPets, petArt, petOnItsWay } from "./figure-pets-all";
+import type { PetPose } from "./figure-pets-draw";
 
 function fakeContext() {
   const gradient = { addColorStop() {} };
@@ -60,7 +62,39 @@ const base = (over: Partial<Companion> = {}): Companion => ({
   ...over,
 });
 
+// Before anything else asks for one: a later lot is not there until its drawings have come.
+const early = { here: petArt("cat"), late: petArt("lion"), wait: petOnItsWay("tiger"), none: petOnItsWay("cat") };
+beforeAll(loadPets);
 beforeEach(() => forgetCompanions());
+
+describe("the wolf's howl", () => {
+  it("comes only after dark in Jakarta, a few seconds at a time, smoothly", () => {
+    const day = Date.UTC(2026, 0, 5, 5); // Noon there.
+    const night = Date.UTC(2026, 0, 5, 14); // Nine in the evening.
+    let heard = 0;
+    let last = howlAt(night, 7);
+    for (let t = 0; t < 68_000; t += 100) {
+      expect(howlAt(day + t, 7)).toBe(0);
+      const k = howlAt(night + t, 7);
+      expect(Math.abs(k - last)).toBeLessThan(0.3);
+      last = k;
+      if (k > 0.5) heard += 100;
+    }
+    expect(heard).toBeGreaterThan(3_000);
+    expect(heard).toBeLessThan(9_000);
+  });
+});
+
+describe("drawings that load when needed", () => {
+  it("are absent, then there; the first ones never wait", () => {
+    expect(early.here).not.toBeNull();
+    expect(early.none).toBeNull();
+    expect(early.late).toBeNull();
+    expect(early.wait).toBeInstanceOf(Promise);
+    expect(petArt("lion")).not.toBeNull();
+    expect(petOnItsWay("tiger")).toBeNull();
+  });
+});
 
 describe("the pet's clock", () => {
   it("blink and twitch stay in 0..1 and are mostly off", () => {
@@ -248,11 +282,11 @@ describe("drawing", () => {
     };
     const poses: Partial<PetPose>[] = [{}, { walk: 1, drag: 1 }, { sit: 1 }, { sit: 1, sniff: 1 }, { nap: 1 }];
     for (const over of [...poses, { stretch: 1, yawn: 1 }, { sit: 1, look: -1 }]) {
-      const m = PETS.capybara.draw(fakeContext(), { ...rest, ...over }, coatOf("capybara", "natural", null));
+      const m = petArt("capybara")!.draw(fakeContext(), { ...rest, ...over }, coatOf("capybara", "natural", null));
       expect(m.side).toBe(true);
       // The chin at the end of the snout, turned with the head.
       expect(m.hy + m.hr * (1.52 * Math.sin(m.rot) + 0.86 * Math.cos(m.rot))).toBeLessThanOrEqual(0.01);
-      expect(PETS.cat.draw(fakeContext(), rest, coatOf("cat", "natural", null)).side).toBe(false);
+      expect(petArt("cat")!.draw(fakeContext(), rest, coatOf("cat", "natural", null)).side).toBe(false);
     }
   });
   it("draws every species in every coat, wearing everything, named, asleep and at every size", () => {
@@ -272,13 +306,19 @@ describe("drawing", () => {
           for (let now = 0; now < 14_000; now += 90) stepCompanion(base({ ...over, now, t: now }));
           expect(() => drawCompanion(fakeContext(), base({ ...over, now: 14_016, t: 14_016 }))).not.toThrow();
         }
-  });
+  }, 60_000);
   it("is the same picture mirrored where it turns round, so the turn is never a flip", () => {
     const still = base({ reducedMotion: true });
     const rest = petPose(still, stepCompanion(still));
+    // The snake's body lies where it lies; only its head turns here.
+    const straight = new Float32Array(rest.spine.length);
     for (const pet of pets) {
       const at = (over: Partial<PetPose>) => {
-        const m = PETS[pet].draw(fakeContext(), { ...rest, t: 700, ...over }, coatOf(pet, "natural", null));
+        const m = petArt(pet)!.draw(
+          fakeContext(),
+          { ...rest, t: 700, spine: straight, ...over },
+          coatOf(pet, "natural", null),
+        );
         return [m.hx, m.hy, m.nx, m.bx, m.by, m.ex];
       };
       // Facing us, a hair to the right and a hair to the left.

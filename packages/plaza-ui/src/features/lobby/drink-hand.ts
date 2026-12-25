@@ -45,21 +45,33 @@ export const leaveCup = (sub: string, until: number) => void leftBehind.set(sub,
 export const takeCup = (sub: string) => void leftBehind.delete(sub);
 
 type Status = LobbyPerson["status"];
+/** What a status without a drink of its own holds, and how long before its end the cup is in the hand. */
+const PLAIN: Partial<Record<string, { drink: LobbyDrink; ms: number }>> = {
+  coffee: { drink: "americano", ms: 16_000 },
+  water: { drink: "water-normal", ms: 12_500 },
+};
+const takenAt = (status: NonNullable<Status>): number =>
+  status.from !== undefined ? Date.parse(status.from) : Date.parse(status.until) - (PLAIN[status.kind]?.ms ?? 20_000);
+/** At the end the cup goes down and away behind the hip. */
+const AWAY_MS = 700;
 /** The drink someone has in hand at `now`, how long ago they took it and for how long they have it; or null. */
 export function drinkInHand(sub: string, status: Status, now: number): LobbyDrink | null {
-  if (!status?.drink || Date.parse(status.until) <= now) return null;
-  if (status.from !== undefined && Date.parse(status.from) > now) return null;
+  if (!status || Date.parse(status.until) <= now) return null;
+  // The older machines and coolers do not say what is in the cup, only that there is one.
+  const drink = status.drink ?? PLAIN[status.kind]?.drink;
+  if (!drink || takenAt(status) > now) return null;
   const gone = leftBehind.get(sub);
   if (gone !== undefined) {
     if (gone > now) return null;
     leftBehind.delete(sub);
   }
-  return status.drink;
+  return drink;
 }
 
 type Hold = {
   drink: LobbyDrink;
   sip: number;
+  away: number;
   level: number;
   back: boolean;
   toe: -1 | 0 | 1;
@@ -77,7 +89,8 @@ export function poseDrink(
   sub: string,
   status: Status,
   facing: LobbyFacing,
-  seated: boolean,
+  /** 0 standing .. 1 seated. */
+  low: number,
   now: number,
   reduced: boolean,
   input: AnimInput,
@@ -87,20 +100,24 @@ export function poseDrink(
   let hold = holds.get(sub);
   if (!hold) {
     if (holds.size > 64) for (const [key, one] of holds) if (now - one.seen > 60_000) holds.delete(key);
-    holds.set(sub, (hold = { drink, sip: 0, level: 1, back: false, toe: 0, R: { x: 8, y: 0 }, pose: null, seen: 0 }));
+    holds.set(
+      sub,
+      (hold = { drink, sip: 0, away: 0, level: 1, back: false, toe: 0, R: { x: 8, y: 0 }, pose: null, seen: 0 }),
+    );
   }
   const until = Date.parse(status.until);
-  const from = status.from === undefined ? until - 20_000 : Date.parse(status.from);
+  const from = takenAt(status);
+  hold.away = reduced ? 0 : smoothstep((now - until + AWAY_MS) / (AWAY_MS - 120));
   hold.drink = drink;
-  hold.sip = reduced ? 0 : sipAt(now - from);
+  hold.sip = reduced ? 0 : sipAt(now - from) * (1 - hold.away);
   hold.level = leftIn(now - from, until - from);
   hold.back = facing === "up";
   hold.toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   hold.seen = now;
   // The free hand keeps swinging with the walk; the other steadies the cup against the bob.
   const step = hold.pose ? Math.sin(hold.pose.phase) * hold.pose.stride : 0;
-  const drop = headY(seated, 0) - headY(false, 0);
-  const mouth = headY(seated, Math.abs(step) * 1.5) + 7.5;
+  const drop = (headY(true, 0) - headY(false, 0)) * low;
+  const mouth = headY(false, Math.abs(step) * 1.5 * (1 - low)) + drop + 7.5;
   const s = hold.sip;
   if (hold.toe === 0) {
     hands.lx = -(HAND_REST_X - Math.max(0, step) * 0.8);
@@ -112,6 +129,10 @@ export function poseDrink(
     hands.ly = HAND_REST_Y + drop - Math.abs(step) * 0.6;
     hands.rx = hold.toe * (9.4 + (11.6 - 9.4) * s);
     hands.ry = 1 + drop + (mouth + 1.6 - 1 - drop) * s;
+  }
+  if (hold.away > 0) {
+    hands.rx += ((hold.toe === 0 ? HAND_REST_X - 1.6 : -hold.toe * 4) - hands.rx) * hold.away;
+    hands.ry += (HAND_REST_Y + drop - 1 - hands.ry) * hold.away;
   }
   input.hands = hands;
   return hold;
@@ -127,7 +148,7 @@ export function tipHead(hold: Hold | null, pose: FigurePose) {
 }
 /** Whether the cup itself says it (in the hand, still being poured, or left standing): no floating glyph then. */
 export function cupShown(sub: string, status: Status, now: number): boolean {
-  if (!status?.drink || Date.parse(status.until) <= now) return false;
+  if (!status || Date.parse(status.until) <= now || !(status.drink ?? PLAIN[status.kind])) return false;
   return drinkInHand(sub, status, now) === null || holds.get(sub)?.seen === now;
 }
 /** Reads where the figure's hand was just drawn. */
@@ -136,6 +157,7 @@ export const seeDrink = (hold: Hold) => heldHands(L, hold.R);
 /** Draws the cup at the hand, in figure space, its rim tipping to the mouth. */
 export function drawDrink(ctx: Ctx, hold: Hold) {
   const h = cupHeight(hold.drink);
+  if (hold.away >= 1) return;
   ctx.save();
   ctx.translate(hold.R.x, hold.R.y + h * 0.3);
   const lean = (hold.toe === 0 ? -0.62 : -hold.toe * 0.72) * hold.sip;
@@ -144,6 +166,7 @@ export function drawDrink(ctx: Ctx, hold: Hold) {
     ctx.rotate(lean);
     ctx.translate(0, h * 0.4);
   }
+  if (hold.away > 0) ctx.scale(1 - 0.75 * hold.away, 1 - 0.75 * hold.away);
   drawCup(ctx, hold.drink, hold.level);
   ctx.restore();
 }

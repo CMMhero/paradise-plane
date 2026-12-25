@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
+  afterShown,
   blankTapAction,
   canAdvance,
   DEAL_MS,
@@ -135,4 +136,20 @@ describe("taps", () => {
     expect(blankTapAction("summary", { hasNextPack: true, inspecting: true })).toBeNull();
     expect(blankTapAction("reveal", { hasNextPack: false, inspecting: true })).toBeNull();
   });
+});
+
+test("the beat before a turn starts once the back is on screen, however long that took", async () => {
+  const frames: (() => void)[] = [];
+  const real = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = ((run: () => void) => frames.push(run)) as typeof requestAnimationFrame;
+  let turned = 0;
+  afterShown(() => (turned += 1), 5);
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  await wait(30);
+  expect(turned).toBe(0);
+  frames.shift()!();
+  frames.shift()!();
+  await wait(30);
+  expect(turned).toBe(1);
+  globalThis.requestAnimationFrame = real;
 });

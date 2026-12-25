@@ -213,13 +213,10 @@ export const PACK_HATS: Record<PackHat, (ctx: Ctx, r: number, side: number, faci
   },
   "sun-visor"(ctx, r, side, facing) {
     const base = "#38bdf8";
-    // A fat white band round the head and a coloured peak: the top of the head shows.
-    ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.58, r * 1.06, r * 0.32, 0, Math.PI * 0.95, Math.PI * 2.05);
-    if (facing === "up") ctx.ellipse(0, -r * 0.58, r * 1.06, r * 0.32, 0, 0, Math.PI);
-    ctx.stroke();
+    // A padded sweatband round the head and a coloured peak: the top of the head shows.
+    hatBand(ctx, r, -r * 0.84, 0.4, 0.98, "#dfe7f0");
+    hatBand(ctx, r, -r * 0.84, 0.27, 0.96, "#f8fafc");
+    hatBand(ctx, r, -r * 0.72, 0.09, 0.95, base);
     peak(ctx, r, side, facing, base, -r * 0.5);
   },
   ushanka(ctx, r, side, facing) {

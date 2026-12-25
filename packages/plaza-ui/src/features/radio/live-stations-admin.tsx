@@ -1,9 +1,11 @@
 import { LiveSlug, RoomEmoji, type LiveStation, type LiveStationPatch } from "@plaza/contracts";
-import { ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { FoldSection } from "../../components/ui/fold-section";
 import { Input } from "../../components/ui/input";
+import { LoadingBlocks } from "../../components/ui/load-state";
 import { Label } from "../../components/ui/label";
 import { apiErrorCopy } from "./radio-format";
 import { useCreateLiveStation, useDeleteLiveStation, useLiveStations, usePatchLiveStation } from "./use-radio";
@@ -269,48 +271,30 @@ function AddStation({ nextSort }: { nextSort: number }) {
  * by default, so nothing loads until it is opened.
  */
 export function LiveStationsAdmin() {
-  const [open, setOpen] = useState(false);
-  const stations = useLiveStations(open);
-  const bodyId = useId();
-  const Chevron = open ? ChevronDown : ChevronRight;
+  return <FoldSection heading="Manage 24/7 stations">{() => <Catalog />}</FoldSection>;
+}
+
+function Catalog() {
+  const stations = useLiveStations(true);
   const list = stations.data ?? [];
   return (
-    <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5">
-      <h2 id={`${bodyId}-heading`} className="text-16 font-semibold">
-        <Button
-          type="button"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
-          className="h-auto gap-1.5 rounded-md p-0 text-16 font-semibold hover:bg-transparent"
-        >
-          <Chevron className="size-4" aria-hidden />
-          Manage 24/7 stations
-        </Button>
-      </h2>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-4">
-        {open && (
-          <>
-            <p className="text-14 text-secondary">
-              Played straight from the source, never relayed. Only add stations whose terms allow listening in other
-              players; links must be https on an allowed host.
-            </p>
-            {stations.isLoading ? (
-              <p className="text-14 text-secondary">Loading…</p>
-            ) : list.length > 0 ? (
-              <ul className="flex flex-col gap-2">
-                {list.map((station) => (
-                  <StationRow key={station.id} station={station} />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-14 text-secondary">No 24/7 stations yet.</p>
-            )}
-            <AddStation nextSort={list.reduce((top, station) => Math.max(top, station.sort), 0) + 10} />
-          </>
-        )}
-      </div>
-    </section>
+    <>
+      <p className="text-14 text-secondary">
+        Played straight from the source, never relayed. Only add stations whose terms allow listening in other players;
+        links must be https on an allowed host.
+      </p>
+      {stations.isLoading ? (
+        <LoadingBlocks />
+      ) : list.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {list.map((station) => (
+            <StationRow key={station.id} station={station} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-14 text-secondary">No 24/7 stations yet.</p>
+      )}
+      <AddStation nextSort={list.reduce((top, station) => Math.max(top, station.sort), 0) + 10} />
+    </>
   );
 }

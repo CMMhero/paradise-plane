@@ -179,6 +179,11 @@ export function chanceInPack(kind: ItemPackKind, rarity: PackRarity): number {
  * per row, so small rows add up.
  */
 export const WORK_XP_PER_COIN = 10;
+/** The rates of the 2.48 rules, for all XP that earns coins: work pays a coin sooner, daily games later. */
+export const COIN_WORK_XP = 6;
+export const COIN_GAME_XP = 40;
+export const coinRates = (balanced: boolean): { work: number; games: number } =>
+  balanced ? { work: COIN_WORK_XP, games: COIN_GAME_XP } : { work: WORK_XP_PER_COIN, games: WORK_XP_PER_COIN };
 /** The first office day whose work XP earns coins. Earlier work XP of that year makes the starting balance. */
 export const COIN_START_DAY = "2026-12-24";
 /** The starting balance: this share of the year's work XP before `COIN_START_DAY`, capped. */
@@ -199,6 +204,8 @@ export type CoinParts = {
   workXp: number;
   /** Daily game XP from the start day on. */
   gameXp?: number;
+  /** The 2.48 rates (`COIN_WORK_XP`, `COIN_GAME_XP`); false until they are switched on. */
+  balanced?: boolean;
   /** Work XP of the start year before the start day. */
   workXpBeforeStart: number;
   /** Coins paid for streaks (`coin_grant`). */
@@ -207,11 +214,23 @@ export type CoinParts = {
   login?: number;
   lobby?: number;
   packs?: number;
+  /** Coins paid for steady work: first item of a week, weeks in a row, month goals, high levels (`effort.ts`). */
+  effort?: number;
+  /** Coins that keep a balance where it was when the rules changed (`balance:` and `undo:` grants). */
+  kept?: number;
   /** Coins spent in the shop, on packs and items. */
   spent: number;
 };
 
-export type CoinSources = { work: number; games: number; streak: number; login: number; lobby: number; packs: number };
+export type CoinSources = {
+  work: number;
+  games: number;
+  streak: number;
+  login: number;
+  lobby: number;
+  packs: number;
+  effort: number;
+};
 
 /**
  * Coins in hand. Derived, never stored: it can go below zero only if XP was taken back after a spend.
@@ -225,35 +244,70 @@ export function coinBalance(parts: CoinParts): {
   balance: number;
   sources: CoinSources;
 } {
-  const xp = Math.max(0, parts.workXp);
-  const work = Math.floor(xp / WORK_XP_PER_COIN);
-  const games = Math.floor((xp + Math.max(0, parts.gameXp ?? 0)) / WORK_XP_PER_COIN) - work;
+  // In 120ths of a coin, which every rate divides: work and games add up before the floor, whatever each pays.
+  const rates = coinRates(parts.balanced ?? false);
+  const workUnits = Math.max(0, parts.workXp) * (120 / rates.work);
+  const gameUnits = Math.max(0, parts.gameXp ?? 0) * (120 / rates.games);
+  const work = Math.floor(workUnits / 120);
+  const games = Math.floor((workUnits + gameUnits) / 120) - work;
   const streak = Math.max(0, parts.streak ?? 0);
   const login = Math.max(0, parts.login ?? 0);
   const lobby = Math.max(0, parts.lobby ?? 0);
   const packs = Math.max(0, parts.packs ?? 0);
-  const earned = work + games + streak + login + lobby + packs;
-  const starting = startingCoins(parts.workXpBeforeStart);
+  const effort = Math.max(0, parts.effort ?? 0);
+  const earned = work + games + streak + login + lobby + packs + effort;
+  const starting = startingCoins(parts.workXpBeforeStart) + Math.max(0, parts.kept ?? 0);
   return {
     earned,
     starting,
     spent: parts.spent,
     balance: earned + starting - parts.spent,
-    sources: { work, games, streak, login, lobby, packs },
+    sources: { work, games, streak, login, lobby, packs, effort },
   };
 }
 
 // Reward packs
 
-/** The reward a level-up, an achievement or a daily streak day pays: one pack, the kind rotating. */
+/**
+ * The item pack a reward pays: random per person and reward, and always the same for both, so a retry cannot change it. (Before 2.48
+ * the person was no part of it, and everybody got the same kind for the same badge.)
+ */
+export const rewardKindOf = (sub: string, key: string): ItemPackKind => rewardKind(`${sub}|${key}`);
+
+/** `n` different kinds for one reward, in a random order per person. */
+export const rewardKindsOf = (sub: string, key: string, n: number): ItemPackKind[] => {
+  const first = ITEM_PACK_KINDS.indexOf(rewardKindOf(sub, key));
+  const step = rewardKindOf(sub, `${key}|2`) === ITEM_PACK_KINDS[0] ? 1 : 2;
+  return [0, 1, 2].map((i) => ITEM_PACK_KINDS[(first + i * step) % 3]!).slice(0, n);
+};
+
 export function rewardKind(seed: string): ItemPackKind {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (Math.imul(h, 31) + seed.charCodeAt(i)) >>> 0;
-  return ITEM_PACK_KINDS[h % ITEM_PACK_KINDS.length]!;
+  // Mixed once more: the plain sum of a long seed leans on its last character.
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  return ITEM_PACK_KINDS[((h ^ (h >>> 12)) >>> 0) % ITEM_PACK_KINDS.length]!;
 }
 
-/** The daily pack pays an item pack on every `DAILY_ITEM_EVERY`th day of a streak. */
-export const DAILY_ITEM_EVERY = 7;
+/** The daily pack pays an item pack on every `dailyItemEvery`th day of a streak: a claim is a click, so a month of them. */
+export const DAILY_ITEM_EVERY = 30;
+export const dailyItemEvery = (balanced: boolean): number => (balanced ? DAILY_ITEM_EVERY : 7);
+
+/**
+ * The achievements that pay item packs since the 2.48 rules, by what they take: weeks of finished work, a whole SAP Lab, or months of
+ * daily games. Every other one (a click, luck, time in the lobby, a look) pays its level XP and no pack. For the ones with
+ * `items`, at least as many of the person's own items as the tier asks for must have paid `WEEK_ITEM_MIN_XP` each, so duplicates,
+ * own rework and crumbs of a split job bring none.
+ */
+export const ACHIEVEMENT_PACKS: Readonly<Record<string, { silver: number; gold: number; items?: true }>> = {
+  beres: { silver: 1, gold: 2, items: true },
+  "tepat-waktu": { silver: 1, gold: 2, items: true },
+  "angkat-berat": { silver: 1, gold: 2, items: true },
+  "tepat-beruntun": { silver: 0, gold: 1, items: true },
+  "lintas-departemen": { silver: 0, gold: 1, items: true },
+  "sap-ahli": { silver: 0, gold: 1 },
+  "juara-harian": { silver: 0, gold: 1 },
+};
 
 /** Why a pack was paid, stored on `item_pack.source`. */
 export const ITEM_PACK_SOURCES = ["shop", "level", "achievement", "daily", "season", "admin"] as const;
@@ -309,8 +363,12 @@ export const CoinView = z.object({
       login: z.int().nonnegative().optional(),
       lobby: z.int().nonnegative().optional(),
       packs: z.int().nonnegative().optional(),
+      /** Added in 2.48. */
+      effort: z.int().nonnegative().optional(),
     })
     .default({ work: 0, games: 0, streak: 0 }),
+  /** XP per coin (2.48). Absent from an older server: `WORK_XP_PER_COIN` for both. */
+  rates: z.object({ work: z.int().positive(), games: z.int().positive() }).optional(),
 });
 export type CoinView = z.infer<typeof CoinView>;
 

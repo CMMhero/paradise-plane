@@ -2,6 +2,7 @@ import type { LobbyFacing, LobbyGlasses, LobbyHair, LobbyHat, LobbyOutfit } from
 import type { Sleeve, Torso } from "./figure-draw";
 import { hang, knot, tie, type HairStyle } from "./figure-head";
 import { ball, celShade, lighten, shade } from "./figure-kit";
+import { pashminaTail } from "./figure-office";
 import { band, body, clipped, nape, patch, poly } from "./figure-outfits-packs";
 import { crownDome, frame, hatBand, hatBrim, lensX, pom } from "./figure-wear";
 import { box, coverBack, dot, line, oval, star4 } from "./figure-wear-packs";
@@ -694,6 +695,9 @@ export const LOOK46_GLASSES: Record<LookGlasses, (ctx: Ctx, r: number, dx: numbe
 
 /** The arm of a pair of glasses, back over the ear, in each kind's colour; missing kinds have none (a strap or a monocle). */
 export const TEMPLES: Partial<Record<LobbyGlasses, string>> = {
+  "half-rim": "#2a2f3a",
+  "clear-frame": "#b0c4d2",
+  oversize: "#6b3f22",
   round: "#1f2937",
   shades: "#111827",
   square: "#1f2937",
@@ -766,6 +770,7 @@ const ledFace: LiveHead = (ctx, r, facing, dx, m) => {
 };
 
 const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
+  pashmina: (ctx, r, facing, dx, m) => pashminaTail(ctx, r, facing, dx, m),
   propeller(ctx, r, _f, _dx, m) {
     // Free-wheeling at rest, whirring on the move: the blades foreshorten as they turn.
     const a = m.t ? m.t / 340 + m.phase * 2.2 : 0.5;

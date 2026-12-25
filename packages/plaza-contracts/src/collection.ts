@@ -1,10 +1,10 @@
-import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
+import { ITEM_PACK_KINDS, type ItemPackKind } from "./item-pack-pool.ts";
 import { z } from "zod";
 import { Achievement } from "./achievements.ts";
 import { PinnedBadge } from "./public.ts";
-import { CollectionEnum, RARITIES } from "./cards.ts";
+import { CardCover, CollectionEnum, RARITIES } from "./cards.ts";
 import type { UnlockContext, UnlockRule } from "./collection-unlocks.ts";
-import { PackCategory, PackKind } from "./card-packs.ts";
+import { PACK_KINDS, PackCategory, PackKind } from "./card-packs.ts";
 import { OrgLevel } from "./space-api.ts";
 import { AvatarBorderId, CardStyleId, EquippedStyles, NameStyleId } from "./cosmetics.ts";
 import { HexColor, LobbyAvatar, LobbyChatBubble, ShownAvatar } from "./lobby.ts";
@@ -64,6 +64,11 @@ export const CollectionItem = z.object({
    * date (a season on now). Undefined from older servers: say nothing then.
    */
   unlocked_at: z.string().nullable().optional(),
+  /**
+   * The one of `rules` that opened it first, a pack or shop one saying which it really came from (2.48).
+   * Missing when not owned, free, not known for sure, or from an older server: say nothing then.
+   */
+  got: UnlockRuleSchema.optional().catch(undefined),
 });
 export type CollectionItem = z.infer<typeof CollectionItem>;
 
@@ -148,6 +153,27 @@ export const CollectionMe = z.object({
   season_rewards: z.array(SeasonRewardView),
 });
 export type CollectionMe = z.infer<typeof CollectionMe>;
+
+/**
+ * `GET /api/collection/admin/studio` (Plaza admin, `no-store`): the whole catalog with nobody's data in it, for
+ * the studio (`@plaza/ui/studio`), which decides in the browser what is owned. Item shapes are `CollectionMe`'s;
+ * `owned` and `equipped` read as for somebody who joined a second ago.
+ */
+export const CollectionStudio = CollectionMe.pick({
+  cosmetics: true,
+  border: true,
+  name_style: true,
+  card_style: true,
+  background: true,
+  season_rewards: true,
+}).extend({
+  /** Lobby seasons on now: their parts are open to everyone. */
+  seasons: z.array(z.string()),
+  /** Unmasked, with what a secret says before it is found. */
+  achievements: z.array(CollectionAchievement.extend({ hint: z.string() })),
+  covers: z.array(CardCover),
+});
+export type CollectionStudio = z.infer<typeof CollectionStudio>;
 
 /** The server's context as the evaluator reads it, so the browser judges a rule exactly as the server did. */
 export const contextFrom = (c: CollectionMe["context"]): UnlockContext => ({
@@ -262,20 +288,32 @@ export const GiftRecipients = z.discriminatedUnion("mode", [
 ]);
 export type GiftRecipients = z.infer<typeof GiftRecipients>;
 
+/** What a gift can hold: a card pack of any tier, or an item pack (since 2.48). */
+export const GIFT_KINDS = [...PACK_KINDS, ...ITEM_PACK_KINDS] as const;
+export const GiftKind = z.enum(GIFT_KINDS);
+export type GiftKind = z.infer<typeof GiftKind>;
+export const isItemGift = (kind: GiftKind): kind is ItemPackKind =>
+  (ITEM_PACK_KINDS as readonly string[]).includes(kind);
+
 /**
  * `POST /api/collection/admin/gift` (Plaza admin) and `.../gift/preview` (the same body, nothing
  * written). `gift_id` is made by the client once per form: sending it again (a double submit, a
  * retry after a timeout) sends nothing new and answers with the first send.
  */
-export const GiftPacks = z.object({
-  gift_id: z.uuid(),
-  recipients: GiftRecipients,
-  kind: PackKind,
-  /** A collection id to roll only that collection's cards; null/absent is Mixed. */
-  category: PackCategory.default(null),
-  count: z.int().min(1).max(MAX_GIFT_PER_PERSON),
-  message: GiftMessage.optional(),
-});
+export const GiftPacks = z
+  .object({
+    gift_id: z.uuid(),
+    recipients: GiftRecipients,
+    kind: GiftKind,
+    /** A collection id to roll only that collection's cards; null/absent is Mixed. Always null for an item pack. */
+    category: PackCategory.default(null),
+    count: z.int().min(1).max(MAX_GIFT_PER_PERSON),
+    message: GiftMessage.optional(),
+  })
+  .refine((gift) => gift.category === null || !isItemGift(gift.kind), {
+    path: ["category"],
+    message: "an item pack has no category",
+  });
 export type GiftPacks = z.infer<typeof GiftPacks>;
 
 export const GiftPerson = z.object({ sub: z.string(), name: z.string() });
@@ -284,7 +322,7 @@ export const GiftPerson = z.object({ sub: z.string(), name: z.string() });
 export const GiftPreview = z.object({
   recipients: z.int().nonnegative(),
   total_packs: z.int().nonnegative(),
-  kind: PackKind,
+  kind: GiftKind,
   category: PackCategory.default(null),
   count: z.int().positive(),
   /** The first 20 recipients by name. */
@@ -311,7 +349,7 @@ export type GiftResult = z.infer<typeof GiftResult>;
 export const GiftHistoryEntry = z.object({
   id: z.uuid(),
   sent_by: GiftPerson,
-  kind: PackKind,
+  kind: GiftKind,
   category: PackCategory.default(null),
   count: z.int().positive(),
   message: z.string().nullable(),

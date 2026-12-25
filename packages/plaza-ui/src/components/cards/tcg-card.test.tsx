@@ -52,11 +52,21 @@ describe("TcgCard", () => {
 
   test("the back face carries the Paradise Perkasa mark, and a face-down card says so", () => {
     const html = renderToStaticMarkup(<TcgCard card={elbow} down />);
-    expect(html).toContain("tcg-back-emb");
-    expect(html).toContain("PARADISE PERKASA");
+    expect(html).toContain('class="cbk-mark"');
     expect(html).toContain("tcg-flip tcg-down");
     expect(html).toContain("face down");
     expect(renderToStaticMarkup(<TcgCard card={elbow} />)).not.toContain("tcg-down");
+  });
+
+  test("the back is the same for every card, so it gives nothing away", () => {
+    const back = (html: string) => html.slice(html.indexOf('class="cbk"'));
+    const plain = back(renderToStaticMarkup(<TcgCard card={elbow} down />));
+    for (const [rarity, finish] of [
+      ["rare", "holo"],
+      ["legendary", "special"],
+      ["class2500", "xray"],
+    ] as const)
+      expect(back(renderToStaticMarkup(<TcgCard card={elbow} rarity={rarity} finish={finish} down />))).toBe(plain);
   });
 
   test("a clickable card is a focusable button; a plain one is an image", () => {

@@ -3,6 +3,7 @@ import {
   CLASS_FLOORS,
   FLANGE_CLASSES,
   type LevelXp,
+  type WeekItemXp,
   type PackXp,
   type ReviewItem,
   type XpEvent,
@@ -10,7 +11,17 @@ import {
   type XpMe,
 } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, CircleCheck, Hourglass, Package, Scale, Sparkles, type LucideIcon } from "lucide-react";
+import {
+  Ban,
+  CalendarCheck,
+  Check,
+  CircleCheck,
+  Hourglass,
+  Package,
+  Scale,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import { OpenPacksCta } from "../components/cards/open-packs-cta";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -18,6 +29,9 @@ import { Card, Section } from "../components/ui/card";
 import { Progress } from "../components/ui/progress";
 import { Hint } from "../components/ui/tooltip";
 import { useMe } from "../hooks/use-me";
+import { EffortCard } from "./xp-effort-card";
+import { NextRewards } from "./xp-next-rewards";
+import { XpRulesGuide } from "./xp-rules-guide";
 import { cn } from "../lib/utils";
 import {
   describeItem,
@@ -45,7 +59,8 @@ const seasonName = (season: string) => {
 };
 
 /** The Plaza level of one year: work, achievement, game and pack XP together. XP restarts on 1 January; cosmetics keep the peak level. */
-export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: number }) {
+export function LevelCard({ level, peakLevel, sub }: { level: LevelXp; peakLevel?: number; sub?: string }) {
+  const parts = levelParts(level);
   return (
     <Card aria-labelledby="level-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -70,14 +85,19 @@ export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: nu
         max={100}
       />
       <p className="mt-2 text-13 text-secondary">{toNextLevel(level)}</p>
+      {sub && level.games_paid !== undefined && <NextRewards level={level} sub={sub} />}
       <dl
         className={cn(
           "mt-3 grid grid-cols-1 gap-2",
-          level.packs > 0 ? "min-[360px]:grid-cols-2 @xl/page:grid-cols-4" : "min-[360px]:grid-cols-3",
+          {
+            3: "min-[360px]:grid-cols-3",
+            4: "min-[360px]:grid-cols-2 @xl/page:grid-cols-4",
+            5: "min-[360px]:grid-cols-2 @xl/page:grid-cols-5",
+          }[parts.length],
         )}
         aria-label={`Where your ${level.year} level XP came from`}
       >
-        {levelParts(level).map((part) => (
+        {parts.map((part) => (
           <div key={part.key} className="flex flex-col-reverse rounded-lg bg-layer-2/50 px-3 py-2">
             <dt className="text-12 text-secondary">{part.label}</dt>
             <dd className="text-14 font-semibold tabular-nums">{part.xp.toLocaleString("en-US")}</dd>
@@ -85,6 +105,7 @@ export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: nu
         ))}
       </dl>
       <p className="mt-3 text-12 text-secondary">
+        {level.games_paid === undefined ? "" : "Half of your game XP counts toward your level. "}
         Level XP starts again on 1 January. Your look and unlocks stay: they follow your highest level
         {peakLevel === undefined ? "" : `, level ${peakLevel}`}.
       </p>
@@ -238,23 +259,36 @@ export function HeldItems({ items }: { items: readonly XpHeldItem[] }) {
   );
 }
 
-/** XP found in a pack, among the work items it was earned between. */
-function PackXpRow({ found }: { found: PackXp }) {
+/** XP that is no work item's own (a pack, the first items of a week), among the items it was earned between. */
+function ExtraXpRow({
+  kind,
+  name,
+  why,
+  at,
+  xp,
+}: {
+  kind: "pack" | "weekly";
+  name: string;
+  why: string;
+  at: string;
+  xp: number;
+}) {
+  const Icon = kind === "pack" ? Package : CalendarCheck;
   return (
     <li
-      data-kind="pack"
+      data-kind={kind}
       className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 @xl/page:px-3"
     >
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-primary/10 text-accent-primary">
-        <Package className="size-4" aria-hidden />
-        <span className="sr-only">Pack</span>
+        <Icon className="size-4" aria-hidden />
+        <span className="sr-only">{kind === "pack" ? "Pack" : "First items of the week"}</span>
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="truncate text-13 font-medium">{found.pack}</p>
-        <p className="text-13 text-secondary">Found while opening the pack</p>
-        <p className="text-12 text-tertiary">{DAY_FORMAT.format(new Date(found.at))} · Counts toward your level only</p>
+        <p className="truncate text-13 font-medium">{name}</p>
+        <p className="text-13 text-secondary">{why}</p>
+        <p className="text-12 text-tertiary">{DAY_FORMAT.format(new Date(at))} · Counts toward your level only</p>
       </div>
-      <span className="mt-1 shrink-0 text-14 font-semibold text-accent-primary tabular-nums">+{found.xp} XP</span>
+      <span className="mt-1 shrink-0 text-14 font-semibold text-accent-primary tabular-nums">+{xp} XP</span>
     </li>
   );
 }
@@ -297,10 +331,12 @@ function ZeroItems({ zero }: { zero: NonNullable<XpMe["zero"]> }) {
 export function RecentGrants({
   events,
   packs = [],
+  weekly = [],
   zero,
 }: {
   events: XpEvent[];
   packs?: PackXp[];
+  weekly?: WeekItemXp[];
   zero?: XpMe["zero"];
 }) {
   const rows = [
@@ -308,10 +344,26 @@ export function RecentGrants({
       at: event.occurred_at,
       row: <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} total={total} />,
     })),
-    ...packs.map((found) => ({ at: found.at, row: <PackXpRow key={`pack-${found.at}`} found={found} /> })),
+    ...packs.map(({ at, xp, pack }) => ({
+      at,
+      row: <ExtraXpRow key={`pack-${at}`} kind="pack" name={pack} why="Found while opening the pack" at={at} xp={xp} />,
+    })),
+    ...weekly.map(({ at, xp, n }) => ({
+      at,
+      row: (
+        <ExtraXpRow
+          key={`weekly-${at}-${n}`}
+          kind="weekly"
+          name={`${["First", "Second", "Third"][n - 1]} finished item of the week`}
+          why="On top of what the item paid"
+          at={at}
+          xp={xp}
+        />
+      ),
+    })),
   ];
   // Sorting is stable, so work items keep the server's order among themselves.
-  if (packs.length > 0) rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  if (packs.length + weekly.length > 0) rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (
     <Section title="Recent XP">
       {rows.length === 0 ? (
@@ -417,12 +469,19 @@ export function XpPage() {
       )}
       {xp.data && (
         <>
-          <LevelCard level={xp.data.level} peakLevel={xp.data.peak_level} />
+          <LevelCard level={xp.data.level} peakLevel={xp.data.peak_level} sub={me.data?.sub} />
           <OpenPacksCta />
+          {xp.data.effort && <EffortCard effort={xp.data.effort} />}
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
           <HeldItems items={xp.data.held ?? []} />
-          <RecentGrants events={xp.data.recent} packs={xp.data.packs} zero={xp.data.zero} />
+          <RecentGrants
+            events={xp.data.recent}
+            packs={xp.data.packs}
+            weekly={xp.data.effort?.recent}
+            zero={xp.data.zero}
+          />
+          {xp.data.effort && <XpRulesGuide />}
         </>
       )}
       {me.data && <ReviewSection admin={me.data.role === "admin"} />}

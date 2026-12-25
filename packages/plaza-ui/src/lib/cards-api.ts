@@ -24,6 +24,7 @@ const CoverEnum = z.enum(COVER_IDS);
 export type CoverId = z.infer<typeof CoverEnum>;
 
 export const CardsMe = z.object({
+  rules_since: z.string().nullish(),
   packs: z.array(
     z.object({
       id: z.string(),

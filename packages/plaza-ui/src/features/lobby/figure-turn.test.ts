@@ -10,14 +10,31 @@ describe("stepTurn", () => {
     let swappedAt = -1;
     let min = 1;
     for (let ms = 0; ms <= TURN_MS + 16; ms += 4) {
-      stepTurn(st, "right", 4);
+      stepTurn(st, "down", 4);
       min = Math.min(min, st.open);
-      if (swappedAt < 0 && st.shown === "right") swappedAt = ms;
+      if (swappedAt < 0 && st.shown === "down") swappedAt = ms;
     }
     expect(swappedAt).toBeGreaterThan(TURN_MS / 2 - 12);
     expect(swappedAt).toBeLessThan(TURN_MS / 2 + 12);
     expect(min).toBe(0);
     expect(st.open).toBe(1);
+  });
+  it("turns right round through the side between, never straight from one profile to the other", () => {
+    for (const [from, to, by] of [
+      ["left", "right", "down"],
+      ["right", "left", "down"],
+      ["up", "down", "right"],
+    ] as const) {
+      const st: Turn = { ...fresh(), shown: from };
+      const seen: string[] = [];
+      let ms = 0;
+      for (; ms < 400 && !(st.shown === to && st.open === 1); ms += 8) {
+        stepTurn(st, to, 8);
+        if (seen.at(-1) !== st.shown) seen.push(st.shown);
+      }
+      expect(seen).toEqual([from, by, to]);
+      expect(ms).toBeLessThan(TURN_MS * 1.6);
+    }
   });
   it("is the same at 30 and 144 frames a second", () => {
     const a = fresh();

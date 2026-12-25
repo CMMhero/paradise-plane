@@ -11,10 +11,13 @@ import {
   type ObjectUse,
   type RoomObject,
   type Seat,
+  isPrivateSeat,
 } from "@plaza/contracts";
 import { lieShown, type FigureAnim, type RestSpot } from "./figure-anim";
 import { restPose } from "./figure-draw";
-import { drawResting } from "./figure-rest";
+import { drawResting, drawSwings } from "./figure-rest";
+import { drawSeatSprings } from "./prop-seats";
+import { besideSeat } from "./seat-way";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
 import { drawReception } from "./reception-draw";
@@ -22,6 +25,7 @@ import { drawVehicles } from "./vehicles-draw";
 import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
 import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
+import { shownAct } from "./act";
 import { cupShown } from "./drink-hand";
 import { drawGates } from "./world-machines";
 import { objectHandler } from "./world-objects";
@@ -41,7 +45,7 @@ const R = AVATAR_RADIUS;
 export function seatPose(seat: Pick<Seat, "kind"> | null | undefined): "sit" | "lie" | "stand" | null {
   if (!seat) return null;
   if (seat.kind === "bed" || seat.kind === "hammock") return "lie";
-  return seat.kind === "podium" ? "stand" : "sit";
+  return seat.kind === "podium" || isPrivateSeat(seat) ? "stand" : "sit";
 }
 
 const seatOfPerson = (room: LobbyRoomDef, person: LobbyPerson): Seat | null =>
@@ -135,7 +139,8 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
     case "terminal":
       if (Math.floor(t / 500) % 2 === 0) {
         ctx.fillStyle = "#3fb68b";
-        ctx.fillRect(x + 8, y + 26, 6, 3);
+        // The cursor after the last line on its screen, whatever the stand's size.
+        ctx.fillRect(x + w * 0.72, y + h * 0.33, 4, 3);
       }
       return;
     case "lift": {
@@ -155,6 +160,17 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
     case "shelf":
       return;
   }
+}
+
+/** Whether an object has parts drawn every frame (`drawLiveParts`): its silhouette can change. */
+export const hasLiveParts = (object: RoomObject): boolean =>
+  object.kind === "camera" || objectHandler(object)?.draw !== undefined;
+
+/** The parts of an object that are drawn every frame, by themselves: with its still art, all of it (thing-outline.ts). */
+export function drawLiveParts(ctx: CanvasRenderingContext2D, object: RoomObject, now: number, still: boolean): void {
+  if (object.kind === "camera" && object.bind !== "cctv-wall")
+    drawCamera(ctx, object.x + object.w / 2, object.y + 2, now, still);
+  objectHandler(object)?.draw?.(ctx, object, now);
 }
 
 const CULL_MARGIN = 140;
@@ -178,6 +194,9 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawGates(ctx, scene.room, feet, scene.now, seen);
   // The garden's mini golf: flags, the windmill, everyone's balls and your aim (minigolf-draw.ts).
   drawMinigolf(ctx, scene.room, scene.now);
+  // What someone just got out of: a hammock still swinging, a cushion coming back up.
+  drawSwings(ctx, scene.now);
+  drawSeatSprings(ctx, scene.room, scene.now);
   // Objects well outside the camera are skipped (the margin covers glows and light that spill out).
   for (const object of scene.room.objects) {
     if (!boxInView(seen, object, TIGHT.has(object.kind) || object.bind === "fishtank" ? TIGHT_MARGIN : CULL_MARGIN))
@@ -193,7 +212,15 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
 export function restSpotOf(room: LobbyRoomDef, person: LobbyPerson): RestSpot | null {
   const seat = seatOfPerson(room, person);
   if (!seat || seatPose(seat) !== "lie") return null;
-  return { x: seat.x, y: seat.y, kind: seat.kind === "hammock" ? "hammock" : "bed", index: room.seats.indexOf(seat) };
+  const out = besideSeat(room, seat);
+  const hammock = seat.kind === "hammock";
+  return {
+    x: seat.x,
+    y: seat.y,
+    kind: hammock ? "hammock" : "bed",
+    index: room.seats.indexOf(seat),
+    side: Math.sign(hammock ? out.y - seat.y : out.x - seat.x) || 1,
+  };
 }
 
 /**
@@ -201,8 +228,14 @@ export function restSpotOf(room: LobbyRoomDef, person: LobbyPerson): RestSpot | 
  * animation layer's `anim`). Returns false (and draws nothing) for anyone up and about, so the
  * caller draws them as usual. Without `anim`, someone on a bed is drawn fully lying down.
  */
-export function drawLying(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson, anim?: FigureAnim): boolean {
-  if (anim) return drawResting(ctx, scene, drawn, anim);
+export function drawLying(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  drawn: DrawPerson,
+  anim?: FigureAnim,
+  lean = 0,
+): boolean {
+  if (anim) return drawResting(ctx, scene, drawn, anim, lean);
   const rest = restSpotOf(scene.room, drawn.entry.person);
   if (!rest) return false;
   return drawResting(ctx, scene, drawn, { lie: 1, rest, pose: restPose(), x: rest.x, y: rest.y });
@@ -219,9 +252,10 @@ export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
  */
 export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
   const status = drawn.entry.person.status;
+  // Food is in the hand and the mouth (act-food.ts).
+  if (!isPresenting(drawn.entry.person.sub) && shownAct(drawn.entry.person.sub, scene.now)?.startsWith("eat:")) return;
   // A cup poured by the machines is in the hand itself (drink-hand.ts), once it is poured.
-  if (status?.drink && !isPresenting(drawn.entry.person.sub) && cupShown(drawn.entry.person.sub, status, scene.now))
-    return;
+  if (status && !isPresenting(drawn.entry.person.sub) && cupShown(drawn.entry.person.sub, status, scene.now)) return;
   // On a machine or at a table the body says it (stations.ts); a glyph would only cover the hands.
   const live = status && !drawn.station && Date.parse(status.until) > scene.now ? status : null;
   const sub = drawn.entry.person.sub;

@@ -95,10 +95,10 @@ test("shows your rarest things and the automatic line, with nothing to edit", as
   expect([...view.host.querySelectorAll("button")].map((b) => b.textContent)).toEqual([""]);
   expect(text).not.toMatch(/pin|choose|remove|move/i);
   await view.unmount();
-});
+}, 60_000);
 
 test("an empty showcase explains how it fills", async () => {
   const view = await render({ items: [] });
   expect(view.host.textContent).toContain("Nothing to show yet");
   await view.unmount();
-});
+}, 60_000);

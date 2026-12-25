@@ -42,6 +42,14 @@ export const setLight = (next: FrameLight | null): void => {
   light = next;
 };
 
+const NO_LAMPS: readonly Lamp[] = [];
+/** The room's lamps this frame, and how much sun falls on (x, y), 0..1 (what is near them cares: a snowman, a bat). */
+export const lampsNow = (): readonly Lamp[] => light?.lamps ?? NO_LAMPS;
+export const sunnyAt = (x: number, y: number): number =>
+  !light || light.sunLevel <= 0
+    ? 0
+    : (light.outdoor ? 1 : sunAt(light.panes, light.floor, light.sun, x, y)) * light.sunLevel;
+
 /** The cool ink all shadows share. */
 const INK = "30,20,58";
 const DOT_PX = 64;

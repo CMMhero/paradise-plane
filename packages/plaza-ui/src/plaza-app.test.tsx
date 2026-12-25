@@ -37,8 +37,9 @@ beforeAll(() => {
 // The first import of the whole package takes a few seconds; keep it out of the test timeouts.
 beforeAll(async () => {
   await Promise.all([import("react-dom/client"), import("react-router"), import("./index")]);
-  // The pages are a chunk of their own (plaza-routes.tsx).
-  await (await import("./plaza-routes")).loadPages();
+  // The pages, the Collection and the lobby are chunks of their own (plaza-routes.tsx, plaza-app.tsx).
+  const routes = await import("./plaza-routes");
+  await Promise.all([routes.loadPages(), routes.loadCollection(), import("./features/lobby")]);
 }, 60_000);
 afterAll(() => window.close());
 

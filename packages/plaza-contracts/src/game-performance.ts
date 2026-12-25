@@ -1,5 +1,4 @@
 import { PART_ROUND_POINTS, PART_ROUNDS, type GameId } from "./games.ts";
-import { RACK_RUN_KNOCK_S } from "./rack-run.ts";
 import { GAME_LOSS_XP, GAME_WIN_XP_MAX } from "./xp.ts";
 
 /**
@@ -64,18 +63,16 @@ export const whatsThatPartPay = (points: number): GamePay => ({
   why: `${points} of ${PART_ROUNDS * PART_ROUND_POINTS} points`,
 });
 
-/** Rack Run, by mistakes, then seconds over par (a knock adds five): 0 pays 6 at par, else 5; 1 pays 4 or 3; 2 pays 2. */
-export const rackRunPay = (mistakes: number, seconds: number, knocks: number, par: number): GamePay => {
-  const quick = rackRunOver(seconds, knocks, par) === 0;
+/** Rack Run, by mistakes, then par (2.48): 0 pays 6 at par, else 5; 1 pays 5 or 4; 2 pays 4 or 3; 3 or more pay 2. */
+export const rackRunPay = (mistakes: number, seconds: number, par: number): GamePay => {
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return {
-    worth: mistakes >= 2 ? 2 : (mistakes === 0 ? 5 : 3) + (quick ? 1 : 0),
-    why: `${mistakes === 0 ? "No mistakes" : plural(mistakes, "mistake")}${knocks ? `, ${plural(knocks, "knock")}` : ""} in ${clock}`,
+    worth: mistakes >= 3 ? 2 : 5 - mistakes + (rackRunOver(seconds, par) === 0 ? 1 : 0),
+    why: `${mistakes === 0 ? "No mistakes" : plural(mistakes, "mistake")} in ${clock}`,
   };
 };
-/** Seconds over par, knocks included. */
-export const rackRunOver = (seconds: number, knocks: number, par: number) =>
-  Math.max(0, seconds + knocks * RACK_RUN_KNOCK_S - par);
+/** Seconds over par. */
+export const rackRunOver = (seconds: number, par: number) => Math.max(0, seconds - par);
 
 export const LOSS_PAY: GamePay = { worth: GAME_LOSS_XP, why: "Finished without a win" };
 
@@ -103,7 +100,7 @@ export const GAME_PAY_RULE: Record<GameId, string> = {
   "spec-match": "6 XP in two tries or fewer, one less per extra try, 2 XP on the sixth.",
   "fitting-fit": `6 XP with no mistakes in ${FITTING_FIT_QUICK_S} seconds, 5 if slower, 3 or 4 with one mistake, 2 with two.`,
   "rack-run":
-    "6 XP with no mistakes at or under par, 5 if slower, 3 or 4 with one mistake, 2 with two. A knock adds 5 seconds.",
+    "6 XP with no mistakes at or under par, one less for each of the first two mistakes and one less if slower, else 2.",
   "whats-that-part": "6 XP from 18 points of 20, one less for every 2 points, 2 XP at 10.",
   "pipe-sort": `6 XP with no mistakes in ${PIPE_SORT_QUICK_S} seconds, 5 if slower, 3 or 4 with one mistake, 2 with two.`,
 };

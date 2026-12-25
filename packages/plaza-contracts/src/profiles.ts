@@ -4,6 +4,7 @@ import { BENTO_ROWS_MAX } from "./profile-bento.ts";
 import { DEFAULT_PROFILE_THEME, hueColours, ProfileTheme } from "./profile-theme.ts";
 import { FlangeClass, PinnedBadge } from "./public.ts";
 import { OrgLevel } from "./space-api.ts";
+import { ProfileWrapped } from "./wrapped.ts";
 
 /**
  * Profiles (module M9). Every active member has a profile page, public by default at
@@ -617,6 +618,11 @@ const ProfileFace = z.object({
    * the server has cached. A host missing here shows the generic link icon.
    */
   link_icons: z.record(z.string(), z.string()),
+  /**
+   * The Wrapped roles this viewer may see. Missing: none, hidden by the owner, or an older server. A role this
+   * build does not know drops the roles, never the profile.
+   */
+  wrapped: ProfileWrapped.optional().catch(undefined),
 });
 
 /**

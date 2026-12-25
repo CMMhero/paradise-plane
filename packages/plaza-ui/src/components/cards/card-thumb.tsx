@@ -26,7 +26,7 @@ export function CardThumb({
       data-finish={finish}
       style={{ "--tcg-rc": RARITY_INFO[card.rarity].color } as CSSProperties}
     >
-      <TcgCard card={card} finish={finish} interactive={false} tilt={0} />
+      <TcgCard card={card} finish={finish} interactive={false} tilt={0} artWidth={120} />
     </span>
   );
 }

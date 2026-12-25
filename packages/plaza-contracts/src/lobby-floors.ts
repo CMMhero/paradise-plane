@@ -30,7 +30,7 @@ const FLOOR_INFO: Readonly<Record<LobbyFloorId, Omit<LobbyFloor, "id">>> = {
   ground: {
     name: "Ground floor",
     short: "G",
-    blurb: "The reception lobby, the warehouse, the garage yard and the archive.",
+    blurb: "The reception lobby, the warehouse, the garage yard, the archive and the restrooms.",
     landing: "hallway",
   },
   l1: {
@@ -65,6 +65,8 @@ export const ROOM_FLOOR: Readonly<Record<LobbyRoomId, LobbyFloorId>> = {
   warehouse: "ground",
   garage: "ground",
   archive: "ground",
+  "restroom-men": "ground",
+  "restroom-women": "ground",
   office: "l1",
   meeting: "l1",
   training: "l1",

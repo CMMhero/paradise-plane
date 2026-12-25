@@ -411,8 +411,12 @@ export function itemDue(now = Date.now()): boolean {
   return !rig?.press || (toyOf(rig.item).due?.(rig, rig.state, now) ?? now >= rig.until);
 }
 
+/** Who plays on a preview stage (look-stage.tsx), out of any room: no sound, and no words over a real room. */
+export const STAGE_SUB = "look-stage";
+
 /** Yours is full loud; someone else's is quieter, and gone across a big room. */
 function loudness(sub: string, at: Point): number {
+  if (sub === STAGE_SUB) return 0;
   const frame = playFrame();
   if (!frame || frame.you === sub) return 1;
   if (!frame.self) return 0;
@@ -648,7 +652,7 @@ export function itemFrame(f: HeldFrame): Rig | null {
   const word = rig.word;
   if (word && (f.reduced || rig.since >= word.at)) {
     rig.word = null;
-    say(word.text, overHead(rig), word.ms, f.now);
+    if (f.sub !== STAGE_SUB) say(word.text, overHead(rig), word.ms, f.now);
   }
   return rig;
 }

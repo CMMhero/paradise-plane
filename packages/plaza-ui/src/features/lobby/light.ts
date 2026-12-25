@@ -202,6 +202,10 @@ const HEIGHTS: Readonly<Record<string, number>> = {
   filter: 74,
   facescan: 58,
   fingerprint: 0,
+  // Whole bays: their posts and cars throw their own.
+  evcharger: 0,
+  carwash: 0,
+  carlift: 0,
   espresso: 18,
   coffee: 18,
   microwave: 16,
@@ -255,6 +259,10 @@ const HEIGHTS: Readonly<Record<string, number>> = {
   wudhu: 34,
   // Flat on the floor, or drawn live over a big plan of floor: no block of shade.
   compactor: 0,
+  sink: 0,
+  stalldoor: 0,
+  urinal: 0,
+  bathduck: 0,
   minigolf: 0,
   rccar: 0,
   reception: 0,
@@ -275,6 +283,8 @@ const SEAT_HEIGHTS: Readonly<Record<Seat["kind"], number>> = {
   bed: 14,
   hammock: 16,
   podium: 34,
+  stall: 0,
+  urinal: 0,
 };
 
 /** How tall a thing with no height of its own stands: most of what is drawn of it is its front. */

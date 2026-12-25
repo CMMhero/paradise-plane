@@ -4,14 +4,14 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("./fonts/barlow-condensed-700.ttf") format("truetype");
+  src: url("./fonts/barlow-condensed-700.woff2") format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url("./fonts/barlow-condensed-800.ttf") format("truetype");
+  src: url("./fonts/barlow-condensed-800.woff2") format("woff2");
 }
 
 /* Ported from docs/design/cards-preview.html. Every class carries the tcg- prefix so nothing leaks into Space. */
@@ -67,6 +67,12 @@
 }
 .tcg-back {
   transform: rotateY(180deg);
+}
+/* Face down, the face is not painted at all (some browsers lose `backface-visibility`). Turning down hides it only
+   once the back has come round; turning up shows it at once. */
+.tcg-down .tcg-front {
+  visibility: hidden;
+  transition: visibility 0s 0.35s;
 }
 
 /* rarity border */
@@ -664,58 +670,6 @@
 }
 
 /* card back: the Paradise Perkasa mark */
-.tcg-back {
-  background:
-    radial-gradient(circle at 50% 46%, rgba(224, 53, 43, 0.35), transparent 55%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 2cqw, transparent 2cqw 4cqw),
-    linear-gradient(160deg, #2b1d18, #160f0c);
-  border: 3.4cqw solid #e0352b;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5cqw;
-}
-.tcg-back::before {
-  content: "";
-  position: absolute;
-  inset: 2.4cqw;
-  border: 0.5cqw solid rgba(255, 255, 255, 0.18);
-  border-radius: 2.4cqw;
-}
-.tcg-back-emb {
-  width: 48cqw;
-  aspect-ratio: 1;
-  border-radius: 9cqw;
-  display: grid;
-  place-items: center;
-  background: #fffaf5;
-  box-shadow:
-    0 0 0 1.2cqw rgba(224, 53, 43, 0.35),
-    0 3cqw 8cqw rgba(0, 0, 0, 0.5),
-    inset 0 -1cqw 0 rgba(0, 0, 0, 0.08);
-}
-.tcg-back-emb svg {
-  width: 70%;
-  height: auto;
-}
-.tcg-back-word {
-  text-align: center;
-  color: #fff;
-  font: 800 6.4cqw/1 var(--tcg-jak);
-  letter-spacing: 0.14em;
-}
-.tcg-back-word small {
-  display: block;
-  margin-top: 2cqw;
-  font: 700 3cqw/1 var(--tcg-jak);
-  letter-spacing: 0.32em;
-  color: #f3b4ab;
-}
-.tcg-back .tcg-glare {
-  mix-blend-mode: soft-light;
-}
-
 /* fonts: Space loads Plus Jakarta Sans and Inter; Barlow Condensed comes from the @font-face above. The card also sets them itself: the inspector portals it outside .tcg-root. */
 .tcg-root,
 .tcg-card {

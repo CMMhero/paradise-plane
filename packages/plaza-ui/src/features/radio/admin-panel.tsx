@@ -7,11 +7,13 @@ import {
   type RadioSnapshot,
   type StationPatch,
 } from "@plaza/contracts";
-import { ChevronDown, ChevronRight, Power, Trash2 } from "lucide-react";
+import { Power, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { FoldSection } from "../../components/ui/fold-section";
 import { Input } from "../../components/ui/input";
+import { LoadingBlocks } from "../../components/ui/load-state";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
@@ -375,7 +377,7 @@ function PresetsTab() {
         </div>
       </form>
       {presets.isLoading ? (
-        <p className="text-14 text-secondary">Loading…</p>
+        <LoadingBlocks />
       ) : presets.data && presets.data.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {[...presets.data]
@@ -528,48 +530,30 @@ function AuditTab({ station }: { station: string }) {
 
 /** Admins only. Collapsed by default so nothing loads until it is opened. */
 export function AdminPanel({ snapshot }: { snapshot: RadioSnapshot }) {
-  const [open, setOpen] = useState(false);
-  const bodyId = useId();
-  const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5">
-      <h2 id={`${bodyId}-heading`} className="text-16 font-semibold">
-        <Button
-          type="button"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
-          className="h-auto gap-1.5 rounded-md p-0 text-16 font-semibold hover:bg-transparent"
-        >
-          <Chevron className="size-4" aria-hidden />
-          Radio admin
-        </Button>
-      </h2>
-      <div id={bodyId} hidden={!open}>
-        {open && (
-          <Tabs defaultValue="station">
-            <TabsList>
-              <TabsTrigger value="station">Station</TabsTrigger>
-              <TabsTrigger value="presets">Stations</TabsTrigger>
-              <TabsTrigger value="bans">Bans</TabsTrigger>
-              <TabsTrigger value="audit">Audit log</TabsTrigger>
-            </TabsList>
-            <TabsContent value="station">
-              <StationTab snapshot={snapshot} />
-            </TabsContent>
-            <TabsContent value="presets">
-              <PresetsTab />
-            </TabsContent>
-            <TabsContent value="bans">
-              <BansTab />
-            </TabsContent>
-            <TabsContent value="audit">
-              <AuditTab station={snapshot.station.id} />
-            </TabsContent>
-          </Tabs>
-        )}
-      </div>
-    </section>
+    <FoldSection heading="Radio admin">
+      {() => (
+        <Tabs defaultValue="station">
+          <TabsList>
+            <TabsTrigger value="station">Station</TabsTrigger>
+            <TabsTrigger value="presets">Stations</TabsTrigger>
+            <TabsTrigger value="bans">Bans</TabsTrigger>
+            <TabsTrigger value="audit">Audit log</TabsTrigger>
+          </TabsList>
+          <TabsContent value="station">
+            <StationTab snapshot={snapshot} />
+          </TabsContent>
+          <TabsContent value="presets">
+            <PresetsTab />
+          </TabsContent>
+          <TabsContent value="bans">
+            <BansTab />
+          </TabsContent>
+          <TabsContent value="audit">
+            <AuditTab station={snapshot.station.id} />
+          </TabsContent>
+        </Tabs>
+      )}
+    </FoldSection>
   );
 }

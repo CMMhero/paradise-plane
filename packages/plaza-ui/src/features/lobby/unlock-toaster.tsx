@@ -5,6 +5,7 @@ import { TOAST_ROOT_CLASS, ToastStackViewport } from "../../components/ui/toast-
 import { useEffect, useRef, useState } from "react";
 import { ItemPreview } from "../../pages/collection/item-preview";
 import { partLabel } from "./avatar-parts";
+import { rulesJustChanged } from "../../lib/rules-changed";
 import { fetchLobbyMe } from "./lobby-api";
 import { LOBBY_ME_KEY } from "./use-lobby";
 
@@ -66,20 +67,22 @@ export function firstUnlock(from: number, to: number): string | null {
 export function UnlockToaster() {
   const query = useQuery({ queryKey: LOBBY_ME_KEY, queryFn: fetchLobbyMe, refetchInterval: 5 * 60_000 });
   const level = query.data?.unlocks?.level;
+  const since = query.data?.unlocks?.rules_since;
   const seen = useRef<number | null>(null);
   const [toasts, setToasts] = useState<Shown[]>([]);
 
   useEffect(() => {
     if (level === undefined) return;
+    const quiet = rulesJustChanged(since, "plaza.unlock-rules");
     seen.current ??= readSeen();
     const before = seen.current;
     if (before !== null && level <= before) return;
     seen.current = level;
     writeSeen(level);
-    if (before === null) return;
+    if (before === null || quiet) return;
     const text = unlockToastText(before, level);
     if (text) setToasts((current) => [...current, { level, text, look: firstUnlock(before, level) }]);
-  }, [level]);
+  }, [level, since]);
 
   return (
     <Toast.Provider swipeDirection="right" duration={9000}>

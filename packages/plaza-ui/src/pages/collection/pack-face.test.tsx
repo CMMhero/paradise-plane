@@ -33,15 +33,13 @@ describe("pack designs", () => {
       expect(html).not.toContain("Pull rates (every card)");
       expect(html).toContain('data-testid="pack-rates"');
       expect(html).toContain('aria-label="Pull rates"');
-      expect(html).toContain(`${PACK_SPECS[kind].size} CARDS PER PACK`);
-      expect(html).toContain("tcg-pk-crest");
+      expect(html).toContain(`${PACK_SPECS[kind].size} cards`);
     },
   );
 
-  test("a note replaces the foot line", () => {
+  test("a note stands over the pack, and the wrapper keeps only name, tier and count", () => {
     const html = sealed("deluxe", "Level 10");
     expect(html).toContain("Level 10");
-    expect(html).not.toContain(PACK_FACE.deluxe.foot);
   });
 
   test("a sealed pack can be opened instantly, without the show", () => {
@@ -83,9 +81,9 @@ describe("pack designs", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain('data-category="flanges"');
-    expect(html).toContain("GOLD · FLANGES");
-    expect(html).toContain("FLANGES ONLY");
-    expect(html).toContain("12 CARDS PER PACK");
+    expect(html).toContain(">FLANGES</b>");
+    expect(html).toContain(">GOLD</em>");
+    expect(html).toContain("L · 12 cards");
     const mini = renderToStaticMarkup(<PackMini kind="deluxe" category="flanges" />);
     expect(mini).toContain("FLANGES");
     expect(mini).toContain("L · 12 cards");

@@ -8,6 +8,8 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { useCardsMe } from "../../lib/cards-api";
 import { cn } from "../../lib/utils";
+import { cardFacts } from "./item-facts";
+import { TipArea, tipKey } from "./item-tip";
 import { CARD_PAGE, CARD_SORTS, cardRows, searchRows, sortRows, type CardSort } from "./held-card-list";
 
 /**
@@ -157,46 +159,54 @@ export function CardsSection({
           {list.length === 0 ? (
             <p className="text-13 text-secondary">No card matches “{deferred.trim()}”.</p>
           ) : (
-            <ul
-              className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2"
-              data-testid="inventory-card-list"
+            <TipArea
+              factsOf={(key) => {
+                const row = rows.find((one) => one.key === key);
+                return row ? cardFacts(row.card, FINISH_WORD[row.finish], new Date(row.at).toISOString()) : null;
+              }}
             >
-              {list.slice(0, shown).map((row) => {
-                const on = holding === row.key;
-                return (
-                  <li
-                    key={row.key}
-                    data-card-tile={row.key}
-                    className="[content-visibility:auto] [contain-intrinsic-size:auto_9.5rem]"
-                  >
-                    <Button
-                      variant="ghost"
-                      className={cn(
-                        "h-auto w-full flex-col items-stretch gap-1 rounded-lg p-1.5 text-left whitespace-normal",
-                        on && "bg-accent-subtle ring-2 ring-accent-strong",
-                      )}
-                      aria-pressed={on}
-                      aria-label={`${on ? "Put away" : "Hold"} ${row.card.name}, ${RARITY_INFO[row.card.rarity].label}, ${FINISH_WORD[row.finish]}`}
-                      disabled={busy}
-                      onClick={() => onHold(on ? null : { id: row.card.id, finish: row.finish })}
+              <ul
+                className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2"
+                data-testid="inventory-card-list"
+              >
+                {list.slice(0, shown).map((row) => {
+                  const on = holding === row.key;
+                  return (
+                    <li
+                      key={row.key}
+                      data-card-tile={row.key}
+                      {...tipKey(row.key)}
+                      className="[content-visibility:auto] [contain-intrinsic-size:auto_9.5rem]"
                     >
-                      <CardThumb card={row.card} finish={row.finish} className="w-full" />
-                      <span className="truncate text-12 font-medium text-primary">{row.card.name}</span>
-                      <span className="flex items-center gap-1 text-11 text-secondary">
-                        <span
-                          aria-hidden
-                          className="size-1.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: RARITY_INFO[row.card.rarity].color }}
-                        />
-                        <span className="truncate">{FINISH_WORD[row.finish]}</span>
-                        {row.count > 1 && <span className="ml-auto shrink-0">×{row.count}</span>}
-                      </span>
-                    </Button>
-                  </li>
-                );
-              })}
-              {more && <li ref={end} aria-hidden className="col-span-full h-1" />}
-            </ul>
+                      <Button
+                        variant="ghost"
+                        className={cn(
+                          "h-auto w-full flex-col items-stretch gap-1 rounded-lg p-1.5 text-left whitespace-normal",
+                          on && "bg-accent-subtle ring-2 ring-accent-strong",
+                        )}
+                        aria-pressed={on}
+                        aria-label={`${on ? "Put away" : "Hold"} ${row.card.name}, ${RARITY_INFO[row.card.rarity].label}, ${FINISH_WORD[row.finish]}`}
+                        disabled={busy}
+                        onClick={() => onHold(on ? null : { id: row.card.id, finish: row.finish })}
+                      >
+                        <CardThumb card={row.card} finish={row.finish} className="w-full" />
+                        <span className="truncate text-12 font-medium text-primary">{row.card.name}</span>
+                        <span className="flex items-center gap-1 text-11 text-secondary">
+                          <span
+                            aria-hidden
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: RARITY_INFO[row.card.rarity].color }}
+                          />
+                          <span className="truncate">{FINISH_WORD[row.finish]}</span>
+                          {row.count > 1 && <span className="ml-auto shrink-0">×{row.count}</span>}
+                        </span>
+                      </Button>
+                    </li>
+                  );
+                })}
+                {more && <li ref={end} aria-hidden className="col-span-full h-1" />}
+              </ul>
+            </TipArea>
           )}
         </div>
       )}

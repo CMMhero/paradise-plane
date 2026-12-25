@@ -1,0 +1,4 @@
+/* A border, a name style or a frame holds its breath on a tile until the mouse or the keyboard is on it. */
+[data-preview][data-still] :is(*, ::before, ::after) {
+  animation-play-state: paused !important;
+}

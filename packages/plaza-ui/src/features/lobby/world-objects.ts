@@ -23,8 +23,11 @@ import { registerRoomHandlers } from "./world-handlers-rooms";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
 import { registerPropHandlers } from "./world-props";
 import { registerOfficeKitHandlers } from "./world-office-kit";
+import { registerFridge } from "./world-fridge";
 import { registerMachineHandlers } from "./world-machines";
+import { registerGarageHandlers } from "./garage-bays";
 import { registerMushollaHandlers } from "./world-musholla";
+import { registerRestroomHandlers } from "./world-restroom";
 
 /**
  * What using a room object does in the browser, and the registry later features plug into.
@@ -175,5 +178,10 @@ registerAnnexHandlers(registerObjectHandler);
 registerOfficeKitHandlers(registerObjectHandler);
 // The musholla (world-musholla.ts).
 registerMushollaHandlers(registerObjectHandler);
+// The restrooms (world-restroom.ts).
+registerRestroomHandlers(registerObjectHandler);
 // The readers, the water filter and the espresso machine (world-machines.ts).
 registerMachineHandlers(registerObjectHandler);
+registerFridge(registerObjectHandler);
+// The garage's charger, wash bay and car lift (garage-bays.ts).
+registerGarageHandlers(registerObjectHandler);

@@ -1,7 +1,8 @@
 import { roomById, type ShowcaseItem } from "@plaza/contracts";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import type { DrawPerson, Scene } from "./lobby-draw";
-import { chipRadius, chipSpot, drawShowcase, resetShowcaseDraw, toneColour } from "./showcase-draw";
+import { chipRadius, chipSpot, drawShowcase, resetShowcaseDraw } from "./showcase-draw";
+import { toneColour } from "./tone-colour";
 
 function fakeContext() {
   const calls = { arcs: 0, texts: [] as string[], rects: 0 };

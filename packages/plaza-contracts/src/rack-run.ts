@@ -8,10 +8,9 @@ import { z } from "zod";
  * (`apps/server/src/modules/games/rack-run/`). Lengths are in floor units, 34 to a metre.
  */
 
-export const RACK_RUN_MAX_MISTAKES = 3;
-/** A knock (hitting a rack, a wall or a pallet at speed) counts as this many seconds. */
-export const RACK_RUN_KNOCK_S = 5;
-export const RACK_RUN_MAX_KNOCKS = 99;
+/** This many wrong places end the shift. A shift begun before 2.48 keeps the 3 it started with. */
+export const RACK_RUN_MISTAKES = 5;
+export const RACK_RUN_OLD_MISTAKES = 3;
 export const RACK_RUN_LEVELS = 3;
 
 export const RackRunKind = z.enum(["flange", "elbow", "tee", "cap", "valve", "pipe"]);
@@ -27,6 +26,8 @@ const goods = {
   grade: z.string(),
   size: z.string(),
   rating: z.string(),
+  /** The card picture of this very product (`static/cards`), when there is one. Not kept with the puzzle. */
+  art: z.string().nullish(),
 };
 export const RackRunGoods = z.object(goods);
 export type RackRunGoods = z.infer<typeof RackRunGoods>;
@@ -42,31 +43,31 @@ export type RackRunLesson = z.infer<typeof RackRunLesson>;
 /** `hint` shows the moment a move is wrong, `why` on the end screen. */
 export const RACK_RUN_LESSONS: Record<RackRunLesson, { hint: string; why: string }> = {
   hold: {
-    hint: "Check for a HOLD tag. Only held goods go to Quality.",
+    hint: "Only goods with a HOLD tag go to Quality, and they all do.",
     why: "Goods on hold wait in the quality area until inspection releases them, so nobody ships them by accident.",
   },
   long: {
-    hint: "Only long goods go on the cantilever, and they all do.",
+    hint: "Only pipe goes on rack E, the cantilever.",
     why: "Pipe lies on cantilever arms: it is held along its length, stays straight and comes out from the front.",
   },
   zone: {
-    hint: "Wrong rack. Read the rack signs again.",
+    hint: "Wrong rack. Its sign says other goods.",
     why: "Stainless stays apart from carbon steel, because iron dust from carbon steel makes stainless rust. One kind of goods per rack also stops mix-ups.",
   },
   bay: {
-    hint: "Right rack, wrong bay. Bays go by size.",
+    hint: "Right rack, wrong bay. Match the size.",
     why: "Bays run in size order, so a picker walks straight to the size on the order.",
   },
   level: {
-    hint: "Right bay, wrong level. Check the weight.",
+    hint: "Right bay, wrong level. Match the weight.",
     why: "Heavy goods go low: the rack stays stable, the upper beams are not overloaded and the truck does not tip.",
   },
   fifo: {
-    hint: "There is an older lot. First in, first out.",
+    hint: "The other lot is older. First in, first out.",
     why: "First in, first out: the oldest lot ships first, so stock and its certificates do not get old on the shelf.",
   },
   order: {
-    hint: "Goods on an order go to an OUT lane, and nothing else does.",
+    hint: "Only ordered goods go to an OUT lane.",
     why: "Ordered goods wait in the OUT lane for the truck. Anything else there gets shipped by mistake.",
   },
 };
@@ -110,13 +111,20 @@ export const rackRunShape = {
   limits: z.object({ heavy: z.int().positive(), light: z.int().positive() }),
   loads: z.array(RackRunLoad),
   stock: z.array(RackRunStock),
+  /** Only in a shift begun before 2.48, when the player drove: what was on the forks. */
   carrying: z.string().nullable(),
-  max_mistakes: z.literal(RACK_RUN_MAX_MISTAKES),
+  /** The jobs given to the truck and not done yet, in order. `from` is the bin of an ordered pallet, null at the dock. */
+  jobs: z.array(z.object({ load: z.string(), from: z.string().nullable(), bin: z.string() })).default([]),
+  /** Wrong places this shift allows. */
+  allowed: z.int().positive().default(RACK_RUN_OLD_MISTAKES),
+  /** For tabs from before 2.48, which accept no other number. `allowed` counts. */
+  max_mistakes: z.literal(RACK_RUN_OLD_MISTAKES),
   mistakes: z.array(z.object({ load: z.string(), bin: z.string(), why: RackRunLesson })),
+  /** Only in a shift begun before 2.48: hard hits, five seconds each. */
   knocks: z.int().nonnegative(),
-  /** Seconds a good run takes, driven in the best order. */
+  /** Seconds a good run takes, in the best order with time to think. */
   par: z.int().positive(),
-  /** The first pick-up. The clock runs from there to the last set-down. */
+  /** The first job given. The clock runs from there to the last set-down. */
   started_at: z.iso.datetime().nullable(),
   seconds: z.int().nonnegative().nullable(),
   /** After the play: the shortest order to do the loads in, and the seconds of extra driving in the order used. */
@@ -124,32 +132,33 @@ export const rackRunShape = {
 };
 
 /**
- * `pick` names an inbound load, or the `bin` to take an ordered pallet from. `knocks` is the total so
- * far, so a move sent twice counts once.
+ * `send` gives the truck a job and is judged at once: `from` is the bin an ordered pallet comes out of.
+ * `undo` takes a job back that the truck has not begun. `done` says the load stands in its place, `ago`
+ * milliseconds before it was sent (a slow line or a tab in the background costs no time).
  */
 export const RackRunMove = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("pick"), load: z.string().max(12) }),
-  z.object({ type: z.literal("take"), bin: z.string().max(12) }),
   z.object({
-    type: z.literal("place"),
+    type: z.literal("send"),
     load: z.string().max(12),
+    from: z.string().max(12).nullable(),
     bin: z.string().max(12),
-    knocks: z.int().min(0).max(RACK_RUN_MAX_KNOCKS),
   }),
+  z.object({ type: z.literal("undo"), load: z.string().max(12) }),
+  z.object({ type: z.literal("done"), load: z.string().max(12), ago: z.int().min(0).max(3_600_000) }),
 ]);
 export type RackRunMove = z.infer<typeof RackRunMove>;
 
 export const FLOOR_W = 1000;
 export const FLOOR_H = 640;
-/** The truck's top speed, floor units a second. The server's "that was too fast" check uses it. */
-export const TRUCK_SPEED = 170;
+/** The truck's top speed, floor units a second. */
+export const TRUCK_SPEED = 300;
 
 /** The middle of the front axle and the heading (0 is right, a quarter turn is down). */
 export type Pose = Point & { h: number };
 /** A box fixed to the truck: `cx` ahead of the front axle, half length and half width. */
 export type Box = { cx: number; hl: number; hw: number };
 
-export const TRUCK_BODY: Box = { cx: -20, hl: 34, hw: 20 };
+export const TRUCK_BODY: Box = { cx: -24, hl: 38, hw: 19.5 };
 /** Where the middle of a load sits on the forks. */
 export const FORK_REACH = 40;
 export const loadBox = (long: boolean): Box => ({ cx: FORK_REACH, hl: long ? 16 : 22, hw: long ? 62 : 22 });
@@ -183,19 +192,19 @@ const COLUMN = 22;
 /** The building's columns by the floor's `columns` number: at the block's ends and in the cross aisle's corners. */
 const COLUMN_SETS: readonly (readonly Point[])[] = [
   [],
-  [{ x: 236, y: 320 }],
-  [{ x: 784, y: 320 }],
+  [{ x: 250, y: 320 }],
+  [{ x: 770, y: 320 }],
   [
-    { x: 236, y: 320 },
-    { x: 784, y: 320 },
+    { x: 250, y: 320 },
+    { x: 770, y: 320 },
   ],
   [
-    { x: 236, y: 274 },
-    { x: 236, y: 366 },
+    { x: 250, y: 274 },
+    { x: 250, y: 366 },
   ],
   [
-    { x: 784, y: 274 },
-    { x: 236, y: 366 },
+    { x: 770, y: 274 },
+    { x: 250, y: 366 },
   ],
 ];
 export const COLUMN_SET_COUNT = COLUMN_SETS.length;
@@ -317,7 +326,7 @@ export const dockPose = ({ at, h }: { at: Point; h: number }, back = 0): Pose =>
 
 /** Where a shift starts: by the dock, facing the deliveries, clear of every column. */
 export const spawnPose = (floor: RackRunFloor): Pose => ({
-  x: floor.flip ? FLOOR_W - 150 : 150,
+  x: floor.flip ? FLOOR_W - 138 : 138,
   y: FLOOR_H / 2,
   h: floor.flip ? 0 : Math.PI,
 });

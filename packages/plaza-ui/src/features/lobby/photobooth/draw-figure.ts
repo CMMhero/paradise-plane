@@ -11,7 +11,6 @@ const NO_PHOTOS: PhotoCache = { get: () => null };
 
 export type PosedLook = {
   avatar: LobbyAvatar;
-  initials: string;
   /** A stable key (the person's sub) for the figure's own phase of breath and blink. */
   key: string;
   pose: PhotoPose;
@@ -47,7 +46,6 @@ export function drawPosedFigure(ctx: Ctx, look: PosedLook, now: number, shadow =
   ctx.translate(0, -posed.lift);
   drawFigure(ctx, {
     avatar: look.avatar,
-    initials: look.initials,
     photo: null,
     facing: "down",
     seated: posed.seated,

@@ -12,6 +12,9 @@ import {
   type RoomObject,
   type Seat,
   type LobbyFacing,
+  isPrivateSeat,
+  isStallSeat,
+  stallSeatId,
 } from "@plaza/contracts";
 import type { TrainOffer } from "./train-offer";
 
@@ -77,7 +80,7 @@ export type InteractTarget = Base &
     | { kind: "computer" }
     /** Seated at a desk with no timer running: start a focus block. */
     | { kind: "focus" }
-    /** The area you stand in has a Plaza feature to open (`area.link`). */
+    /** The area you stand in opens a Plaza page (`area.link`). */
     | { kind: "link"; path: string }
     /** Standing with an inventory item in hand: use it (world-items.ts). */
     | { kind: "item"; item: string }
@@ -93,7 +96,7 @@ export type CollectInput = {
   pos: Point;
   /** The seat you sit on, or null when you stand. Seated, the list is only about you: get up, plus the offers below. */
   seat: Seat | null;
-  /** The area under you; when it has a link, that is offered. */
+  /** The area under you, whose link is offered. */
   area?: RoomArea | null;
   /** Seated at a desk or the stage: what its computer is called ("Use the computer"), or null. */
   computer?: string | null;
@@ -110,6 +113,8 @@ export type CollectInput = {
   train?: TrainOffer | null;
   /** What using an object is called (`objectVerb` from world-objects.ts, which knows handler wording); the kind's verb by default. */
   verbOf?: (object: RoomObject) => string;
+  /** The door of the stall you are in, while someone waits for an answer to their knock. */
+  knocked?: RoomObject | null;
   /** You are on someone's back: getting off is all there is. */
   riding?: boolean;
 };
@@ -157,6 +162,21 @@ export function objectTarget(object: RoomObject, verbOf?: (object: RoomObject) =
 
 export function seatTarget(seat: Seat): InteractTarget {
   const lie = isRestSeat(seat);
+  if (isPrivateSeat(seat)) {
+    const verb = isStallSeat(seat) ? "Go in" : "Use the urinal";
+    return {
+      kind: "seat",
+      seat,
+      id: `seat:${seat.id}`,
+      label: verb,
+      verb,
+      emoji: "🚪",
+      pos: { x: seat.x, y: seat.y },
+      reach: { x: seat.x, y: seat.y },
+      hit: AVATAR_RADIUS,
+      priority: 2,
+    };
+  }
   return {
     kind: "seat",
     seat,
@@ -222,7 +242,7 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
   const finish = () => out.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (input.riding)
     return [{ kind: "hop-off", id: "hop-off", label: "Hop off", verb: "Hop off", emoji: "🎒", priority: 0, ...own }];
-  if (input.area?.link)
+  if (input.area)
     out.push({
       kind: "link",
       path: input.area.link.path,
@@ -239,12 +259,14 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
       kind: "stand",
       seat: seated,
       id: `stand:${seated.id}`,
-      label: lie ? "Wake up" : "Stand up",
-      verb: lie ? "Wake up" : "Stand up",
+      label: lie ? "Wake up" : isStallSeat(seated) ? "Come out" : isPrivateSeat(seated) ? "Done" : "Stand up",
+      verb: lie ? "Wake up" : isStallSeat(seated) ? "Come out" : isPrivateSeat(seated) ? "Done" : "Stand up",
       emoji: lie ? "🛏️" : "🧍",
       priority: 0,
       ...own,
     });
+    // Someone knocked: answering comes before coming out.
+    if (input.knocked) out.push({ ...objectTarget(input.knocked, () => "Say “Occupied”"), priority: -1, reach: pos });
     if (input.computer) out.push(computerTarget(input.computer, pos));
     if (input.focus)
       out.push({
@@ -292,6 +314,9 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
   }
 
   for (const object of room.objects) {
+    // A urinal and the door of a free stall are only the way in: their seats offer that.
+    if (object.bind === "urinal") continue;
+    if (object.bind === "stalldoor" && !taken.has(stallSeatId(object.id))) continue;
     const range = objectKind(object.kind).range;
     if (!inUseRange(object, pos) && dist(object.stand, pos) > range + OBJECT_PROMPT_EXTRA) continue;
     out.push(objectTarget(object, input.verbOf));
@@ -426,6 +451,9 @@ export function selectTarget(
   facing: LobbyFacing | null = null,
 ): string | null {
   if (targets.length === 0) return null;
+  // Someone waits for an answer: that comes before whatever was offered.
+  const urgent = targets.find((target) => target.priority < 0);
+  if (urgent) return urgent.id;
   const held = prev ? targets.find((target) => target.id === prev) : undefined;
   const best = nearest(targets, pos, facing);
   if (!held) return best?.id ?? null;

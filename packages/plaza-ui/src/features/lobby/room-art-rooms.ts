@@ -14,16 +14,10 @@ export { paintLobby };
 
 export const GROUND_PALETTES: Record<NewRoomId, Palette> = {
   garage: { floorA: "#a9aaa3", floorB: "#9fa09a", wall: "#8592a0", wallTrim: "#5b6671", window: "#cfe0ea" },
-  // Rubber mats: near black with a blue cast; a fresh mint wall.
-  gym: { floorA: "#33373e", floorB: "#2e3238", wall: "#7fc4b2", wallTrim: "#4f9282", window: "#dff3ee" },
-  // Speckled grey carpet and a white wall behind the glass.
-  meeting: { floorA: "#8e9298", floorB: "#868a90", wall: "#e9e7e2", wallTrim: "#b9b4aa", window: "#dcecf7" },
-};
-
-export const GROUND_FLOORS: Record<NewRoomId, "concrete" | "carpetTiles" | "carpet"> = {
-  garage: "concrete",
-  gym: "carpetTiles",
-  meeting: "carpet",
+  // Mid-grey rubber the dark machines read against; a fresh mint wall.
+  gym: { floorA: "#8d949b", floorB: "#858c93", wall: "#7fc4b2", wallTrim: "#4f9282", window: "#dff3ee" },
+  // Warm grey wool and blue-grey felt.
+  meeting: { floorA: "#a19c96", floorB: "#97928c", wall: "#7f8fa0", wallTrim: "#56636f", window: "#dcecf7" },
 };
 
 export const GROUND_GRADE: Partial<Record<NewRoomId, [string, number]>> = {

@@ -4,12 +4,10 @@ import {
   hash,
   mix,
   OVERHEAD,
-  partPoster,
   brickCourses,
   plankLayout,
   plankStaggers,
   PLANKS,
-  POSTER_SIZE,
   recordingPaint,
   rgba,
   shade,
@@ -17,8 +15,8 @@ import {
   solidOf,
   topLit,
   type PaintCall,
-  type PartPoster,
 } from "./room-art-kit";
+import { cutawayPrint, type Cutaway } from "./prop-walls";
 
 const record = (draw: (p: ReturnType<typeof recordingPaint>) => void) => {
   const calls: PaintCall[] = [];
@@ -26,22 +24,22 @@ const record = (draw: (p: ReturnType<typeof recordingPaint>) => void) => {
   return calls;
 };
 
-describe("partPoster", () => {
-  for (const kind of ["pipe", "flange", "fitting", "valve"] as const satisfies readonly PartPoster[]) {
+describe("cutawayPrint", () => {
+  for (const kind of ["pipe", "flange", "fitting", "valve"] as const satisfies readonly Cutaway[]) {
     test(`the ${kind} poster stays inside its frame and differs from the others`, () => {
-      const calls = record((p) => partPoster(p, kind, 100, 20));
+      const calls = record((p) => cutawayPrint(p, kind, { x: 100, y: 20, w: 56, h: 70 }));
       expect(calls.length).toBeGreaterThan(8);
       for (const { x, y, w, h } of calls) {
         expect(x).toBeGreaterThanOrEqual(100);
         expect(y).toBeGreaterThanOrEqual(20);
-        expect(x + w).toBeLessThanOrEqual(100 + POSTER_SIZE.w);
-        expect(y + h).toBeLessThanOrEqual(20 + POSTER_SIZE.h);
+        expect(x + w).toBeLessThanOrEqual(100 + 56);
+        expect(y + h).toBeLessThanOrEqual(20 + 70);
       }
     });
   }
   test("each part family draws its own picture", () => {
-    const shape = (kind: PartPoster) => JSON.stringify(record((p) => partPoster(p, kind, 0, 0)));
-    expect(new Set(["pipe", "flange", "fitting", "valve"].map((k) => shape(k as PartPoster))).size).toBe(4);
+    const shape = (kind: Cutaway) => JSON.stringify(record((p) => cutawayPrint(p, kind, { x: 0, y: 0, w: 56, h: 70 })));
+    expect(new Set(["pipe", "flange", "fitting", "valve"].map((k) => shape(k as Cutaway))).size).toBe(4);
   });
 });
 

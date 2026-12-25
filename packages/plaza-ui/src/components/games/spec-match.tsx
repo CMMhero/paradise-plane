@@ -15,6 +15,7 @@ import {
 import { ArrowDown, ArrowUp, Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Label } from "../ui/label";
+import { FoldSection } from "../ui/fold-section";
 import { TableScroll } from "../ui/table-scroll";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import "./minigames.css";
@@ -70,79 +71,80 @@ export function ClueKey() {
   const gradeOf = (family: string, form: string) =>
     Object.values(MATERIALS).find((m) => m.family === family && m.form === form)!.label;
   return (
-    <details className="rounded-xl bg-layer-1 p-4 text-13">
-      <summary className="cursor-pointer py-1 font-semibold">How to read the card</summary>
-      <div className="mt-3 flex flex-col gap-4">
-        <KeyTable
-          title="The job"
-          rows={(Object.keys(ITEMS) as (keyof typeof ITEMS)[]).map((item) => [
-            CLUE_PHRASES.item[item],
-            ITEMS[item].label,
-          ])}
-        />
-        <KeyTable
-          title="Pressure duty (flanges and valves)"
-          rows={(["cl150", "cl300", "cl600", "cl900", "cl1500", "cl2500"] as const).map((r) => [
-            CLUE_PHRASES.rating[r],
-            RATINGS[r].label,
-          ])}
-        />
-        <KeyTable
-          title="Small-bore forged fittings (up to NPS 1-1/2)"
-          rows={(["cl3000", "cl6000"] as const).map((r) => [CLUE_PHRASES.rating[r], RATINGS[r].label])}
-        />
-        <KeyTable
-          title="Wall (pipe and butt-weld fittings, NPS 2 and up for fittings)"
-          rows={[
-            ["Light wall", "SCH 10S (stainless)"],
-            ["Medium wall", "SCH 40, or SCH 40S for stainless"],
-            ["Heavy wall", "SCH 80, or SCH 80S for stainless"],
-            ["Very heavy wall", "SCH 160"],
-          ]}
-        />
-        <div className="flex flex-col gap-1.5">
-          <h3 className="font-semibold">Steel, by what the part is</h3>
-          <TableScroll label="Steel, by what the part is">
-            <table className="w-full min-w-[20rem] text-left text-12">
-              <thead className="text-secondary">
-                <tr>
-                  <th className="py-1 pr-2 font-medium">Steel</th>
-                  {forms.map((form) => (
-                    <th key={form} className="py-1 pr-2 font-medium">
-                      {formName[form]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(Object.keys(CLUE_PHRASES.family) as (keyof typeof CLUE_PHRASES.family)[]).map((family) => (
-                  <tr key={family}>
-                    <td className="py-1 pr-2">{CLUE_PHRASES.family[family]}</td>
+    <FoldSection heading="How to read the card">
+      {() => (
+        <div className="flex flex-col gap-4 text-13">
+          <KeyTable
+            title="The job"
+            rows={(Object.keys(ITEMS) as (keyof typeof ITEMS)[]).map((item) => [
+              CLUE_PHRASES.item[item],
+              ITEMS[item].label,
+            ])}
+          />
+          <KeyTable
+            title="Pressure duty (flanges and valves)"
+            rows={(["cl150", "cl300", "cl600", "cl900", "cl1500", "cl2500"] as const).map((r) => [
+              CLUE_PHRASES.rating[r],
+              RATINGS[r].label,
+            ])}
+          />
+          <KeyTable
+            title="Small-bore forged fittings (up to NPS 1-1/2)"
+            rows={(["cl3000", "cl6000"] as const).map((r) => [CLUE_PHRASES.rating[r], RATINGS[r].label])}
+          />
+          <KeyTable
+            title="Wall (pipe and butt-weld fittings, NPS 2 and up for fittings)"
+            rows={[
+              ["Light wall", "SCH 10S (stainless)"],
+              ["Medium wall", "SCH 40, or SCH 40S for stainless"],
+              ["Heavy wall", "SCH 80, or SCH 80S for stainless"],
+              ["Very heavy wall", "SCH 160"],
+            ]}
+          />
+          <div className="flex flex-col gap-1.5">
+            <h3 className="font-semibold">Steel, by what the part is</h3>
+            <TableScroll label="Steel, by what the part is">
+              <table className="w-full min-w-[20rem] text-left text-12">
+                <thead className="text-secondary">
+                  <tr>
+                    <th className="py-1 pr-2 font-medium">Steel</th>
                     {forms.map((form) => (
-                      <td key={form} className="py-1 pr-2 font-medium tabular-nums">
-                        {gradeOf(family, form)}
-                      </td>
+                      <th key={form} className="py-1 pr-2 font-medium">
+                        {formName[form]}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+                </thead>
+                <tbody>
+                  {(Object.keys(CLUE_PHRASES.family) as (keyof typeof CLUE_PHRASES.family)[]).map((family) => (
+                    <tr key={family}>
+                      <td className="py-1 pr-2">{CLUE_PHRASES.family[family]}</td>
+                      {forms.map((form) => (
+                        <td key={form} className="py-1 pr-2 font-medium tabular-nums">
+                          {gradeOf(family, form)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          </div>
+          <KeyTable
+            title="The joint"
+            rows={(Object.keys(CLUE_PHRASES.end) as (keyof typeof CLUE_PHRASES.end)[]).map((end) => [
+              CLUE_PHRASES.end[end],
+              valueLabel("end", end),
+            ])}
+          />
+          <p className="text-12 text-secondary">
+            Feedback: ✓ right. ≈ close: same family of item, the next size, the same kind of rating (the arrow says
+            which way), the same steel in another form, or the same kind of joint. ✕ wrong. Arrows on size and rating
+            point to the answer.
+          </p>
         </div>
-        <KeyTable
-          title="The joint"
-          rows={(Object.keys(CLUE_PHRASES.end) as (keyof typeof CLUE_PHRASES.end)[]).map((end) => [
-            CLUE_PHRASES.end[end],
-            valueLabel("end", end),
-          ])}
-        />
-        <p className="text-12 text-secondary">
-          Feedback: ✓ right. ≈ close: same family of item, the next size, the same kind of rating (the arrow says which
-          way), the same steel in another form, or the same kind of joint. ✕ wrong. Arrows on size and rating point to
-          the answer.
-        </p>
-      </div>
-    </details>
+      )}
+    </FoldSection>
   );
 }
 

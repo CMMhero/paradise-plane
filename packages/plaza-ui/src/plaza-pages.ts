@@ -1,15 +1,12 @@
 /**
  * Every Plaza page, in one chunk of its own: plaza-routes.tsx loads it when a page first opens, or once
- * the lobby stands and the browser is idle, so the lobby's first frame does not wait for pages nobody opened.
+ * the lobby stands and the browser is idle (the Collection has its own, plaza-collection.ts), so the lobby's first frame does not wait for pages nobody opened.
  */
 export { PersonProfilePage, ProfileAuditPage, ProfileEditorPage } from "./features/profiles";
 export { RadioPage } from "./features/radio";
 export { ArenaArea } from "./pages/areas/arena-area";
 export { FocusArea } from "./pages/areas/focus-area";
 export { GamesArea } from "./pages/areas/games-area";
-export { CollectionPage } from "./pages/collection/collection-page";
-export { ItemShopPage } from "./pages/collection/item-shop-page";
-export { OpenPacksPage } from "./pages/collection/open-packs-page";
 export { FittingFitPage } from "./pages/games/fitting-fit-page";
 export { GroupUpPage } from "./pages/games/group-up-page";
 export { KataPipaPage } from "./pages/games/kata-pipa-page";

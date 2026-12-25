@@ -87,7 +87,6 @@ describe("capture sequence", () => {
       sub,
       name: sub,
       avatar: DEFAULT_AVATAR,
-      initials: sub,
       pose: "stand",
       expression: "smile",
     });
@@ -163,7 +162,7 @@ describe("booth store: a 2x2 round and a retake of one cell", () => {
       now: () => clock,
       self: () => ({ sub: "ana", x: booth.stand.x, y: booth.stand.y }),
       booth: () => booth,
-      person: (sub) => ({ avatar: DEFAULT_AVATAR, initials: sub.slice(0, 2), name: sub }),
+      person: (sub) => ({ avatar: DEFAULT_AVATAR, name: sub }),
       roomName: () => "Lounge",
       walk: () => undefined,
       setTimer: (fn, ms) => {

@@ -44,6 +44,12 @@ export function unlockedText(owned: boolean, unlockedAt: string | null | undefin
   return Number.isNaN(at.getTime()) ? null : `Unlocked ${UNLOCK_DAY.format(at)}`;
 }
 
+/** Focus on the dialog itself: on the preview's first button its tip would open, and take the first Esc. */
+export function focusDialog(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
 /**
  * One collectible up close: a large preview (dimmed with the requirement when locked), its rarity,
  * how to get it, and the actions. On a phone the shared dialog is a bottom sheet with safe-area padding.
@@ -51,7 +57,7 @@ export function unlockedText(owned: boolean, unlockedAt: string | null | undefin
 export function CollectibleDetail({ data, onClose }: { data: DetailData | null; onClose: () => void }) {
   return (
     <Dialog open={data !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md" data-testid="collectible-detail">
+      <DialogContent className="sm:max-w-md" data-testid="collectible-detail" onOpenAutoFocus={focusDialog}>
         {data && <DetailBody data={data} />}
       </DialogContent>
     </Dialog>
@@ -80,7 +86,7 @@ function DetailBody({ data }: { data: DetailData }) {
           ))}
         </DialogDescription>
       </DialogHeader>
-      <ItemPreview subject={data.subject} name={name} wearing={wearing} size="large" locked={!data.owned} />
+      <ItemPreview subject={data.subject} name={name} wearing={wearing} size="large" locked={!data.owned} detail />
       <div className="flex flex-col gap-1">
         <h3 className="text-12 font-semibold tracking-wide text-secondary uppercase">
           {data.owned ? "How you got it" : "How to get it"}

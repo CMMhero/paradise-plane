@@ -1,5 +1,6 @@
 import type { RadioPreset, RadioSnapshot } from "@plaza/contracts";
 import { useId } from "react";
+import { Card } from "../../components/ui/card";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SELECT_NONE } from "../../components/ui/select";
 import { apiErrorCopy } from "./radio-format";
@@ -53,8 +54,8 @@ export function AutoplaySetting({ station }: { station: RadioSnapshot["station"]
   const set = useSetAutoplay(station.id);
   const list = (presets.data ?? []).filter((preset) => preset.enabled || preset.id === station.autoplay_preset_id);
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-layer-1 p-4">
-      <Label htmlFor={id} className="block text-14">
+    <Card className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="block text-14 font-semibold">
         Autoplay station
       </Label>
       <AutoplaySelect
@@ -67,6 +68,6 @@ export function AutoplaySetting({ station }: { station: RadioSnapshot["station"]
       <p className="text-12 text-secondary" role="status">
         {set.isError ? apiErrorCopy(set.error) : "Plays when the queue is empty."}
       </p>
-    </div>
+    </Card>
   );
 }

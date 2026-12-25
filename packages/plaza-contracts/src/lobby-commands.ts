@@ -26,10 +26,12 @@ export const LOBBY_COMMAND_NAMES = [
   "where",
   "seat",
   "stand",
+  "map",
   "collection",
   "pack",
   "showcase",
   "look",
+  "settings",
   "changelog",
   "follow",
   "follow-me",
@@ -70,10 +72,13 @@ export const COMMAND_ACCESS: Readonly<Record<LobbyCommandName, CommandAccess>> =
   where: "everyone",
   seat: "everyone",
   stand: "everyone",
+  // v2.48. Opens the rooms and the map in the browser; /rooms is its alias there.
+  map: "everyone",
   collection: "everyone",
   pack: "everyone",
   showcase: "everyone",
   look: "everyone",
+  settings: "everyone",
   // v2.47. Opens the host's release notes in the browser; /whatsnew is its alias there.
   changelog: "everyone",
   // v2.41.4. /follow, /unfollow and /sit only walk (the normal, checked walking); the emote

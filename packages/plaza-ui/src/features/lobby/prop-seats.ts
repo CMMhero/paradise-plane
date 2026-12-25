@@ -715,3 +715,31 @@ export function drawSeatFront(
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = smooth;
 }
+
+/** Seats someone just got up from: the cushion comes back up with a little bounce. */
+const springs = new Map<string, { seat: Seat; at: number }>();
+const SPRING_MS = 420;
+export function noteSeatLeft(seat: Seat, now: number) {
+  if ((seat.kind === "sofa" && seat.facing === "down") || seat.kind === "desk") springs.set(seat.id, { seat, at: now });
+}
+/** Call once the room is painted and before the people are: it stretches the cushion that is there, light and all. */
+export function drawSeatSprings(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, now: number) {
+  for (const [id, { seat, at }] of springs) {
+    const age = now - at;
+    if (age < 0 || age > SPRING_MS || !room.seats.includes(seat)) {
+      springs.delete(id);
+      continue;
+    }
+    const rise = 2.4 * Math.sin((age / SPRING_MS) * Math.PI) * (1 - age / SPRING_MS);
+    if (rise < 0.05 || !ctx.canvas) continue;
+    const { a, d, e, f } = ctx.getTransform();
+    const w = seat.kind === "desk" ? 28 : 46;
+    const x = seat.x - w / 2;
+    const y = seat.y - 4;
+    const h = 14;
+    const sx = x * a + e;
+    const sy = y * d + f;
+    if (sx < 0 || sy < 0 || sx + w * a > ctx.canvas.width || sy + h * d > ctx.canvas.height) continue;
+    ctx.drawImage(ctx.canvas, sx, sy, w * a, h * d, x, y - rise, w, h + rise);
+  }
+}

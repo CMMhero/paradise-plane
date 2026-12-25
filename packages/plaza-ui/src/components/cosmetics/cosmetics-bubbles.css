@@ -78,15 +78,14 @@
   left: auto;
 }
 
-/* Sticky note: a glued strip, a turned corner, a pin. */
+/* Sticky note: a glued strip, a pin. */
 .pz-bubble--sticky {
   padding-top: 0.75rem;
   border: 0;
   border-radius: 0;
   background:
-    linear-gradient(-45deg, transparent 50%, var(--pzb-edge) 50%) 100% 100% / 0.8rem 0.8rem no-repeat,
     linear-gradient(var(--pzb-t1), var(--pzb-t1)) 0 0 / 100% 0.3rem no-repeat,
-    linear-gradient(-45deg, transparent 0.565rem, var(--pzb-p1) 0.565rem);
+    var(--pzb-p1);
   filter: drop-shadow(1px 2px 0 rgb(44 30 82 / 0.22));
 }
 .pz-bubble--sticky::before {
@@ -106,13 +105,11 @@
   clip-path: polygon(0 0, 100% 0, 35% 100%);
   transform: none;
 }
-.pz-bubble--sticky.pz-bubble--mine.pz-bubble--tail::after {
-  right: 1.1rem;
-}
 
 /* Wood sign: boards, four nails, a stake. */
 .pz-bubble--wood {
   padding: 0.5rem 1.15rem;
+  --pzb-soft: var(--pzb-ink);
   border-width: 2px;
   border-radius: 0.2rem;
   background:

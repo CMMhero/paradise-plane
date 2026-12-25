@@ -1,10 +1,13 @@
 import { AVATAR_RADIUS, type LobbyAvatar, type LobbyFacing } from "@plaza/contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { requestThumb, thumbKey, type ThumbZoom } from "./avatar-thumbs";
 import { paintArrivalThumb, paintBubbleThumb } from "./chat-preview";
 import { drawContactShadow, drawFigure } from "./figure-draw";
+import { fineSprites } from "./figure-kit";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
+import { whenNear } from "./near-view";
+import { petOnItsWay } from "./figure-pets-all";
 import { paintPetThumb } from "./pet-preview";
 
 /** The preview turns to show every side: front, right, back, left. */
@@ -19,22 +22,20 @@ const FRAME_MS = 1000 / 30 - 4;
  */
 export function AvatarPreview({
   avatar,
-  initials,
   photo,
   size = 160,
   facing = null,
 }: {
   avatar: LobbyAvatar;
-  initials: string;
   photo: string | null;
   size?: number;
   /** Hold this side to the viewer; null turns through all four. */
   facing?: LobbyFacing | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ avatar, initials, photo, facing });
+  const live = useRef({ avatar, photo, facing });
   useLayoutEffect(() => {
-    live.current = { avatar, initials, photo, facing };
+    live.current = { avatar, photo, facing };
   });
 
   useEffect(() => {
@@ -110,6 +111,8 @@ export function AvatarPreview({
 const ZOOM: Record<ThumbZoom, { span: number; cy: number }> = {
   all: { span: AVATAR_RADIUS * 4.6, cy: -AVATAR_RADIUS * 0.83 },
   body: { span: AVATAR_RADIUS * 3.4, cy: -AVATAR_RADIUS * 0.7 },
+  /** Clothes and things worn or carried: the chin down to the shoes, so the garment fills the tile. */
+  wear: { span: AVATAR_RADIUS * 2.5, cy: -AVATAR_RADIUS * 0.2 },
   /** The hem, pants and shoes, for the pants and shoes pickers. */
   legs: { span: AVATAR_RADIUS * 1.6, cy: AVATAR_RADIUS * 0.4 },
   head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
@@ -126,88 +129,97 @@ export type { ThumbZoom };
 
 /**
  * One still frame of the figure, framed on the part being chosen. It is painted once per look,
- * framing and size into the shared thumbnail cache (`avatar-thumbs.ts`), in idle time and only
+ * framing and size into the shared thumbnail cache (`avatar-thumbs.ts`), in short slices and only
  * once the tile scrolls into view, then copied into this canvas. A tab of thirty-six hats costs
  * nothing until it is seen, and nothing again when reopened. Without a canvas (tests) it stays an
  * empty box.
  */
 export function AvatarThumb({
   avatar,
-  initials,
   photo,
   zoom = "all",
   size = 44,
 }: {
   avatar: LobbyAvatar;
-  initials: string;
   photo: string | null;
   zoom?: ThumbZoom;
   size?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Without IntersectionObserver (old browsers, tests) every tile counts as seen at once.
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver !== "function");
-  const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  /** Once near the screen it stays so: a new look is painted straight away. */
+  const seen = useRef(false);
+  // Two pixels per point keeps a tab of tiles light; one large still gets the phone's full three.
+  const dpr = typeof window === "undefined" ? 1 : Math.min(size > 100 ? 3 : 2, window.devicePixelRatio || 1);
   const px = Math.round(size * dpr);
-  const key = thumbKey(avatar, zoom, size, dpr, initials);
-  const live = useRef({ avatar, initials, photo });
+  const key = thumbKey(avatar, zoom, size, dpr);
+  const live = useRef({ avatar, photo });
   useLayoutEffect(() => {
-    live.current = { avatar, initials, photo };
+    live.current = { avatar, photo };
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || seen) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setSeen(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "120px" },
-    );
-    io.observe(canvas);
-    return () => io.disconnect();
-  }, [seen]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !seen) return;
-    return requestThumb(
-      key,
-      px,
-      (ctx, side) => {
-        const { span, cy } = ZOOM[zoom];
-        const k = side / span;
-        ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
-        if (zoom === "pet") {
-          paintPetThumb(ctx, live.current.avatar);
-          return;
-        }
-        if (zoom === "bubble") return paintBubbleThumb(ctx, live.current.avatar);
-        if (zoom === "arrival") return paintArrivalThumb(ctx, side, live.current);
-        drawFigure(ctx, {
-          ...live.current,
-          facing: "down",
-          seated: false,
-          walking: false,
-          now: 0,
-          reducedMotion: true,
-          font: FALLBACK_FONT,
-          photos: photoCache,
-          pool: "thumb",
-        });
-      },
-      (image) => {
-        const ctx = image ? canvas.getContext("2d") : null;
-        if (!ctx || !image) return;
-        canvas.width = px;
-        canvas.height = px;
-        ctx.drawImage(image, 0, 0);
-      },
-    );
-  }, [key, px, seen, zoom]);
+    if (!canvas) return;
+    let cancel = () => {};
+    const paint = () => {
+      cancel = requestThumb(
+        key,
+        px,
+        (ctx, side) =>
+          fineSprites(() => {
+            const { span, cy } = ZOOM[zoom];
+            const k = side / span;
+            ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
+            if (zoom === "pet") {
+              paintPetThumb(ctx, live.current.avatar);
+              return;
+            }
+            if (zoom === "bubble") return paintBubbleThumb(ctx, live.current.avatar);
+            if (zoom === "arrival") return paintArrivalThumb(ctx, side, live.current);
+            drawFigure(ctx, {
+              ...live.current,
+              facing: "down",
+              seated: false,
+              walking: false,
+              now: 0,
+              reducedMotion: true,
+              font: FALLBACK_FONT,
+              photos: photoCache,
+              pool: "thumb",
+            });
+          }),
+        (image) => {
+          const ctx = image ? canvas.getContext("2d") : null;
+          if (!ctx || !image) return;
+          canvas.width = px;
+          canvas.height = px;
+          ctx.drawImage(image, 0, 0);
+        },
+      );
+    };
+    const ask = () => {
+      seen.current = true;
+      // A picture is painted once and kept, so one with a pet in it waits for the pet's drawing.
+      const wait = zoom === "pet" || zoom === "all" ? petOnItsWay(live.current.avatar.pet) : null;
+      if (!wait) return paint();
+      let gone = false;
+      cancel = () => {
+        gone = true;
+      };
+      void wait.then(() => {
+        if (!gone) paint();
+      });
+    };
+    if (seen.current) {
+      ask();
+      return () => cancel();
+    }
+    const stop = whenNear(canvas, ask);
+    return () => {
+      stop();
+      cancel();
+    };
+  }, [key, px, zoom]);
 
   return (
     <canvas ref={canvasRef} aria-hidden className="aspect-square shrink-0" style={{ width: size, height: size }} />

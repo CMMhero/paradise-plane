@@ -3,6 +3,7 @@ import { Flame } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { useItemPacks } from "../../lib/packs-api";
 import { GameXpIntro, gamePayText } from "../../components/games/game-xp";
 import { useGames } from "../../hooks/use-games";
 import { usePlazaLocation } from "../../plaza-context";
@@ -12,7 +13,7 @@ const ABOUT: Record<GameId, { title: string; emoji: string; blurb: string }> = {
   "sambung-pipa": { title: "Sambung Pipa", emoji: "🛢️", blurb: "Connect the tank to the valve." },
   "group-up": { title: "Group Up", emoji: "🧩", blurb: "Find four groups of four." },
   "spec-match": { title: "Spec Match", emoji: "📐", blurb: "Work out the item a customer wants." },
-  "rack-run": { title: "Rack Run", emoji: "🚜", blurb: "Drive the forklift: every load to its right bin." },
+  "rack-run": { title: "Rack Run", emoji: "🚜", blurb: "Send the forklift: every load to its right bin." },
   "fitting-fit": { title: "Fitting Fit", emoji: "🗂️", blurb: "Drag twelve parts into the right bins." },
   "whats-that-part": { title: "What's That Part?", emoji: "🔎", blurb: "Name five parts from a glimpse of each." },
   "pipe-sort": { title: "Pipe Sort", emoji: "🪵", blurb: "Read twelve pipes and rack them right." },
@@ -100,10 +101,11 @@ function GameTile({ card }: { card: GameCard }) {
 
 export function GamesPage() {
   const games = useGames();
+  const packs = useItemPacks();
 
   return (
     <section className="flex flex-col gap-4">
-      <GameXpIntro />
+      <GameXpIntro rates={packs.data?.coins.rates} />
       {games.error ? (
         <Card className="flex flex-col items-start gap-3">
           <p className="text-13">Didn't load.</p>

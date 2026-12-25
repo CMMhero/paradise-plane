@@ -1,4 +1,4 @@
-import { isAway, roomById } from "@plaza/contracts";
+import { isAway, roomById, PRIVATE_LINE } from "@plaza/contracts";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -60,14 +60,14 @@ function PresenceButton() {
   useReadingChat(open);
 
   const room = roomById(view.room);
-  const here = (view.directory?.online ?? []).filter((person) => person.room === view.room);
+  const here = (view.directory?.online ?? []).filter((person) => person.room === view.room && !person.moment);
   const mentionable = dedupeOnline(view.directory?.online ?? [], view.you, view.room)
     .filter((person) => person.sub !== view.you)
     .map((person) => ({
       sub: person.sub,
       name: person.name,
-      roomName: roomById(person.room).name,
-      here: person.room === view.room,
+      roomName: person.moment ? PRIVATE_LINE : roomById(person.room).name,
+      here: person.room === view.room && !person.moment,
       away: isAway(person),
       picture: person.picture ?? person.photo,
     }));

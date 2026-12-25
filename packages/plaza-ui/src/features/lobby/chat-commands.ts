@@ -113,6 +113,14 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: "afk", category: "status", description: "Switch between away and here", args: [] },
   { name: "back", category: "status", description: "Go back to where you were before you jumped", args: [] },
   { name: "help", category: "panels", description: "List the commands you can use", args: [], shortcut: "help" },
+  {
+    name: "map",
+    category: "panels",
+    description: "Rooms and map: go anywhere in the building (also /rooms)",
+    args: [],
+    aliases: ["rooms"],
+    shortcut: "map",
+  },
   { name: "collection", category: "panels", description: "Open your Collection", args: [], shortcut: "collection" },
   { name: "pack", category: "panels", description: "Open your waiting packs", args: [], shortcut: "packs" },
   {
@@ -122,7 +130,8 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [],
     shortcut: "showcase",
   },
-  { name: "look", category: "panels", description: "Change your look and settings", args: [], shortcut: "look" },
+  { name: "look", category: "panels", description: "Change your look", args: [], shortcut: "look" },
+  { name: "settings", category: "panels", description: "Lobby settings", args: [] },
   {
     name: "cinema",
     category: "panels",
@@ -145,7 +154,6 @@ export const COMMANDS: readonly CommandSpec[] = [
     category: "admin",
     description: "Go to a room (admin-only rooms too)",
     args: [{ kind: "room", name: "room" }],
-    shortcut: "rooms",
   },
   { name: "bring", category: "admin", description: "Bring someone next to you", args: [person()] },
   { name: "mute", category: "admin", description: "Mute someone's chat", args: [person(), minutesArg] },
@@ -647,10 +655,12 @@ export type ParsedCommand =
         | "back"
         | "seat"
         | "stand"
+        | "map"
         | "collection"
         | "pack"
         | "showcase"
         | "look"
+        | "settings"
         | "changelog"
         | "unfollow"
         | "drop"
@@ -745,10 +755,12 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
     case "back":
     case "seat":
     case "stand":
+    case "map":
     case "collection":
     case "pack":
     case "showcase":
     case "look":
+    case "settings":
     case "changelog":
     case "unfollow":
     case "drop":

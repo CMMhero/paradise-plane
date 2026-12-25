@@ -1,52 +1,64 @@
 import {
+  adminOnlyRoom,
   LOBBY_FLOORS,
+  floorById,
   floorOf,
   roomById,
+  roomsByFloor,
   roomsOnFloor,
   type LobbyFloorId,
   type LobbyOnline,
   type LobbyRoomId,
 } from "@plaza/contracts";
-import { Map as MapIcon, Search, User } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { Footprints, Map as MapIcon, Search, User } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { Input } from "../../components/ui/input";
 import { cn } from "../../lib/utils";
 import { POI_ICON } from "./map-icons";
 import type { JourneyTarget } from "./map-journey";
 import {
   allPois,
-  hitMap,
+  FLOOR_TITLE,
   layoutMap,
   matchesQuery,
-  poiSpot,
   POI_LABEL,
-  POI_STYLE,
   ROOM_TONE,
   tilesOf,
-  type MapHit,
   type MapLayout,
   type Poi,
-  type PoiKind,
   type Tile,
 } from "./map-model";
+import { nextRow } from "./menu-nav";
 import { PanelHeader } from "./panel-header";
 import { RoomThumb } from "./room-thumb-canvas";
 
 /**
- * The whole building at once, docked beside the room (`MapPanel`) or, on a small stage, as a dialog (`LobbyMap`): every floor, every room as a tile in proportion to its real
- * size and drawn as a small picture of the real room (`room-thumb.ts`, drawn by `room-thumb-canvas.tsx`), with its places marked as
- * pins (colour and shape tell the kinds apart; the name shows on hover and is the pin's label). Press a room or a place (or pick it from the list below, which is
- * also the keyboard way in) and the person walks there: doors and the lift are planned by
- * `map-journey.ts`. A search box filters rooms, places and coworkers ("go to Sari"). Esc closes
- * (a Radix dialog: it traps focus too). "You are here" pulses unless motion is reduced; rooms not
- * entered yet carry a small "new" dot.
+ * All rooms and the map of the building in one panel (M or R, or the room's name over the room):
+ * search on top, the floors as pictures (a tile per room in proportion to its real size, drawn by
+ * `room-thumb-canvas.tsx`), then every room as a row with how many people are in it. Pressing a room
+ * goes straight there; Walk beside it plans the doors and the lift (`map-journey.ts`) and walks you.
+ * The search also finds places and coworkers ("go to Sari"), which are walked to. It stands beside
+ * the room on a desk (dock-panel.tsx) and in a sheet on a phone (lobby-sheet.tsx). "You are here"
+ * pulses unless motion is reduced; rooms not entered yet carry a small "new" mark.
  */
 
-const NARROW = 520;
-/** A docked map that would draw the whole building smaller than this shows one floor at a time, big enough to read. */
-const DOCK_MIN_SCALE = 0.08;
-/** Over every room's picture: its name, so the pins never cover it. */
+/** Floors drawn smaller than this side by side are shown one at a time, big enough to read. */
+const WHOLE_MIN_SCALE = 0.08;
+/** The pictures take this share of the panel's height, and never less than this many pixels. */
+const PICTURE_SHARE = 0.44;
+const PICTURE_MIN = 170;
+/** Over every room's picture: its name. */
 const CAPTION = 18;
 /** Laid out again this long after its size last changed, so dragging its edge does not repaint every room per pixel. */
 const SETTLE_MS = 90;
@@ -60,94 +72,75 @@ type MapData = {
   counts: Partial<Record<LobbyRoomId, number>>;
   online: readonly LobbyOnline[];
   visited: ReadonlySet<LobbyRoomId>;
+  /** Admins may enter the server room. */
+  isAdmin: boolean;
   /** Where someone stands in the room you are in, or null (not here, or not drawn yet). */
   positionOf: (sub: string) => { x: number; y: number } | null;
+  /** Straight to a room. */
+  onPick: (room: LobbyRoomId) => void;
   /** Start walking: false means no way there (a toast says so). */
-  onGo: (target: JourneyTarget) => boolean;
+  onWalk: (target: JourneyTarget) => boolean;
 };
 
-export type LobbyMapProps = MapData & { open: boolean; onClose: () => void };
+/** Why a room cannot be entered now, in a word or two; null when it can. */
+function closedTo({ room, counts, isAdmin }: MapData, id: LobbyRoomId): string | null {
+  if (id === room) return null;
+  if (adminOnlyRoom(id) && !isAdmin) return "Admins only";
+  return (counts[id] ?? 0) >= roomById(id).capacity ? "Full" : null;
+}
 
 type Entry =
   | { kind: "room"; key: string; label: string; detail: string; room: LobbyRoomId }
   | { kind: "poi"; key: string; label: string; detail: string; poi: Poi }
   | { kind: "person"; key: string; label: string; detail: string; person: LobbyOnline };
 
-/** What the search finds, and how each thing is walked to. `onGone`: the walk started. */
-function useMapSearch({ room, you, counts, online, positionOf, onGo }: MapData, onGone: () => void) {
-  const [query, setQuery] = useState("");
+const roomEntry = (id: LobbyRoomId, withFloor: boolean): Entry => {
+  const def = roomById(id);
+  return {
+    kind: "room",
+    key: `room:${id}`,
+    label: def.name,
+    detail: withFloor ? floorById(floorOf(id)).name : def.blurb,
+    room: id,
+  };
+};
+
+/** What the search finds for `query`: rooms, places, coworkers. */
+function useFound(query: string, online: readonly LobbyOnline[], you: string | null): readonly Entry[] {
   const pois = useMemo(allPois, []);
-  const entries = useMemo<Entry[]>(() => {
-    const list: Entry[] = [];
-    for (const info of [...LOBBY_FLOORS].reverse()) {
-      for (const id of roomsOnFloor(info.id)) {
-        const def = roomById(id);
-        list.push({
-          kind: "room",
-          key: `room:${id}`,
-          label: def.name,
-          detail: `${info.name}${counts[id] ? `, ${counts[id]} here` : ""}`,
-          room: id,
-        });
-      }
-    }
-    for (const poi of pois)
-      list.push({
+  const entries = useMemo<Entry[]>(
+    () => [
+      ...[...LOBBY_FLOORS].reverse().flatMap((floor) => roomsOnFloor(floor.id).map((id) => roomEntry(id, true))),
+      ...pois.map((poi): Entry => ({
         kind: "poi",
         key: `poi:${poi.id}`,
         label: poi.label,
         detail: roomById(poi.room).name,
         poi,
-      });
-    for (const person of online)
-      if (person.sub !== you)
-        list.push({
+      })),
+      ...online
+        .filter((person) => person.sub !== you)
+        .map((person): Entry => ({
           kind: "person",
           key: `person:${person.sub}`,
           label: person.name,
-          detail: `Go to ${person.name}, in the ${roomById(person.room).name}`,
+          detail: `In the ${roomById(person.room).name}`,
           person,
-        });
-    return list;
-  }, [counts, online, pois, you]);
-
-  const looking = query.trim() !== "";
-  const shown = looking
-    ? entries.filter((entry) => matchesQuery(`${entry.label} ${entry.detail}`, query)).slice(0, 40)
-    : entries.filter((entry) => entry.kind === "room");
-
-  const go = (target: JourneyTarget) => {
-    if (onGo(target)) onGone();
-  };
-  return {
-    query,
-    setQuery,
-    looking,
-    shown,
-    pois,
-    goEntry: (entry: Entry) => {
-      if (entry.kind === "room") return go({ room: entry.room, at: null, label: roomById(entry.room).name });
-      if (entry.kind === "poi") return go({ room: entry.poi.room, at: entry.poi.at, label: entry.poi.label });
-      const here = entry.person.room === room ? positionOf(entry.person.sub) : null;
-      return go({ room: entry.person.room, at: here, label: entry.person.name });
-    },
-    goHit: (hit: MapHit) => {
-      if (!hit) return;
-      if (hit.kind === "poi") return go({ room: hit.poi.room, at: hit.poi.at, label: hit.poi.label });
-      go({ room: hit.room, at: null, label: roomById(hit.room).name });
-    },
-  };
+        })),
+    ],
+    [online, pois, you],
+  );
+  if (query.trim() === "") return [];
+  const says = (entry: Entry) => matchesQuery(`${entry.label} ${entry.detail}`, query);
+  const found = entries.filter(says);
+  // Then places by what they are ("computer" for a laptop), after everything that says so itself.
+  const kin = entries.filter(
+    (entry) => entry.kind === "poi" && !says(entry) && matchesQuery(POI_LABEL[entry.poi.kind], query),
+  );
+  return [...found, ...kin].slice(0, 40);
 }
 
-function SearchField({
-  value,
-  onChange,
-  onEnter,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  onEnter?: () => void;
-}) {
+function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <div className="relative">
       <Search
@@ -157,9 +150,8 @@ function SearchField({
       <Input
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => event.key === "Enter" && onEnter?.()}
         placeholder="Search rooms, places, people"
-        aria-label="Search the map"
+        aria-label="Search rooms, places and people"
         className="h-11 pl-9"
       />
     </div>
@@ -189,46 +181,27 @@ function FloorTabs({ floor, onFloor }: { floor: LobbyFloorId; onFloor: (floor: L
   );
 }
 
-/** The rooms as pictures, with their places on them. */
+/** The rooms as pictures. */
 function MapSurface({
   layout,
   titles,
-  pois,
-  data: { room, you, counts, visited, positionOf },
-  onHit,
+  data,
 }: {
   layout: MapLayout;
   /** Each floor's name over its rooms. */
   titles: boolean;
-  pois: readonly Poi[];
   data: MapData;
-  onHit: (hit: MapHit) => void;
 }) {
+  const { room, you, counts, visited, positionOf, onPick } = data;
   const tiles = useMemo(() => tilesOf(layout), [layout]);
-  const [hover, setHover] = useState<{ poi: Poi; x: number; y: number } | null>(null);
   return (
     <div
-      className="relative mx-auto cursor-pointer select-none"
-      style={{ width: layout.width, height: layout.height }}
-      onPointerMove={(event) => {
-        if (event.pointerType === "touch") return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        const hit = hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois);
-        const spot = hit?.kind === "poi" ? poiSpot(layout, hit.poi) : null;
-        setHover((was) =>
-          hit?.kind === "poi" && spot ? (was?.poi.id === hit.poi.id ? was : { poi: hit.poi, ...spot }) : null,
-        );
-      }}
-      onPointerLeave={() => setHover(null)}
-      onClick={(event) => {
-        // Enter or Space on a room: no place on the picture was pressed.
-        const key = event.detail === 0 && event.target instanceof Element && event.target.closest("[data-room]");
-        if (key) return onHit({ kind: "room", room: key.getAttribute("data-room") as LobbyRoomId });
-        const rect = event.currentTarget.getBoundingClientRect();
-        const hit = hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois);
-        const named = event.target instanceof Element && event.target.closest("[data-room]");
-        // A room's name lies over its picture: pressing it is the room.
-        onHit(hit ?? (named ? { kind: "room", room: named.getAttribute("data-room") as LobbyRoomId } : null));
+      className="relative mx-auto select-none"
+      style={{
+        width: layout.width,
+        height: layout.height,
+        // One floor alone: the tabs name it, so the row for its title is not left blank.
+        marginTop: titles ? undefined : -FLOOR_TITLE,
       }}
     >
       {titles &&
@@ -242,15 +215,18 @@ function MapSurface({
         const here = tile.room === room;
         const fresh = !visited.has(tile.room) && !here;
         const count = counts[tile.room] ?? 0;
+        const closed = closedTo(data, tile.room);
         return (
           // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
           <button
             key={tile.room}
             type="button"
             data-room={tile.room}
-            aria-label={`${def.name}${here ? ", you are here" : ""}${count ? `, ${count} here` : ""}${fresh ? ", not visited yet" : ""}`}
+            aria-disabled={here || closed !== null || undefined}
+            onClick={() => !here && !closed && onPick(tile.room)}
+            aria-label={`${def.name}${here ? ", you are here" : ""}${count ? `, ${count} here` : ""}${closed ? `, ${closed.toLowerCase()}` : ""}${fresh ? ", not visited yet" : ""}`}
             aria-current={here ? "location" : undefined}
-            className="group/room absolute rounded-md text-left outline-none"
+            className="group/room absolute rounded-md text-left outline-none aria-disabled:cursor-default"
             style={{ left: tile.x, top: tile.y - CAPTION, width: tile.w, height: tile.h + CAPTION }}
           >
             <span
@@ -267,7 +243,12 @@ function MapSurface({
               </span>
               {fresh && <span data-new={tile.room} className="size-1.5 shrink-0 rounded-full bg-accent-primary" />}
               {count > 0 && (
-                <span className="ml-auto flex shrink-0 items-center gap-0.5 text-secondary tabular-nums">
+                <span
+                  className={cn(
+                    "ml-auto flex shrink-0 items-center gap-0.5 tabular-nums",
+                    closed ? "font-medium text-danger-primary" : "text-secondary",
+                  )}
+                >
                   <User className="size-3" aria-hidden />
                   {count}
                 </span>
@@ -288,30 +269,7 @@ function MapSurface({
           </button>
         );
       })}
-      {pois.map((poi) => {
-        const spot = poiSpot(layout, poi);
-        return spot ? (
-          <span
-            key={poi.id}
-            role="img"
-            aria-label={`${poi.label}, ${roomById(poi.room).name}`}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: spot.x, top: spot.y }}
-          >
-            <PoiMark kind={poi.kind} />
-          </span>
-        ) : null;
-      })}
       <YouDot tile={tiles.find((tile) => tile.room === room) ?? null} at={() => (you ? positionOf(you) : null)} />
-      {hover && (
-        <span
-          role="status"
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded bg-surface-1 px-1.5 py-0.5 text-12 whitespace-nowrap shadow-overlay-100"
-          style={{ left: Math.min(Math.max(hover.x, 40), layout.width - 40), top: Math.max(hover.y - 10, 16) }}
-        >
-          {hover.poi.label}
-        </span>
-      )}
     </div>
   );
 }
@@ -350,63 +308,6 @@ function YouDot({ tile, at }: { tile: Tile | null; at: () => { x: number; y: num
   );
 }
 
-function Legend() {
-  return (
-    <ul aria-label="Legend" className="flex flex-wrap gap-x-3 gap-y-1 text-12 text-secondary">
-      <li className="flex items-center gap-1">
-        <span aria-hidden className="size-2 rounded-full bg-accent-primary" /> You are here
-      </li>
-      <li className="flex items-center gap-1">
-        <span aria-hidden className="size-2 rounded-full bg-accent-primary opacity-60" /> New room
-      </li>
-      {legend().map((poi) => (
-        <li key={poi.kind} className="flex items-center gap-1">
-          <PoiMark kind={poi.kind} /> {poi.label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function EntryList({
-  entries,
-  looking,
-  data,
-  onPick,
-  className,
-}: {
-  entries: readonly Entry[];
-  looking: boolean;
-  data: MapData;
-  onPick: (entry: Entry) => void;
-  className?: string;
-}) {
-  return (
-    <ul aria-label={looking ? "Results" : "Rooms"} className={cn("grid gap-1 overflow-y-auto", className)}>
-      {entries.length === 0 && <li className="p-2 text-14 text-secondary">Nothing matches.</li>}
-      {entries.map((entry) => (
-        <li key={entry.key}>
-          {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
-          <button
-            type="button"
-            onClick={() => onPick(entry)}
-            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-layer-transparent-hover focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none focus-visible:ring-inset"
-          >
-            <EntryMark entry={entry} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-14 font-medium">{entry.label}</span>
-              <span className="block truncate text-12 text-secondary">{entry.detail}</span>
-            </span>
-            {entry.kind === "room" && !data.visited.has(entry.room) && entry.room !== data.room && (
-              <span className="rounded-full bg-accent-primary/15 px-1.5 text-12 text-accent-primary">new</span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** The size of `ref`'s box, settled: a drag of its edge reports once it slows down. */
 function useSettledSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } | null {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -435,10 +336,157 @@ function useSettledSize(ref: RefObject<HTMLElement | null>): { width: number; he
   return size;
 }
 
+/** A row of the list: what it is, and what pressing it does. `end` stands on its right. */
+function EntryRow({
+  entry,
+  end,
+  current,
+  disabled,
+  fresh,
+  onPick,
+  children,
+}: {
+  entry: Entry;
+  end: ReactNode;
+  current?: boolean;
+  disabled?: boolean;
+  fresh?: boolean;
+  onPick: () => void;
+  /** A second action beside it. */
+  children?: ReactNode;
+}) {
+  return (
+    <li className={cn("flex min-w-0 items-center gap-1 rounded-lg", current && "bg-accent-subtle")}>
+      <Button
+        variant="ghost"
+        data-map-row={entry.key}
+        aria-current={current ? "location" : undefined}
+        disabled={disabled}
+        onClick={onPick}
+        className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-2.5 rounded-lg px-1.5 py-1 text-left font-regular text-primary focus-visible:ring-inset disabled:opacity-100 max-sm:h-auto"
+      >
+        <EntryMark entry={entry} faded={disabled === true && !current} />
+        <span className="min-w-0 flex-1">
+          <span className={cn("flex items-center gap-1.5 text-13", disabled && !current && "text-secondary")}>
+            <span className="min-w-0 truncate font-medium">{entry.label}</span>
+            {fresh && (
+              <span className="shrink-0 rounded-full bg-accent-primary/15 px-1.5 text-11 text-accent-primary">new</span>
+            )}
+          </span>
+          <span className="block truncate text-12 text-secondary">{entry.detail}</span>
+        </span>
+        <span className="shrink-0 text-right text-12 text-secondary tabular-nums">{end}</span>
+      </Button>
+      {children}
+    </li>
+  );
+}
+
+const walkLabel = (
+  <span className="flex items-center gap-1">
+    <Footprints className="size-3.5" aria-hidden /> Walk
+  </span>
+);
+
+function RoomRow({ entry, data, onGone }: { entry: Entry & { kind: "room" }; data: MapData; onGone: () => void }) {
+  const { capacity } = roomById(entry.room);
+  const count = data.counts[entry.room];
+  const here = entry.room === data.room;
+  const closed = closedTo(data, entry.room);
+  return (
+    <EntryRow
+      entry={entry}
+      current={here}
+      disabled={here || closed !== null}
+      fresh={!here && !data.visited.has(entry.room)}
+      onPick={() => {
+        data.onPick(entry.room);
+        onGone();
+      }}
+      end={
+        here ? (
+          <>
+            <span className="block font-medium text-accent-primary">You're here</span>
+            {count !== undefined && `${count}/${capacity}`}
+          </>
+        ) : (
+          <>
+            {closed && <span className="block font-medium text-danger-primary">{closed}</span>}
+            {closed !== "Admins only" && `${count ?? "–"}/${capacity}`}
+          </>
+        )
+      }
+    >
+      {!here && !closed && (
+        <Hint label="Walk there through the doors">
+          <Button
+            variant="ghost"
+            aria-label={`Walk to ${entry.label}`}
+            data-map-row={`walk:${entry.room}`}
+            onClick={() => data.onWalk({ room: entry.room, at: null, label: entry.label }) && onGone()}
+            className="h-9 shrink-0 rounded-lg px-2 text-12 font-medium text-secondary hover:text-primary focus-visible:ring-inset max-sm:h-11 max-sm:min-w-0 pointer-coarse:h-11"
+          >
+            {walkLabel}
+          </Button>
+        </Hint>
+      )}
+    </EntryRow>
+  );
+}
+
+function FoundList({ entries, data, onGone }: { entries: readonly Entry[]; data: MapData; onGone: () => void }) {
+  const walk = (target: JourneyTarget) => data.onWalk(target) && onGone();
+  return (
+    <ul aria-label="Results" className="flex min-w-0 flex-col gap-0.5">
+      {entries.length === 0 && <li className="p-2 text-14 text-secondary">Nothing matches.</li>}
+      {entries.map((entry) =>
+        entry.kind === "room" ? (
+          <RoomRow key={entry.key} entry={entry} data={data} onGone={onGone} />
+        ) : (
+          <EntryRow
+            key={entry.key}
+            entry={entry}
+            end={walkLabel}
+            onPick={() => {
+              if (entry.kind === "poi") return walk({ room: entry.poi.room, at: entry.poi.at, label: entry.poi.label });
+              const { person } = entry;
+              const at = person.room === data.room ? data.positionOf(person.sub) : null;
+              walk({ room: person.room, at, label: person.name });
+            }}
+          />
+        ),
+      )}
+    </ul>
+  );
+}
+
+/** Every room by floor, your floor first. */
+function RoomList({ data, onGone }: { data: MapData; onGone: () => void }) {
+  const mine = floorOf(data.room);
+  const floors = roomsByFloor().sort((a, b) => Number(b.floor.id === mine) - Number(a.floor.id === mine));
+  return (
+    <section aria-label="Rooms" className="flex min-w-0 flex-col gap-3">
+      {floors.map(({ floor, rooms }) => (
+        <div key={floor.id}>
+          <h3 className="px-1.5 pb-1 text-12 font-medium text-secondary">
+            {floor.name}
+            {floor.id === mine && " · this floor"}
+          </h3>
+          <ul aria-label={floor.name} className="flex min-w-0 flex-col gap-0.5">
+            {rooms.map(({ id }) => (
+              <RoomRow key={id} entry={roomEntry(id, false) as Entry & { kind: "room" }} data={data} onGone={onGone} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /**
- * The map docked beside the room (dock-panel.tsx): every floor, as big as the space allows, with your
- * own dot walking along. It stays open while you walk; the search box puts its results in the
- * map's place. Every room is a button, so Tab and Enter work it without a pointer.
+ * The panel itself, wherever it stands. It stays open on a desk while you go about, with your dot
+ * moving on the picture; `onGone` says you are on your way (the keys go back to the room, a sheet
+ * closes). Tab reaches everything; from the search box and in the list the arrows move by row.
  */
 export function MapPanel({
   onClose,
@@ -448,159 +496,94 @@ export function MapPanel({
   ...data
 }: MapData & {
   onClose: () => void;
-  /** A walk started: the keys go back to the room. */
   onGone: () => void;
   closeTitle: string;
   compact: boolean;
 }) {
-  const search = useMapSearch(data, () => {
-    search.setQuery("");
-    onGone();
-  });
+  const [query, setQuery] = useState("");
+  const found = useFound(query, data.online, data.you);
+  const looking = query.trim() !== "";
   const [floor, setFloor] = useState<LobbyFloorId>(floorOf(data.room));
-  const holderRef = useRef<HTMLDivElement>(null);
-  const size = useSettledSize(holderRef);
-  const { layout, narrow } = useMemo(() => {
-    if (!size) return { layout: null, narrow: false };
-    const width = Math.max(200, size.width - 24);
-    const height = Math.max(80, size.height - 24);
-    const whole = layoutMap(width, undefined, height, CAPTION);
-    if (whole.scale >= DOCK_MIN_SCALE && whole.height <= height) return { layout: whole, narrow: false };
-    return { layout: layoutMap(width, [floor], height, CAPTION), narrow: true };
-  }, [size, floor]);
   useEffect(() => setFloor(floorOf(data.room)), [data.room]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const size = useSettledSize(bodyRef);
+  const { layout, whole } = useMemo(() => {
+    if (!size) return { layout: null, whole: false };
+    const width = Math.max(200, size.width - 24);
+    const height = Math.max(PICTURE_MIN, size.height * PICTURE_SHARE);
+    const all = layoutMap(width, undefined, height, CAPTION);
+    if (all.scale >= WHOLE_MIN_SCALE && all.height <= height) return { layout: all, whole: true };
+    return { layout: layoutMap(width, [floor], height, CAPTION), whole: false };
+  }, [size, floor]);
+  const gone = () => {
+    setQuery("");
+    onGone();
+  };
+  const onArrows = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const typing = target instanceof HTMLInputElement;
+    if (typing && event.key !== "ArrowDown" && event.key !== "Enter") return;
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-map-row]:not(:disabled)")];
+    if (typing && event.key === "Enter") return looking ? rows[0]?.click() : undefined;
+    const at = rows.indexOf(target);
+    // On the pictures and the tabs the arrows walk you, as everywhere.
+    if (!typing && at < 0) return;
+    const next = nextRow(
+      rows.map((row) => row.getBoundingClientRect()),
+      at,
+      event.key,
+    );
+    if (next === null) return;
+    event.preventDefault();
+    rows[next]?.focus();
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader heading="Map" icon={<MapIcon />} onClose={onClose} closeTitle={closeTitle} compact={compact} />
-      <div className="shrink-0 px-3 pt-3">
-        <SearchField
-          value={search.query}
-          onChange={search.setQuery}
-          onEnter={() => search.looking && search.shown[0] && search.goEntry(search.shown[0])}
-        />
+    <div className="flex h-full min-h-0 flex-col" onKeyDown={onArrows}>
+      <PanelHeader
+        heading="Rooms and map"
+        icon={<MapIcon />}
+        onClose={onClose}
+        closeTitle={closeTitle}
+        compact={compact}
+      />
+      <div className="shrink-0 px-3 pt-3 pb-2">
+        <SearchField value={query} onChange={setQuery} />
       </div>
-      {narrow && !search.looking && (
-        <div className="shrink-0 px-3 pt-2">
-          <FloorTabs floor={floor} onFloor={setFloor} />
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {looking && <FoundList entries={found} data={data} onGone={gone} />}
+        <div className={cn("flex min-w-0 flex-col gap-3", looking && "hidden")}>
+          {!whole && <FloorTabs floor={floor} onFloor={setFloor} />}
+          {layout && layout.width > 0 && (
+            <MapSurface
+              layout={layout}
+              titles={whole}
+              data={{
+                ...data,
+                onPick: (id) => {
+                  data.onPick(id);
+                  gone();
+                },
+              }}
+            />
+          )}
+          <RoomList data={data} onGone={gone} />
         </div>
-      )}
-      {search.looking && (
-        <EntryList
-          entries={search.shown}
-          looking
-          data={data}
-          onPick={search.goEntry}
-          className="min-h-0 flex-1 content-start p-2"
-        />
-      )}
-      <div ref={holderRef} className={cn("min-h-0 flex-1 overflow-y-auto p-3", search.looking && "hidden")}>
-        {layout && layout.width > 0 && (
-          <MapSurface layout={layout} titles={!narrow} pois={search.pois} data={data} onHit={search.goHit} />
-        )}
       </div>
     </div>
-  );
-}
-
-/** The map over the stage, for phones and windows too small to dock it. */
-export function LobbyMap({ open, onClose, ...data }: LobbyMapProps) {
-  const { room } = data;
-  const { query, setQuery, looking, shown, pois, goEntry, goHit } = useMapSearch(data, onClose);
-  const [floor, setFloor] = useState<LobbyFloorId>(floorOf(room));
-  const [width, setWidth] = useState(640);
-  const holderRef = useRef<HTMLDivElement | null>(null);
-
-  // Opening starts on your own floor with a clean search.
-  useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setFloor(floorOf(room));
-  }, [open, room, setQuery]);
-
-  // The width the tiles are laid out in (the dialog's content, measured; a phone is narrow).
-  useEffect(() => {
-    const holder = holderRef.current;
-    if (!open || !holder || typeof ResizeObserver === "undefined") return;
-    const measure = () => setWidth(Math.max(240, Math.floor(holder.clientWidth)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(holder);
-    return () => observer.disconnect();
-  }, [open]);
-
-  const narrow = width < NARROW;
-  const layout = useMemo(
-    () => layoutMap(width, narrow ? [floor] : undefined, undefined, CAPTION),
-    [width, narrow, floor],
-  );
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        aria-describedby="lobby-map-help"
-        data-lobby-map="dialog"
-        className="sm:max-w-[min(56rem,94vw)]"
-        onOpenAutoFocus={(event) => {
-          // The search box is the way in for a keyboard; a phone keeps its keyboard down.
-          if (window.matchMedia?.("(pointer: coarse)").matches) event.preventDefault();
-        }}
-        // `onClose` already gave the keys to the room: not back to the Map button.
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <DialogTitle>Map</DialogTitle>
-        <DialogDescription id="lobby-map-help" className="text-12 text-secondary">
-          Tap a room or a place to walk there. Search for a room, a place or a coworker.
-        </DialogDescription>
-        <SearchField value={query} onChange={setQuery} />
-        {narrow && <FloorTabs floor={floor} onFloor={setFloor} />}
-        <div ref={holderRef} className="w-full">
-          <MapSurface layout={layout} titles={!narrow} pois={pois} data={data} onHit={goHit} />
-        </div>
-        <Legend />
-        <EntryList entries={shown} looking={looking} data={data} onPick={goEntry} className="max-h-56 sm:grid-cols-2" />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** One legend entry per kind of place the building has. */
-function legend(): { kind: PoiKind; label: string }[] {
-  const seen = new Map<PoiKind, { kind: PoiKind; label: string }>();
-  for (const poi of allPois())
-    if (!seen.has(poi.kind)) seen.set(poi.kind, { kind: poi.kind, label: POI_LABEL[poi.kind] });
-  return [...seen.values()];
-}
-
-/** A pin: a small shape in the kind's colour with a pale rim, so it reads over any room art. */
-function PoiMark({ kind }: { kind: PoiKind }) {
-  const { colour, shape } = POI_STYLE[kind];
-  const ring = shape === "ring";
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "block size-3 shadow-[0_0_0_1.5px_rgba(255,255,255,0.92),0_1px_3px_rgba(0,0,0,0.5)]",
-        shape === "square" && "rounded-[2px]",
-        shape === "diamond" && "rotate-45 rounded-[2px]",
-        (shape === "dot" || ring) && "rounded-full",
-        ring && "border-[2.5px] bg-transparent",
-      )}
-      style={ring ? { borderColor: colour } : { background: colour }}
-    />
   );
 }
 
 const THUMB_ROW = 44;
 
 /** The mark in front of a result: the room's picture, a place's icon, or a person. */
-function EntryMark({ entry }: { entry: Entry }) {
+function EntryMark({ entry, faded }: { entry: Entry; faded: boolean }) {
   if (entry.kind === "room") {
     const def = roomById(entry.room);
     return (
       <span
         aria-hidden
-        className="shrink-0 overflow-hidden rounded"
+        className={cn("shrink-0 overflow-hidden rounded", faded && "opacity-50")}
         style={{ outline: `1px solid ${ROOM_TONE[entry.room]}` }}
       >
         <RoomThumb room={def} width={THUMB_ROW} height={Math.round((THUMB_ROW * def.size.height) / def.size.width)} />

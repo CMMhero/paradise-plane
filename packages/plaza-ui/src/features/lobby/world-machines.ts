@@ -62,7 +62,7 @@ const DIM = "#2f4657";
 const PALE = "#dff3fb";
 
 const reduced = () => playFrame()?.reducedMotion ?? false;
-const useOf = (o: RoomObject): ObjectUse | null => playFrame()?.objects?.get(o.id) ?? null;
+export const useOf = (o: RoomObject): ObjectUse | null => playFrame()?.objects?.get(o.id) ?? null;
 const drawnBy = (sub: string): DrawPerson | undefined =>
   playFrame()?.drawn?.find((one) => one.entry.person.sub === sub);
 
@@ -118,7 +118,7 @@ function clock(now: number): string {
 // One use: how far it is, and its sounds and words at the right moment
 // ---------------------------------------------------------------------------------------------
 
-type Cue = readonly [at: number, play: (loud: number, o: RoomObject, by: string, now: number) => void];
+export type Cue = readonly [at: number, play: (loud: number, o: RoomObject, by: string, now: number) => void];
 type Run = { key: string; ms: number };
 const runs = new Map<string, Run>();
 /** A cue this late is over: someone walking in hears only what comes next. */
@@ -132,7 +132,7 @@ function running(o: RoomObject, now: number): { use: ObjectUse; ms: number } | n
 }
 
 /** Plays the cues passed since the last frame, once per use. */
-function playCues(o: RoomObject, use: ObjectUse, ms: number, cues: readonly Cue[], now: number) {
+export function playCues(o: RoomObject, use: ObjectUse, ms: number, cues: readonly Cue[], now: number) {
   const key = use.key ?? String(use.until);
   let run = runs.get(o.id);
   if (!run || run.key !== key) {
@@ -380,10 +380,10 @@ export function bareFace(look: LobbyAvatar): LobbyAvatar {
   if (cover === "helmet") bare.hat = "none";
   return bare;
 }
-function faceImage(look: LobbyAvatar, initials: string, bare: boolean): CanvasImageSource | null {
+function faceImage(look: LobbyAvatar, bare: boolean): CanvasImageSource | null {
   let keys = faceKeys.get(look);
   if (!keys) {
-    const own = `scan|${thumbKey(look, "head", FACE_PX, 1, initials)}`;
+    const own = `scan|${thumbKey(look, "head", FACE_PX, 1)}`;
     faceKeys.set(look, (keys = { own, bare: coverOf(look) ? `${own}|bare` : own }));
   }
   const key = bare ? keys.bare : keys.own;
@@ -398,7 +398,6 @@ function faceImage(look: LobbyAvatar, initials: string, bare: boolean): CanvasIm
       ctx.setTransform(k, 0, 0, k, side / 2, side / 2 + 20 * k);
       drawFigure(ctx, {
         avatar: { ...avatar, pet: "none", aura: "none" },
-        initials,
         photo: null,
         facing: "down",
         seated: false,
@@ -482,9 +481,9 @@ const drawFaceReader: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) => {
   const come = still ? 1 : easeOutCubic(clamp01(run.ms / 520));
   const size = 25;
   const fy = my - size / 2 + (1 - come) * 14 + (still ? 0 : Math.sin(now / 420) * 0.25);
-  const own = faceImage(person.avatar, person.initials, false);
+  const own = faceImage(person.avatar, false);
   if (cover && bareK > 0) {
-    const bare = faceImage(person.avatar, person.initials, true);
+    const bare = faceImage(person.avatar, true);
     if (bare) ctx.drawImage(bare, mx - size / 2, fy, size, size);
     ctx.globalAlpha = bare ? 1 - bareK : 1;
   }
@@ -911,9 +910,9 @@ const REST = { x: 11.3, y: 5.6 } as const;
 /** They stand this far left of what the right hand does, so their head does not hide it. */
 const SIDE = 17;
 
-type Hand = { t: number; x: number; y: number; rest?: boolean };
+export type Hand = { t: number; x: number; y: number; rest?: boolean };
 /** Sets the right hand along `keys` (points in the room, or at the side) at `ms`. */
-function reach(p: StationPose, keys: readonly Hand[], ms: number) {
+export function reach(p: StationPose, keys: readonly Hand[], ms: number) {
   let i = 0;
   while (i < keys.length - 1 && keys[i + 1]!.t <= ms) i += 1;
   const a = keys[i]!;
@@ -932,7 +931,7 @@ function reach(p: StationPose, keys: readonly Hand[], ms: number) {
 }
 /** The use as the person's own pose sees it: also for the moment after it ends, while they step back. */
 const last = new WeakMap<Session, { use: ObjectUse; ms: number }>();
-function mine(s: Session, now: number): { use: ObjectUse; ms: number } | null {
+export function mine(s: Session, now: number): { use: ObjectUse; ms: number } | null {
   const use = useOf(s.object);
   const kept = last.get(s);
   if (use && use.by === s.sub && (use.until > now || !kept)) {

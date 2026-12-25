@@ -26,6 +26,14 @@ const ALLOWED: readonly { room: string; under: string; over: string; why: string
   },
   { room: "pantry", under: "decor@504,50", over: "object:espresso", why: "the espresso machine stands on the counter" },
   { room: "pantry", under: "decor@40,50", over: "object:vanity", why: "the vanity mirror hangs on the tiles" },
+  ...["restroom-men", "restroom-women"].flatMap((room) =>
+    ["sink-1", "sink-2", "sink-3", "bathduck"].map((id) => ({
+      room,
+      under: "decor@70,84",
+      over: `object:${id}`,
+      why: "it is set in, or sits on, the counter",
+    })),
+  ),
 ];
 
 const clashText = (room: string, a: WallItem, b: WallItem, why: string) =>

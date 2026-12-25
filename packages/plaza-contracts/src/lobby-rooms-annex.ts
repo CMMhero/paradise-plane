@@ -59,10 +59,7 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
     // Level 1, through the office's right wall; the cage door lines up with it.
     doors: [sideDoor("office", "left", SERVER_WALK, 300)],
     seats: [],
-    areas: [
-      { id: "cage", name: "Rack cage", emoji: "🗄️", x: 260, y: 130, w: 790, h: 490, link: null },
-      { id: "noc", name: "Console", emoji: "🖥️", x: 40, y: 440, w: 200, h: 230, link: null },
-    ],
+    areas: [],
     objects: [
       ...serverRacks(),
       {
@@ -121,10 +118,7 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
     // Ground floor, through the warehouse's left wall.
     doors: [sideDoor("warehouse", "right", ARCHIVE_WALK, 420)],
     seats: [],
-    areas: [
-      { id: "shelving", name: "Compact shelving", emoji: "🗄️", x: 60, y: 120, w: 560, h: 440, link: null },
-      { id: "boxes", name: "Archive boxes", emoji: "📦", x: 900, y: 120, w: 220, h: 620, link: null },
-    ],
+    areas: [],
     objects: [
       // The whole bank down to its crank wheels: turning one opens a new aisle for everyone (a `prop`
       // play). Its footprint covers the bank so the live units are never culled or tapped through.

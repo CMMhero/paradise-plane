@@ -6,6 +6,7 @@ import {
   type InventoryItemId,
   type PutEquip,
 } from "@plaza/contracts";
+import { focusDialog } from "./collectible-detail";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
@@ -25,6 +26,8 @@ import { cn } from "../../lib/utils";
 import { rarityColor, rarityLabel } from "./collection-model";
 import { Chip, SortSelect } from "./filter-toolbar";
 import { PACK_RARITY_COLOUR, PackItemArt } from "./pack-item-art";
+import { WearingMark } from "./collection-items";
+import { TileHint } from "./tile-hint";
 import { filterShop, NO_SHOP_FILTER, shopEntries, type ShopEntry, type ShopFilter, type ShopSort } from "./shop-filter";
 
 const PAGE = 24;
@@ -58,33 +61,39 @@ function ShopTile({
 }) {
   return (
     <li className="min-w-0 [contain-intrinsic-size:auto_170px] [content-visibility:auto]">
-      {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
-      <button
-        type="button"
-        onClick={onOpen}
-        data-testid="shop-item"
-        data-item={entry.key}
-        data-owned={entry.owned || undefined}
-        aria-label={`${entry.name}, ${rarityLabel(entry.rarity)}, ${entry.owned ? "owned" : `${entry.price} coins`}. Open details`}
-        className="flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:ring-inset"
-      >
-        <PackItemArt itemKey={entry.key} name={name} size="tile" />
-        <span className="flex min-w-0 flex-col gap-0.5 px-0.5">
-          <span className="truncate text-14 font-medium">{entry.name}</span>
-          <span className="flex min-w-0 items-center justify-between gap-1.5 text-12">
-            <span className="truncate font-medium" style={{ color: rarityColor(entry.rarity) }}>
-              {rarityLabel(entry.rarity)}
-            </span>
-            {entry.owned ? (
-              <span className="flex items-center gap-1 text-secondary">
-                <Check className="size-3.5" aria-hidden /> {entry.worn ? "Worn" : "Owned"}
-              </span>
-            ) : (
-              <Price coins={entry.price} className={cn("text-13", short && "opacity-55")} />
-            )}
+      <TileHint tip={{ name: entry.name, rarity: rarityLabel(entry.rarity), how: entry.how }}>
+        {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
+        <button
+          type="button"
+          onClick={onOpen}
+          data-testid="shop-item"
+          data-item={entry.key}
+          data-owned={entry.owned || undefined}
+          aria-label={`${entry.name}, ${rarityLabel(entry.rarity)}, ${entry.owned ? "owned" : `${entry.price} coins`}. Open details`}
+          data-worn={(entry.owned && entry.worn) || undefined}
+          className="ct flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active"
+        >
+          <span className="ct-pic">
+            <PackItemArt itemKey={entry.key} name={name} size="tile" />
+            {entry.owned && entry.worn && <WearingMark />}
           </span>
-        </span>
-      </button>
+          <span className="flex min-w-0 flex-col gap-0.5 px-0.5">
+            <span className="truncate text-14 font-medium">{entry.name}</span>
+            <span className="flex min-w-0 items-center justify-between gap-1.5 text-12">
+              <span className="truncate font-medium" style={{ color: rarityColor(entry.rarity) }}>
+                {rarityLabel(entry.rarity)}
+              </span>
+              {entry.owned ? (
+                <span className="flex items-center gap-1 text-secondary">
+                  <Check className="size-3.5" aria-hidden /> {entry.worn ? "Worn" : "Owned"}
+                </span>
+              ) : (
+                <Price coins={entry.price} className={cn("text-13", short && "opacity-55")} />
+              )}
+            </span>
+          </span>
+        </button>
+      </TileHint>
     </li>
   );
 }
@@ -140,7 +149,7 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
           <Badge variant={owned ? "secondary" : "outline"}>{owned ? "Owned" : <Price coins={entry.price} />}</Badge>
         </DialogDescription>
       </DialogHeader>
-      <PackItemArt itemKey={entry.key} name={name} size="large" />
+      <PackItemArt itemKey={entry.key} name={name} size="large" detail />
       {!owned && (
         <div className="flex flex-col gap-1">
           <h3 className="text-12 font-semibold tracking-wide text-secondary uppercase">Ways to get it</h3>
@@ -325,7 +334,7 @@ export function ShopItems({ data, name, coins }: { data: CollectionMe; name: str
         </Button>
       )}
       <Dialog open={picked !== null} onOpenChange={(next) => !next && open(null)}>
-        <DialogContent className="sm:max-w-md" data-testid="shop-detail">
+        <DialogContent className="sm:max-w-md" data-testid="shop-detail" onOpenAutoFocus={focusDialog}>
           {picked && <ShopDetail key={picked.key} entry={picked} name={name} coins={coins} />}
         </DialogContent>
       </Dialog>

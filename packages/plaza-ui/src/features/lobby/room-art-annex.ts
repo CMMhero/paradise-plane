@@ -18,11 +18,6 @@ export const ANNEX_PALETTES: Record<AnnexRoomId, Palette> = {
   archive: { floorA: "#a3a7aa", floorB: "#9b9fa2", wall: "#d8dbd6", wallTrim: "#a8ada7", window: "#dfe9ee" },
 };
 
-export const ANNEX_FLOORS: Record<AnnexRoomId, "tiles" | "carpetTiles"> = {
-  server: "tiles",
-  archive: "carpetTiles",
-};
-
 export const ANNEX_GRADE: Partial<Record<AnnexRoomId, [string, number]>> = {
   server: ["#5aa8ff", 0.08],
   archive: ["#fff4dc", 0.04],

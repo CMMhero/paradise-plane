@@ -11,6 +11,7 @@ import {
   MIN_SCALE,
   nearestFreeSeat,
   personAt,
+  pruneLeavers,
   screenToRoom,
   seatAt,
 } from "./lobby-state";
@@ -89,16 +90,54 @@ describe("applyEvent", () => {
     const people = [person("a", 100, 100, { arrived: 50_000 }), person("b", 200, 200, { arrived: 20_000 })];
     // This browser's clock is 1000 s behind the server's.
     applyEvent(state, { kind: "snapshot", you: "a", people, muted_until: null, t: 50_030 }, 49_030);
-    expect(state.people.get("a")!.arrival).toEqual({ x: 100, y: 100, at: 49_000 });
+    expect(state.people.get("a")!.arrival).toEqual({ x: 100, y: 100, at: 49_000, how: "in" });
     expect(state.people.get("b")!.arrival).toBeNull();
     applyEvent(state, { kind: "join", person: person("c", 300, 300, { arrived: 60_000 }), t: 60_000 }, 59_000);
     const { arrival } = state.people.get("c")!;
-    expect(arrival).toEqual({ x: 300, y: 300, at: 59_000 });
+    expect(arrival).toEqual({ x: 300, y: 300, at: 59_000, how: "in" });
     applyEvent(state, { kind: "update", person: person("c", 0, 0, { arrived: 60_000 }) }, 59_100);
     expect(state.people.get("c")!.arrival).toBe(arrival);
     // Reconnected: the server says nothing about arriving.
     applyEvent(state, { kind: "join", person: person("d", 300, 300), t: 61_000 }, 60_000);
     expect(state.people.get("d")!.arrival).toBeNull();
+  });
+
+  test("someone leaving stays as a picture for their effect, and is out of every list at once", () => {
+    const poof = { ...DEFAULT_AVATAR, arrival: "poof" as const };
+    const state = seeded();
+    const join = (sub: string, avatar: LobbyPerson["avatar"] = poof) =>
+      applyEvent(state, { kind: "join", person: person(sub, 200, 200, { avatar }) }, 0);
+    join("c");
+    expect(applyEvent(state, { kind: "leave", sub: "c", how: "tp" }, 1000)).toBe("roster");
+    expect(state.people.has("c")).toBe(false);
+    expect(state.leavers.get("c")).toMatchObject({ how: "tp", at: 1000 });
+    pruneLeavers(state, 1500);
+    expect(state.leavers.size).toBe(1);
+    pruneLeavers(state, 3000);
+    expect(state.leavers.size).toBe(0);
+
+    // A dropped connection: they stand there until the answer, and coming back undoes it.
+    join("c");
+    applyEvent(state, { kind: "leave", sub: "c", how: "wait" }, 4000);
+    pruneLeavers(state, 8000);
+    expect(state.leavers.get("c")!.at).toBeNull();
+    join("c");
+    expect(state.leavers.size).toBe(0);
+    applyEvent(state, { kind: "leave", sub: "c", how: "wait" }, 9000);
+    expect(applyEvent(state, { kind: "leave", sub: "c", how: "exit" }, 14_000)).toBe("none");
+    expect(state.leavers.get("c")!.at).toBe(14_000);
+    // No answer ever: gone by themselves.
+    join("d");
+    applyEvent(state, { kind: "leave", sub: "d", how: "wait" }, 20_000);
+    pruneLeavers(state, 29_000);
+    expect(state.leavers.size).toBe(0);
+
+    // An older server's word, or no effect picked: gone as before.
+    join("c");
+    applyEvent(state, { kind: "leave", sub: "c" }, 30_000);
+    join("e", DEFAULT_AVATAR);
+    applyEvent(state, { kind: "leave", sub: "e", how: "exit" }, 30_000);
+    expect(state.leavers.size).toBe(0);
   });
 
   test("update keeps position and bubble, takes the rest", () => {

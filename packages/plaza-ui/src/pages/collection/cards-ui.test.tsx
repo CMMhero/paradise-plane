@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { elbow, gateValve } from "../../components/cards/fixtures";
-import { newPacks, packToastTitle } from "../../components/cards/pack-toaster";
+import { newPacks, packToastText } from "../../components/cards/pack-toaster";
 import { packsLabel } from "../../components/cards/open-packs-cta";
 import type { CardsMe } from "../../lib/cards-api";
 import { CoverPicker } from "./cover-picker";
@@ -71,7 +71,7 @@ describe("pockets", () => {
     );
     expect(missing).toContain('data-slot-state="missing"');
     expect(missing).toContain("014/412");
-    expect(missing).toContain("/public/cards/art/elbow-cs.webp");
+    expect(missing).toContain("/public/cards/thumb/elbow-cs.webp");
     expect(missing).not.toContain("tcg-card");
   });
 
@@ -202,14 +202,18 @@ describe("pack call to action and toast", () => {
   });
 
   test("only a level pack says Level up", () => {
-    const from = (...sources: (string | null)[]) => packToastTitle(sources.map((source) => ({ source })));
-    expect(from("level")).toBe("Level up! You got a pack");
-    expect(from("level", "premium_level")).toBe("Level up! You got 2 packs");
-    expect(from(null)).toBe("Level up! You got a pack");
+    const from = (...sources: (string | null)[]) =>
+      packToastText(
+        sources.map((source) => ({ source, level: 5 })),
+        [],
+      ).title;
+    expect(from("level")).toBe("Level 5");
+    expect(from("level", "premium_level")).toBe("Level 5");
+    expect(from(null)).toBe("Level 5");
     expect(from("daily")).toBe("Daily pack claimed");
-    expect(from("season")).toBe("Season reward! You got a pack");
-    expect(from("admin")).toBe("A gift! You got a pack");
-    expect(from("something-new")).toBe("You got a pack");
-    expect(from("daily", "season")).toBe("You got 2 packs");
+    expect(from("season")).toBe("Season reward");
+    expect(from("admin")).toBe("A gift");
+    expect(from("something-new")).toBe("You got packs");
+    expect(from("daily", "season")).toBe("You got packs");
   });
 });

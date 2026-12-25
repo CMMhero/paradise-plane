@@ -1,6 +1,6 @@
 import { celShade } from "./cel";
 import { bin, teaCup } from "./prop-appliances";
-import { flatPanel, keyboard, monitorBack, monitorFront, mouse, type Picture } from "./prop-desk";
+import { flatPanel, keyboard, monitorFront, mouse, type Picture } from "./prop-desk";
 import { CHROME, EDGE, IRON, PINE, RUBBER, SEAM, WALNUT, grain, slab, under } from "./prop-kit";
 import { BOARD_CHAIR, taskChair } from "./prop-seats";
 import { rgba, shade, type Paint } from "./room-art-kit";
@@ -197,27 +197,6 @@ export function guardDesk(p: Paint, x: number, y: number, w: number) {
   p.box(x + w - 21, y + 5, 17, 11.6, celShade("#faf8f2", 0.3), 1);
   p.box(x + w - 21, y + 4.4, 17, 11, "#faf8f2", 1);
   p.rect(x + w - 13, y + 4.4, 1, 11, "rgba(60,50,60,0.35)");
-}
-
-/** The monitor on the reception counter, its back to the hall, and a vase of flowers. */
-export function receptionKit(p: Paint, monitorX: number, monitorBase: number, vaseX: number, vaseBase: number) {
-  monitorBack(p, monitorX, monitorBase, 36);
-  p.box(vaseX - 6, vaseBase - 14, 12, 14, "#8fb9d2", [2, 2, 5, 5]);
-  p.box(vaseX - 6, vaseBase - 14, 8, 13.6, "#c5dfee", [2, 1, 2, 5]);
-  for (const [dx, dy, r, colour] of [
-    [-6, -21, 4.2, "#ea7fb0"],
-    [7, -20, 4, "#e8584a"],
-    [1, -27, 4.4, "#f3cf5c"],
-    [-1, -19, 3.4, "#ffffff"],
-  ] as const) {
-    p.stroke("#3f9159", 1.1, (c) => {
-      c.moveTo(vaseX, vaseBase - 13);
-      c.lineTo(vaseX + dx, vaseBase + dy);
-    });
-    p.ellipse(vaseX + dx, vaseBase + dy, r, r * 0.9, celShade(colour, 0.2));
-    p.ellipse(vaseX + dx - 0.6, vaseBase + dy - 0.6, r * 0.8, r * 0.7, colour);
-    p.ellipse(vaseX + dx, vaseBase + dy, r * 0.3, r * 0.28, "#a8622a");
-  }
 }
 
 /** The cafe's bar: a thick wooden top over a panelled front with a foot rail. */

@@ -133,6 +133,51 @@ export const PERSONAS: Record<PersonaId, { title: string; emoji: string; blurb: 
   "fresh-start": { title: "Fresh Start", emoji: "✨", blurb: "Your story at Paradise is just beginning." },
 };
 
+/** The same persona in a line that fits anybody's profile: `PERSONAS` blurbs talk to the person themselves. */
+export const PERSONA_ABOUT: Record<PersonaId, string> = {
+  "streak-keeper": "Shows up, day after day after day.",
+  gatekeeper: "The quality bar: nothing gets through unchecked.",
+  "heavy-lifter": "Takes the big ones. L and XL, no problem.",
+  "night-owl": "Does the best work after the lights go down.",
+  "early-bird": "Done before the first coffee goes cold.",
+  sprinter: "Huge days, all at once.",
+  "steady-hand": "On time, every time.",
+  closer: "Nothing left half done. Item after item, closed.",
+  "voice-of-the-team": "A comment on every thread. Nobody left guessing.",
+  collector: "The card book keeps getting thicker.",
+  "badge-hunter": "If there is a badge for it, it gets earned.",
+  "puzzle-pro": "The daily games never stand a chance.",
+  explorer: "Every room, every floor, every corner of the lobby.",
+  "all-rounder": "Work, games, achievements: a bit of everything.",
+  "rising-star": "A strong start, with more to come.",
+  "fresh-start": "The story at Paradise is just beginning.",
+};
+
+/** The newest year whose Wrapped has opened (it may have shut again), or null before the first one ever. */
+export function newestWrappedYear(now: Date): number | null {
+  const { open, year } = wrappedWindow(now);
+  const newest = open ? year : year - 1;
+  return newest >= FIRST_WRAPPED_YEAR ? newest : null;
+}
+
+/** One year's Wrapped role on a profile. */
+export const ProfileRole = z.object({
+  year: z.int(),
+  persona: PersonaId,
+  /** What earns the role, from the rule that picked it. Never the person's own numbers. */
+  why: z.string(),
+});
+export type ProfileRole = z.infer<typeof ProfileRole>;
+
+/** The Wrapped roles on a profile: only years the person has watched, so nobody learns theirs from somebody else. */
+export const ProfileWrapped = z.object({
+  /** Newest year first; the first is the one the header shows. */
+  roles: z.array(ProfileRole),
+  /** To the owner only: the open Wrapped they have not watched yet, which will show their role. */
+  pending: z.int().nullable(),
+});
+export type ProfileWrapped = z.infer<typeof ProfileWrapped>;
+
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Rarity = z.enum(RARITIES);
 const Finish = z.enum(FINISHES);
@@ -165,6 +210,8 @@ export const WrappedStats = z.object({
     games: z.int().nonnegative(),
     /** Found in packs. Added in 2.47. */
     packs: z.int().nonnegative().default(0),
+    /** The first items of each week. Added in 2.48. */
+    weekly: z.int().nonnegative().default(0),
   }),
   level: z.object({
     /** Level at the start of the year: levels start again on 1 January, so 1. */

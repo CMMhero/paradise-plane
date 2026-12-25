@@ -67,6 +67,10 @@ function underFinger(target: EventTarget | null, sheet: HTMLElement): { own: boo
   return { own: false, scroller: null };
 }
 
+/** The slide in and out, when no finger throws it. */
+const SLIDE_MS = 300;
+const SLIDE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 const FOCUSABLE =
   "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex='-1']), [contenteditable='true']";
 
@@ -115,7 +119,27 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
   /** How much of the sheet shows now, its speed, and the frame that moves it. */
   /** The last press on the handle was a drag, not a tap. */
   const dragged = useRef(false);
-  const motion = useRef({ visible: 0, velocity: 0, raf: 0 });
+  const motion = useRef({
+    visible: 0,
+    velocity: 0,
+    raf: 0,
+    slide: undefined as ReturnType<typeof setTimeout> | undefined,
+  });
+
+  /** Ends a slide under way where it is now, for whoever moves the sheet next. */
+  const halt = useCallback(() => {
+    const state = motion.current;
+    cancelAnimationFrame(state.raf);
+    if (state.slide === undefined) return;
+    clearTimeout(state.slide);
+    state.slide = undefined;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    const at = new DOMMatrixReadOnly(getComputedStyle(sheet).transform);
+    state.visible = live.current.drawer ? sheet.offsetWidth - at.m41 : sheet.offsetHeight - at.m42;
+    sheet.style.transition = "";
+    if (backdropRef.current) backdropRef.current.style.transition = "";
+  }, []);
 
   /** Puts `visible` pixels of the sheet on screen: above half it grows, below half it slides away. */
   const place = useCallback((visible: number) => {
@@ -138,14 +162,48 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
 
   const glide = useCallback(
     (target: number, done?: () => void) => {
+      halt();
       const state = motion.current;
-      cancelAnimationFrame(state.raf);
       const from = state.visible;
       const speed = state.velocity;
       state.velocity = 0;
       if (calm() || Math.abs(from - target) < 0.5) {
         place(target);
         done?.();
+        return;
+      }
+      const sheet = sheetRef.current;
+      if (speed === 0 && sheet) {
+        // No finger's speed to carry on: the browser slides it by itself. A panel that keeps the page busy while it
+        // is built (the look editor on a phone) then no longer holds the sheet back below the screen.
+        const size = Math.max(live.current.stops.half, from, target);
+        const slide = `${SLIDE_MS}ms ${SLIDE_EASE}`;
+        const to = (visible: number) => {
+          if (live.current.drawer) {
+            sheet.style.width = `${size}px`;
+            sheet.style.transform = `translate3d(${size - visible}px,0,0)`;
+          } else {
+            sheet.style.height = `${size}px`;
+            sheet.style.transform = `translate3d(0,${size - visible}px,0)`;
+          }
+        };
+        to(from);
+        // Laid out where it is, so there is a way to go.
+        void sheet.offsetHeight;
+        sheet.style.transition = `transform ${slide}`;
+        to(target);
+        const backdrop = backdropRef.current;
+        if (backdrop) {
+          backdrop.style.transition = `opacity ${slide}`;
+          backdrop.style.opacity = String(Math.min(1, target / Math.max(1, live.current.stops.half)));
+        }
+        state.slide = setTimeout(() => {
+          state.slide = undefined;
+          sheet.style.transition = "";
+          if (backdrop) backdrop.style.transition = "";
+          place(target);
+          done?.();
+        }, SLIDE_MS + 40);
         return;
       }
       let began = 0;
@@ -162,18 +220,19 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
       };
       state.raf = requestAnimationFrame(frame);
     },
-    [place],
+    [place, halt],
   );
 
   // Opening, another panel, a new stop, a turned phone, the keyboard: glide to where it belongs.
   const goal = open ? stops[view.keyboard ? "full" : snap] : 0;
   useLayoutEffect(() => {
     if (!mounted) return;
+    halt();
     place(motion.current.visible);
     glide(goal, open ? undefined : () => setMounted(false));
-    return () => cancelAnimationFrame(motion.current.raf);
+    return halt;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `drawer` and `half` change how it is placed
-  }, [mounted, open, goal, drawer, stops.half, glide, place]);
+  }, [mounted, open, goal, drawer, stops.half, glide, place, halt]);
   useEffect(() => {
     // A drawer never covers the whole room.
     if (open) onSnap?.(drawer ? "half" : snap);
@@ -216,7 +275,7 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
     };
     let drag: Drag | null = null;
     const begin = (x: number, y: number, target: EventTarget | null, t: number) => {
-      cancelAnimationFrame(motion.current.raf);
+      halt();
       motion.current.velocity = 0;
       const from = motion.current.visible;
       const last = { at: live.current.drawer ? x : y, t };
@@ -302,7 +361,7 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
       sheet.removeEventListener("touchcancel", release);
       sheet.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [mounted, glide, place]);
+  }, [mounted, glide, place, halt]);
 
   if (!mounted || typeof document === "undefined") return null;
   const twoStops = stops.half < stops.full && !view.keyboard;
@@ -316,7 +375,10 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
         aria-hidden
         data-lobby-backdrop
         className="absolute inset-0 touch-none bg-black/35 opacity-0"
-        onClick={onClose}
+        // A second, impatient tap while it still slides in is not a wish to close it.
+        onClick={() => {
+          if (motion.current.slide === undefined) onClose();
+        }}
       />
       <div
         ref={sheetRef}

@@ -1,7 +1,8 @@
 import {
   LOBBY_CHANNEL,
   LOBBY_ROOM_IDS,
-  LobbyDirectoryEvent,
+  type LobbyDirectoryEvent,
+  readDirectory,
   LobbyRoomId,
   LobbyServerEvent,
   roomById,
@@ -24,6 +25,7 @@ import { outbox, predict, seal, unsend, waitingMs, type Intent } from "./motion"
 import type { ActivitySource } from "./presence-activity";
 import {
   applyEvent,
+  guessSeat,
   createLobbyState,
   rosterOf,
   type ChatLine,
@@ -68,6 +70,7 @@ const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
   "watch",
   "share",
   "prop",
+  "act",
   "item",
   "card_show",
   "typing",
@@ -569,9 +572,9 @@ export function createLobbySession(deps: SessionDeps) {
   function onDirectoryMessage(message: ChannelMessage) {
     if (message.type === "unsubscribed" && message.reason === "kicked") return kicked(message.until);
     if (message.type !== "event") return;
-    const parsed = LobbyDirectoryEvent.safeParse(message.data);
-    if (!parsed.success) return;
-    directory = parsed.data;
+    const event = readDirectory(message.data);
+    if (!event) return;
+    directory = event;
     changed();
   }
 
@@ -807,6 +810,12 @@ export function createLobbySession(deps: SessionDeps) {
     },
     publish(data: unknown) {
       return hold?.client.publish(roomChannel(room), data) ?? false;
+    },
+    /** Sit down on `seat`, or get up (null): your figure does it now, the server hears of it. */
+    seat(seat: string | null) {
+      hold?.client.publish(roomChannel(room), seat === null ? { kind: "stand" } : { kind: "sit", seat });
+      guessSeat(state.current, seat, now());
+      changed();
     },
     /** Shows `text` in the chat log for you alone (slash command answers, /help). */
     say(text: string) {

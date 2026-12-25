@@ -102,8 +102,10 @@ export function forAudience(view: ProfileView, audience: Audience): ProfileView 
   if (audience === "colleagues") return view;
   const photo = blockOf(view, "avatar");
   const links = blockOf(view, "links");
+  const { wrapped, ...rest } = view;
   return {
-    ...view,
+    ...rest,
+    ...(wrapped && view.theme.role === "public" ? { wrapped: { ...wrapped, pending: null } } : {}),
     avatar_url: photo?.on ? photo.url : null,
     level: null,
     hold: null,

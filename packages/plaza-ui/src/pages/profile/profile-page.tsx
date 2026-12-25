@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { Heatmap } from "../../components/streak/heatmap";
 import { StreakSummary } from "../../components/streak/streak-widget";
 import { Button } from "../../components/ui/button";
-import { useOwnStyles } from "../../components/cosmetics";
-import { ProfileCard, PublicBadge } from "../../features/profiles/profile-card";
+import { CustomisableProfile } from "../../features/profiles/customise/customise-page";
+import { PublicBadge } from "../../features/profiles/profile-card";
 import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../../features/profiles/profiles-api";
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
@@ -25,7 +25,6 @@ export function ProfilePage() {
     queryFn: () => fetchProfile(sub!),
     enabled: sub !== undefined,
   });
-  const styles = useOwnStyles(sub);
   const streak = useQuery({ queryKey: STREAK_KEY, queryFn: fetchStreak });
   const isAdmin = me.data?.role === "admin";
   return (
@@ -33,13 +32,13 @@ export function ProfilePage() {
       {own.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
-        <ProfileCard
+        <CustomisableProfile
+          sub={own.data.sub}
           view={view.data}
-          styles={styles}
           status={<PublicBadge isPublic={own.data.is_public} />}
           actions={
             <>
-              <Button asChild>
+              <Button asChild variant="outline">
                 <Link to={href("/profile/edit")}>Edit page</Link>
               </Button>
               <Button asChild variant="outline">

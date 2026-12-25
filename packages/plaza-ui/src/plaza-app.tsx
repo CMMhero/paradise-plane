@@ -6,8 +6,8 @@ import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { PackToaster } from "./components/cards/pack-toaster";
 import { CoinToaster } from "./components/coins/coin-toaster";
 import { XpToaster } from "./components/xp-toaster";
+import { Skeleton } from "./components/ui/skeleton";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { LobbyPage } from "./features/lobby";
 import { HostChatProvider, type HostChat } from "./host-chat";
 import { HostLobbyToolsProvider, type HostLobbyTools } from "./host-lobby-tools";
 import { HostWidgetsProvider, type HostWidgets } from "./host-widgets";
@@ -16,7 +16,7 @@ import { RealtimeProvider } from "./lib/realtime-context";
 import { createApiClient, DEFAULT_API_BASE, setApiClient, type GetToken } from "./lib/api-client";
 import { useFeatures } from "./hooks/use-features";
 import { PlazaFeaturesContext, PlazaLocationProvider, serverBaseOf, type PlazaLocation } from "./plaza-context";
-import { gated, loadPages, PLAZA_PAGE_ROUTES } from "./plaza-routes";
+import { gated, loadCollection, loadPages, PLAZA_PAGE_ROUTES } from "./plaza-routes";
 import { StandbyLauncher } from "./standby/launcher";
 import { StandbyScreen } from "./standby/standby-screen";
 
@@ -24,6 +24,10 @@ import { StandbyScreen } from "./standby/standby-screen";
 const LobbyAutoPresence = lazy(() =>
   import("./features/lobby/auto-presence").then((module) => ({ default: module.LobbyAutoPresence })),
 );
+/** The lobby is most of Plaza's code: fetched at once when Plaza opens on it, and otherwise when it is entered. */
+const loadLobby = () => import("./features/lobby");
+if (typeof window !== "undefined" && /\/lobby\/?$/.test(window.location.pathname)) void loadLobby().catch(() => {});
+const LobbyPage = lazy(() => loadLobby().then((module) => ({ default: module.LobbyPage })));
 const UnlockToaster = lazy(() =>
   import("./features/lobby/unlock-toaster").then((module) => ({ default: module.UnlockToaster })),
 );
@@ -107,7 +111,18 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
 
 const APP_ROUTES: RouteObject[] = [
   gated("standby", "display", <StandbyScreen />),
-  { element: <PlazaFrame wide />, children: [gated("lobby", "lobby", <LobbyPage />)] },
+  {
+    element: <PlazaFrame wide />,
+    children: [
+      gated(
+        "lobby",
+        "lobby",
+        <Suspense fallback={<Skeleton className="h-[70dvh] rounded-xl bg-layer-1" aria-label="Loading" />}>
+          <LobbyPage />
+        </Suspense>,
+      ),
+    ],
+  },
   { element: <PlazaFrame />, children: PLAZA_PAGE_ROUTES },
 ];
 
@@ -117,7 +132,10 @@ const PAGES_AFTER_MS = 6_000;
 function PlazaRoutes() {
   useEffect(() => {
     // A failure is met (and shown) when a page is opened.
-    const timer = window.setTimeout(() => void loadPages().catch(() => {}), PAGES_AFTER_MS);
+    const timer = window.setTimeout(
+      () => void Promise.all([loadPages(), loadCollection()]).catch(() => {}),
+      PAGES_AFTER_MS,
+    );
     return () => window.clearTimeout(timer);
   }, []);
   return useRoutes(APP_ROUTES);

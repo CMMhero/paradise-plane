@@ -1,8 +1,10 @@
 import { DEFAULT_STATION, isLiveStationKey, StationId, type RadioSnapshot } from "@plaza/contracts";
-import { ArrowLeft, Radio, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
+import { LoadError, LoadingBlocks } from "../../components/ui/load-state";
+import { PageHeader } from "../../components/ui/page-header";
 import { useMe } from "../../hooks/use-me";
 import { cn } from "../../lib/utils";
 import { useEmbedded } from "../lobby/apps/embedded";
@@ -15,18 +17,10 @@ import { NowPlayingCard, type Me } from "./now-playing";
 import { QueueList } from "./queue-list";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
 import { radioPlayer } from "./radio-player";
-import { RoomBadge, RoomsGrid } from "./rooms-grid";
+import { RoomBadge, RoomsGrid, ROOMS_BACK } from "./rooms-grid";
 import { useCloseRoom, useRadioSnapshot, useRooms } from "./use-radio";
 import { useRadioKeys } from "./use-radio-controls";
 import { PersonLink } from "../profiles/profile-popup";
-
-function Status({ children, error = false }: { children: string; error?: boolean }) {
-  return (
-    <p className={error ? "text-14 text-danger-primary" : "text-14 text-secondary"} role="status">
-      {children}
-    </p>
-  );
-}
 
 function CloseRoomButton({ snapshot, me, onClosed }: { snapshot: RadioSnapshot; me: Me; onClosed: () => void }) {
   const close = useCloseRoom();
@@ -75,35 +69,41 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
     return () => clearInterval(timer);
   }, [station, off]);
 
-  const back = (
-    <Button variant="ghost" size="sm" onClick={onBack} className="self-start">
-      <ArrowLeft />
-      Rooms
-    </Button>
-  );
   if (!data)
     return (
-      <div className="flex flex-col gap-3">
-        {back}
-        {snapshot.isError ? <Status error>This room is closed or does not exist.</Status> : <Status>Loading…</Status>}
+      <div className="flex flex-col gap-4">
+        <PageHeader title="Room" back={ROOMS_BACK} />
+        {snapshot.isError ? (
+          <LoadError>This room is closed or does not exist.</LoadError>
+        ) : (
+          <LoadingBlocks count={2} className="h-44" listClassName="gap-4" />
+        )}
       </div>
     );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {back}
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-18 font-semibold">
-          <RoomBadge emoji={data.station.emoji} className="size-8 text-16" />
-          <span className="truncate">{data.station.name}</span>
-        </h2>
-        <CloseRoomButton snapshot={data} me={me} onClosed={onBack} />
-      </div>
-      {data.station.owner && (
-        <p className="-mt-2 text-12 text-secondary">
-          Opened by <PersonLink sub={data.station.owner.sub} name={data.station.owner.name} />
+      <PageHeader
+        back={ROOMS_BACK}
+        title={
+          <span className="flex min-w-0 items-center gap-2">
+            <RoomBadge emoji={data.station.emoji} className="size-8 text-16" />
+            <span className="min-w-0 truncate">{data.station.name}</span>
+          </span>
+        }
+        subtitle={
+          data.station.owner && (
+            <>
+              Opened by <PersonLink sub={data.station.owner.sub} name={data.station.owner.name} />
+            </>
+          )
+        }
+        actions={<CloseRoomButton snapshot={data} me={me} onClosed={onBack} />}
+      />
+      {data.off && (
+        <p className="text-14 text-secondary" role="status">
+          {`${OFF_COPY[data.off]}.`}
         </p>
       )}
-      {data.off && <Status>{`${OFF_COPY[data.off]}.`}</Status>}
       <div className={cn("grid gap-4", !embedded && "@4xl/page:grid-cols-[minmax(0,1fr)_18rem]")}>
         <div className="flex min-w-0 flex-col gap-4">
           <NowPlayingCard snapshot={data} receivedAt={snapshot.dataUpdatedAt} me={me} />
@@ -118,6 +118,8 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
   );
 }
 
+const LoadingRooms = () => <LoadingBlocks count={4} className="h-36" listClassName="grid gap-3 @xl/page:grid-cols-2" />;
+
 /**
  * The radio: a grid of rooms, then one room. The open room lives in the URL (`?room=<id>`), so a
  * room link can be shared and the back button returns to the grid.
@@ -129,7 +131,6 @@ export function RadioPage() {
   const requested = params.get("room");
   const room = requested && StationId.safeParse(requested).success ? requested : null;
   const sub = me.data?.sub;
-  const embedded = useEmbedded();
 
   useEffect(() => {
     if (sub) radioPlayer.use(sub);
@@ -141,31 +142,31 @@ export function RadioPage() {
   const person: Me | null = me.data ? { sub: me.data.sub, isAdmin: me.data.role === "admin" } : null;
 
   return (
-    <section className="flex flex-col gap-5">
-      {!embedded && (
-        <header className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-accent-primary">
-            <Radio className="size-5" aria-hidden />
-          </span>
-          <h1 className="text-24 font-semibold tracking-tight">Radio</h1>
-        </header>
-      )}
+    <section className="flex flex-col gap-4">
       {!person ? (
-        me.isError ? (
-          <Status error>The radio did not load.</Status>
-        ) : (
-          <Status>Loading…</Status>
-        )
+        <>
+          <PageHeader title="Radio" />
+          {me.isError ? (
+            <LoadError onRetry={() => void me.refetch()}>The radio did not load.</LoadError>
+          ) : (
+            <LoadingRooms />
+          )}
+        </>
       ) : room && isLiveStationKey(room) ? (
-        <LiveStationView key={room} station={room} me={person} onBack={() => open(null)} />
+        <LiveStationView key={room} station={room} me={person} />
       ) : room ? (
         <RoomView key={room} station={room} me={person} onBack={() => open(null)} />
       ) : rooms.data ? (
         <RoomsGrid list={rooms.data} onOpen={open} isAdmin={person.isAdmin} />
-      ) : rooms.isError ? (
-        <Status error>The radio did not load.</Status>
       ) : (
-        <Status>Loading…</Status>
+        <>
+          <PageHeader title="Radio" />
+          {rooms.isError ? (
+            <LoadError onRetry={() => void rooms.refetch()}>The radio did not load.</LoadError>
+          ) : (
+            <LoadingRooms />
+          )}
+        </>
       )}
     </section>
   );

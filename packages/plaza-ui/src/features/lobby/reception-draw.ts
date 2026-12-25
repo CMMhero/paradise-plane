@@ -107,7 +107,7 @@ function visitFor(now: number, people: readonly { x: number; y: number }[]): num
 }
 
 /**
- * The receptionist, the company name on the logo wall and her nameplate. Call before people are
+ * The receptionist and her name plate. Call before people are
  * drawn, so visitors stand in front of the desk.
  */
 export function drawReception(
@@ -127,20 +127,6 @@ export function drawReception(
   const since = visitFor(now, frame.people);
   const pose = receptionistPose(now, frame.people, reducedMotion, since, visit.facing);
   visit.facing = pose.facing;
-  // The name on the logo wall, in brushed gold.
-  ctx.save();
-  ctx.font = canvasFont(font, 13, 800);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(60,40,10,0.35)";
-  ctx.fillText("PARADISE PERKASA", 661, 64);
-  ctx.fillStyle = "#c99a3c";
-  ctx.fillText("PARADISE PERKASA", 660, 63);
-  ctx.font = canvasFont(font, 6, 600);
-  ctx.fillStyle = "#6b4a1e";
-  ctx.fillText("PIPES · FLANGES · FITTINGS", 660, 78);
-  ctx.restore();
-
   // One figure, one pair of arms: typing hands and the wave are the figure's own arms reaching
   // (figure-anim.ts blends them), never a second arm drawn over a resting one.
   const input = animInput(RECEPTIONIST.x, RECEPTIONIST.y, now, frame.dtMs ?? 16, reducedMotion);
@@ -178,7 +164,6 @@ export function drawReception(
   ctx.translate(RECEPTIONIST.x, RECEPTIONIST.y + dip.x);
   drawFigure(ctx, {
     avatar: AVATAR,
-    initials: "SA",
     photo: null,
     facing: pose.facing,
     seated: false,

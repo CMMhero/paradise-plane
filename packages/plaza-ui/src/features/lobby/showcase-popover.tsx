@@ -8,7 +8,7 @@ import { ItemPreview, showcaseSubject } from "../../pages/collection/item-previe
 import { useShowcaseOf } from "./showcase-api";
 import { ShowcaseArt } from "./showcase-art";
 import { closeShowcaseInspect, useShowcaseInspect } from "./showcase-inspect";
-import { toneColour } from "./showcase-draw";
+import { toneColour } from "./tone-colour";
 
 /** Kinds drawn by the Collection previews (a border on an avatar, a name style on a name...); the rest stand on a plate. */
 const PREVIEWED = new Set<string>(["look", "border", "name_style", "card_style", "background", "cover", "card"]);

@@ -3,7 +3,12 @@ import { lobbyTitle } from "../../components/cosmetics/name-style-canvas";
 import { seatAt, type Point } from "./lobby-state";
 
 /** A character as hit tests see it: feet at `pos`, in room units. */
-export type Placed = { sub: string; pos: Point };
+export type Placed = {
+  sub: string;
+  pos: Point;
+  /** Behind a closed door (stations.ts `veiled`): nobody can tap them. */
+  veiled?: boolean;
+};
 
 /** The hit circle around a character's body, in room units: centred a radius above the feet, like `personAt`. */
 export const HIT_RADIUS = AVATAR_RADIUS * 1.8;

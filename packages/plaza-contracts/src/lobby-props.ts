@@ -25,6 +25,12 @@ export const PROP_RANGE_FACTOR = 1.5;
 /** Object kinds whose plays are relayed. Screens, boards and the like open panels and stay private. */
 export const SHARED_PROP_KINDS: readonly RoomObject["kind"][] = ["prop"];
 
+/**
+ * The seed that only moves a hand (plaza-ui `touch.ts`): someone stepped up to a thing and used it, while what it
+ * opens stays theirs. Taken for every kind the browser handles by itself, and the lift.
+ */
+export const TOUCH_SEED = "touch";
+
 const coord = z.number().min(-512).max(8192);
 
 /** Browser → server: you played with `object`. */
@@ -50,3 +56,15 @@ export const LobbyPropEvent = LobbyPropRequest.extend({
   f: z.enum(["up", "down", "left", "right"]),
 });
 export type LobbyPropEvent = z.infer<typeof LobbyPropEvent>;
+
+/**
+ * Server → room (2.48): `sub` just found or did something worth a badge, at server time `at`. Never says what,
+ * so a secret still hidden stays hidden; the others see a happy moment. Browsers from before it leave it out.
+ */
+export const LobbyActEvent = z.object({
+  kind: z.literal("act"),
+  sub: z.string(),
+  act: z.string().max(32),
+  at: z.number(),
+});
+export type LobbyActEvent = z.infer<typeof LobbyActEvent>;

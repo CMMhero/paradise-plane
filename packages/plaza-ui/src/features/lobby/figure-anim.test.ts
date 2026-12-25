@@ -51,7 +51,6 @@ const FACINGS: LobbyFacing[] = ["down", "up", "left", "right"];
 function figure(extra: Partial<Figure>): Figure {
   return {
     avatar,
-    initials: "AB",
     photo: null,
     facing: "down",
     seated: false,

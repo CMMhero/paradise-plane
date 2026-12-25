@@ -29,7 +29,7 @@ import {
 } from "@plaza/contracts";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { HAIR, profileOf } from "./figure-head";
-import { LookCache, MAX_LOOKS, spriteScale } from "./figure-kit";
+import { fineSprites, LookCache, MAX_LOOKS, spriteScale } from "./figure-kit";
 import {
   ARM_W,
   BLINK_EVERY_MS,
@@ -103,7 +103,6 @@ const drawnBase: LobbyAvatar = {
 function figure(avatar: LobbyAvatar, facing: LobbyFacing, extra: Partial<Figure> = {}): Figure {
   return {
     avatar,
-    initials: "AB",
     photo: null,
     facing,
     seated: false,
@@ -422,12 +421,11 @@ describe("character model", () => {
         }
   });
 
-  test("look keys: the same look shares a key, any part or the initials change it; memoised per object", () => {
-    const base = { avatar: drawnBase, initials: "AB", photo: null, font: "x" };
+  test("look keys: the same look shares a key, any part changes it; memoised per object", () => {
+    const base = { avatar: drawnBase, photo: null, font: "x" };
     expect(lookKey(base)).toBe(lookKey({ ...base, avatar: { ...drawnBase } }));
     expect(lookKey(base)).toBe(lookKey(base));
     expect(lookKey(base)).not.toBe(lookKey({ ...base, avatar: { ...drawnBase, hat: "cap" } }));
-    expect(lookKey(base)).not.toBe(lookKey({ ...base, initials: "CD" }));
     expect(lookKey(base)).not.toBe(lookKey({ ...base, photo: "/p.png" }));
   });
 
@@ -452,6 +450,14 @@ describe("character model", () => {
     expect(spriteScale(2.8)).toBe(3);
     expect(spriteScale(1.56)).toBe(2);
     expect(spriteScale(0.4)).toBe(1);
+    expect(spriteScale(20)).toBe(6);
+    // A large still is painted at its own size, and the room's cap is back after it, also when painting fails.
+    fineSprites(() => expect(spriteScale(10.3)).toBe(10.5));
+    expect(() =>
+      fineSprites(() => {
+        throw new Error("no canvas");
+      }),
+    ).toThrow();
     expect(spriteScale(20)).toBe(6);
   });
 
@@ -481,12 +487,14 @@ describe("character model", () => {
         return calls;
       };
       const first = frame(1000);
-      const made = painted.length;
+      // Two canvases a sprite: it is painted at double size once and scaled down into the one that is kept.
+      const canvases = painted.length;
+      const made = canvases / 2;
       expect(made).toBeGreaterThanOrEqual(3);
       // Seen from the front a pair of shoes is one sprite, drawn twice.
       expect(first.get("drawImage")).toBe(made + 1);
       const second = frame(1040);
-      expect(painted.length).toBe(made);
+      expect(painted.length).toBe(canvases);
       expect(second.get("drawImage")).toBe(made + 1);
       // The live limbs are still drawn every frame; the head's arcs and gradients are not.
       expect(second.get("stroke") ?? 0).toBeGreaterThan(0);

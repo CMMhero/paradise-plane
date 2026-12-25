@@ -176,10 +176,28 @@ export function pixelScale(ctx: Ctx): number {
   return Math.sqrt(m.a * m.a + m.b * m.b);
 }
 
+/** The sharpest sprite the room keeps, and the sharpest a single large still may ask for (`fineSprites`). */
+export const ROOM_SCALE = 6;
+const FINE_SCALE = 24;
+let maxScale = ROOM_SCALE;
+
 /** The resolution sprites are painted at for a pixel scale: half steps (rounded up), 1 to 6. 0 means none. */
 export function spriteScale(px: number): number {
   if (!(px > 0)) return 0;
-  return Math.min(6, Math.max(1, Math.ceil(px * 2) / 2));
+  return Math.min(maxScale, Math.max(1, Math.ceil(px * 2) / 2));
+}
+
+/**
+ * Runs `paint` with sprites as sharp as its canvas. The room's cap keeps its memory small, but it stretched
+ * a face or a shoe shown large (the Collection's detail) to twice its pixels, which looked blocky.
+ */
+export function fineSprites(paint: () => void) {
+  maxScale = FINE_SCALE;
+  try {
+    paint();
+  } finally {
+    maxScale = ROOM_SCALE;
+  }
 }
 
 /** False once a canvas could not be made, so the figure stops asking and draws everything live. */
@@ -215,10 +233,19 @@ export function paintSprite(ref: Ctx, box: Box, scale: number, draw: (c: Ctx) =>
   const ph = Math.ceil(box.h * scale) + 2;
   const made = makeCanvas(ref, pw, ph);
   if (!made) return null;
-  const c = made.ctx;
-  c.setTransform(scale, 0, 0, scale, 1 - box.x * scale, 1 - box.y * scale);
+  // Painted at double size and scaled down, once: parts drawn over each other in one clipped shape otherwise leave
+  // a stair-stepped edge (hair on the skull). A still that is already painted large (`fineSprites`) needs no more.
+  const fine = maxScale === ROOM_SCALE ? makeCanvas(ref, pw * 2, ph * 2) : null;
+  const c = fine?.ctx ?? made.ctx;
+  const k = fine ? 2 : 1;
+  c.setTransform(scale * k, 0, 0, scale * k, (1 - box.x * scale) * k, (1 - box.y * scale) * k);
   c.lineJoin = "round";
   draw(c);
+  if (fine) {
+    made.ctx.imageSmoothingEnabled = true;
+    made.ctx.imageSmoothingQuality = "high";
+    made.ctx.drawImage(fine.canvas, 0, 0, pw, ph);
+  }
   return { canvas: made.canvas, x: box.x - 1 / scale, y: box.y - 1 / scale, w: pw / scale, h: ph / scale };
 }
 

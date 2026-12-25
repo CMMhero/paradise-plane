@@ -15,6 +15,7 @@ import {
 } from "./profiles.ts";
 import { TIER_LABEL } from "./public.ts";
 import { CLASS_FLOORS, FLANGE_CLASSES } from "./xp.ts";
+import { PERSONA_ABOUT, PERSONAS, type PersonaId, type ProfileWrapped } from "./wrapped.ts";
 import { iconHostOf, SOCIAL_PLATFORMS, socialAccount, type SocialPlatform } from "./social-links.ts";
 
 /**
@@ -23,7 +24,7 @@ import { iconHostOf, SOCIAL_PLATFORMS, socialAccount, type SocialPlatform } from
  * which blocks become sections and what each says, how big the photo and cover are. A renderer
  * only turns the model into markup. `profile-card-model.test.ts` fixes the output.
  *
- * Header order: photo, display name (styled), full name, email, division and department chips
+ * Header order: photo, display name (styled) with the Wrapped role beside it, full name, email, division and department chips
  * (each once), headline, level with its XP bar, bio. Email, division and department are header
  * lines, not sections. Every other block is a card in a bento grid (`profile-bento.ts`), each with
  * its place at every width: stat tiles (streak, season, level, cards) one column wide, achievements
@@ -160,6 +161,18 @@ type SectionBody =
     }
   | { key: "links"; title: string; links: CardLink[] };
 
+/** The Wrapped role beside the name. */
+export type CardRole = {
+  persona: PersonaId;
+  year: number;
+  /** "Sprinter · 2026" */
+  label: string;
+  about: string;
+  why: string;
+  /** Roles of the years before, newest first. */
+  earlier: { persona: PersonaId; year: number; label: string }[];
+};
+
 /** A card in the bento, with its place (columns and rows) at 4, 2 and 1 columns. */
 export type CardSection = SectionBody & { place: BentoPlacement };
 
@@ -178,6 +191,10 @@ export type CardModel = {
   displayName: string;
   /** The full name under the display name, when it says something the display name doesn't. */
   fullName: string | null;
+  /** The role of their newest Wrapped, or null: none yet, or the owner hides it. */
+  role: CardRole | null;
+  /** The year of the owner's unwatched Wrapped, to invite them instead of giving the role away. */
+  rolePending: number | null;
   /** Level chip and XP bar in the header, from the level block. */
   level: { level: number; progress: number; caption: string } | null;
   email: string | null;
@@ -203,6 +220,8 @@ export type CardInput = {
   coverUrl?: string | null;
   /** Cached favicon per link host (`iconHostOf`). */
   linkIcons?: Readonly<Record<string, string>>;
+  /** The Wrapped roles this audience may see; `theme.role` "off" hides them here too (the owner's own page). */
+  wrapped?: ProfileWrapped | undefined;
   /** Shown when set; null falls back to initials. The caller decides who may see a photo. */
   avatarUrl: string | null;
   /**
@@ -472,6 +491,21 @@ function headerLevel(blocks: CardInput["blocks"]): CardModel["level"] {
   return null;
 }
 
+const roleLabel = (role: { persona: PersonaId; year: number }) => `${PERSONAS[role.persona].title} · ${role.year}`;
+
+function headerRole(wrapped: ProfileWrapped | undefined): CardRole | null {
+  const [newest, ...earlier] = wrapped?.roles ?? [];
+  if (!newest) return null;
+  return {
+    persona: newest.persona,
+    year: newest.year,
+    label: roleLabel(newest),
+    about: PERSONA_ABOUT[newest.persona],
+    why: newest.why,
+    earlier: earlier.map((role) => ({ persona: role.persona, year: role.year, label: roleLabel(role) })),
+  };
+}
+
 /** A name once, whatever its case or spacing, so a department named like its division is not repeated. */
 const key = (value: string) => value.trim().toLocaleLowerCase("id");
 
@@ -492,10 +526,12 @@ export function cardModel(input: CardInput): CardModel {
   const minimal = input.layout === "minimal";
   const theme = input.theme ?? DEFAULT_PROFILE_THEME;
   const accent = accentColours(input.accent, theme.hue);
+  const wrapped = theme.role === "off" ? undefined : input.wrapped;
   const aboutCard = input.blocks.some((block) => block.key === "about") && input.bio.trim() !== "";
   const bodies = input.blocks.flatMap((block) => {
     const body = section(block, input);
-    return body ? [{ body, w: block.w, h: block.h }] : [];
+    // A card with only its "nothing yet" line takes the least height it may.
+    return body ? [{ body, w: block.w, h: "empty" in body && body.empty ? 1 : block.h }] : [];
   });
   const places = bentoPlacements(bodies.map(({ body, w, h }) => ({ key: body.key as BentoKey, w, h })));
   return {
@@ -513,6 +549,8 @@ export function cardModel(input: CardInput): CardModel {
     name: input.name,
     displayName: input.displayName?.trim() || input.name,
     fullName: input.displayName?.trim() && key(input.displayName) !== key(input.name) ? input.name : null,
+    role: headerRole(wrapped),
+    rolePending: wrapped?.pending ?? null,
     level: headerLevel(input.blocks),
     email: find("email")?.address || null,
     placement: [...(division ? [division] : []), ...departments],
@@ -531,6 +569,7 @@ export function cardModel(input: CardInput): CardModel {
 export function cardTextOrder(card: CardModel): string[] {
   return [
     card.displayName,
+    ...(card.role ? [card.role.label] : []),
     ...(card.fullName ? [card.fullName] : []),
     ...(card.email ? [card.email] : []),
     ...card.placement,

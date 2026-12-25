@@ -3,6 +3,8 @@ import {
   GAME_PAY_RULE,
   GAME_WIN_XP_MAX,
   GAME_WIN_XP_MIN,
+  WORK_XP_PER_COIN,
+  type CoinView,
   type GameCard,
   type GameId,
 } from "@plaza/contracts";
@@ -42,15 +44,23 @@ export const GamePayRule = ({ game }: { game: GameId }) => (
   </p>
 );
 
+/** How game XP counts toward the level and coins, by the rates the server uses. */
+export const gameCountsText = (rates: CoinView["rates"]): string =>
+  rates && rates.games !== rates.work
+    ? `Half of your game XP counts toward your level, and ${rates.games} game XP make 1 coin.`
+    : `Game XP counts toward your level, and ${rates?.games ?? WORK_XP_PER_COIN} game XP make 1 coin.`;
+
 /** How the daily games pay, above the game list. */
-export function GameXpIntro() {
+export function GameXpIntro({ rates }: { rates?: CoinView["rates"] }) {
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-layer-1 p-4 @xl/page:p-5" data-testid="game-xp-intro">
       <h2 className="text-14 font-semibold">Daily game XP</h2>
       <p className="text-13 text-secondary">
         The better you play, the more it pays: {GAME_WIN_XP_MIN} to {GAME_WIN_XP_MAX} XP for a win, {GAME_LOSS_XP} for
-        finishing without one. Every daily game counts, every day. It adds to your level and your coins, and any
-        finished game keeps your work-day streak going.
+        finishing without one. There is no daily limit, and any finished game keeps your work-day streak going.
+      </p>
+      <p className="text-13 text-secondary" data-testid="game-xp-counts">
+        {gameCountsText(rates)}
       </p>
     </div>
   );

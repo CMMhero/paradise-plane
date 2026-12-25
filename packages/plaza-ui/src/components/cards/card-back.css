@@ -1,0 +1,105 @@
+/*
+ * The back every Plaza card shares: a flange seen from its face over a batik kawung field, printed in metal on red and
+ * near-black, the same turned upside down but for the mark. It is the first thing anybody sees of a card, and it is
+ * the same for every rarity. The ground is flat colour (two pseudo elements); the line work is one shared file used as
+ * a mask (scripts/gen-card-back.py), so light moves over the lines and nothing else.
+ */
+.cbk {
+  --cbk-ink: #17110f;
+  --cbk-panel: #1b1311;
+  --cbk-a: #8c0f16;
+  --cbk-b: #c8161d;
+  --cbk-metal: linear-gradient(115deg, #c9a869, #f3dfb0 34%, #c39f5c 52%, #ecd49c 72%, #b58f4d);
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: inline-size;
+  background: var(--cbk-ink);
+}
+.cbk-ground {
+  position: absolute;
+  inset: 3.41% 4.76%;
+  border-radius: 3.2cqw;
+  background: var(--cbk-a);
+}
+.cbk-ground::before {
+  content: "";
+  position: absolute;
+  inset: 2.7% 3.86%;
+  border-radius: 1.9cqw;
+  background: var(--cbk-panel);
+}
+/* The cut edge of the board: a hairline of light, so the dark border does not melt into a dark stage. */
+.cbk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 max(1px, 0.35cqw) rgb(255 255 255 / 0.2);
+}
+/* The flange: flat rings, their edges under the printed circles. */
+.cbk-ground::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--cbk-b) 0 41%, var(--cbk-panel) 41.4% 73%, var(--cbk-a) 73.4% 100%);
+}
+.cbk-lines {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(105deg, transparent 40%, rgb(255 252 240 / 0.95) 50%, transparent 60%) calc(var(--px, 0.5) * 100%)
+      0 / 300% 100%,
+    var(--cbk-metal);
+  -webkit-mask: url("./card-back-lines.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("./card-back-lines.svg") 0 0 / 100% 100% no-repeat;
+}
+.cbk-mark {
+  position: absolute;
+  left: 50%;
+  top: 49.7%;
+  width: 20.6cqw;
+  height: auto;
+  translate: -50% -50%;
+  color: #fff;
+}
+/* In the book's pockets and in rows the fine lines would only blur: a bolder, simpler plate. */
+@container (max-width: 128px) {
+  .cbk-lines {
+    -webkit-mask-image: url("./card-back-lines-small.svg");
+    mask-image: url("./card-back-lines-small.svg");
+  }
+}
+
+/* Item cards: the same plate in steel, each pack kind on its own colour and with its own sign. */
+.cbk[data-kind="wardrobe"],
+.cbk[data-kind="gadget"],
+.cbk[data-kind="style"] {
+  --cbk-metal: linear-gradient(115deg, #b9c2cf, #f4f7fb 34%, #a9b4c3 52%, #e3e9f1 72%, #9aa6b6);
+}
+.cbk[data-kind="wardrobe"] {
+  --cbk-ink: #1d0c17;
+  --cbk-panel: #230f1c;
+  --cbk-a: #7a1f55;
+  --cbk-b: #b5336f;
+}
+.cbk[data-kind="gadget"] {
+  --cbk-ink: #071a1d;
+  --cbk-panel: #0a2125;
+  --cbk-a: #0f5a61;
+  --cbk-b: #16858c;
+}
+.cbk[data-kind="style"] {
+  --cbk-ink: #1e1206;
+  --cbk-panel: #25170a;
+  --cbk-a: #8f4a0e;
+  --cbk-b: #c46a12;
+}

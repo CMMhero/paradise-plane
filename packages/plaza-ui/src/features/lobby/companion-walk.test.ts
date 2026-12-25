@@ -80,8 +80,8 @@ describe("feet", () => {
       for (const fps of [30, 60, 120])
         for (const size of ["small", "big"] as const) {
           const scale = size === "small" ? 0.78 : 1.24;
-          const was = new Float64Array(8);
-          const stood = [false, false, false, false];
+          const was = new Float64Array(12);
+          const stood = Array<boolean>(6).fill(false);
           let worst = 0;
           let strides = 0;
           run(pet, fps, 6_000, { size }, (c, st) => {
@@ -112,7 +112,8 @@ describe("feet", () => {
       const st = run(pet, 60, WALKED + 2_500);
       for (let i = 0; i < b.feet; i++) {
         expect(st.walk.swing[i], pet).toBe(-1);
-        expect(Math.hypot(st.walk.rel[i * 2]!, st.walk.rel[i * 2 + 1]!), pet).toBeLessThan(b.half + b.apart + 3);
+        const own = b.stand ? Math.hypot(b.stand[i * 2]!, b.stand[i * 2 + 1]!) : b.half + b.apart;
+        expect(Math.hypot(st.walk.rel[i * 2]!, st.walk.rel[i * 2 + 1]!), pet).toBeLessThan(own + 3);
       }
     }
   });

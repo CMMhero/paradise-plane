@@ -5,12 +5,19 @@ import { PanelHeader } from "./panel-header";
 import { SHORTCUTS, type Shortcut, type ShortcutId } from "./shortcuts";
 
 type Line = { keys: readonly string[]; action: string };
-const line = (entry: Shortcut): Line => ({ keys: [entry.label], action: entry.action });
+/** The key, and another letter that does the same (M or R); `=` for `+` is the same key, so it is not said. */
+const line = (entry: Shortcut): Line => ({
+  keys: [
+    entry.label,
+    ...(entry.also ?? []).filter((key) => /^[a-z]$/.test(key)).flatMap((key) => ["or", key.toUpperCase()]),
+  ],
+  action: entry.action,
+});
 
 const TALK: readonly ShortcutId[] = ["chat", "command", "messages", "people", "emotes"];
 const VIEW: readonly ShortcutId[] = ["zoomIn", "zoomOut", "zoomReset", "recenter", "fullscreen", "help", "close"];
 const CAMERA: readonly ShortcutId[] = ["cinema", "picture", "clip", "watchPrev", "watchNext"];
-const MOVE: readonly ShortcutId[] = ["interact", "cycle", "rest", "rooms", "map", "hallway"];
+const MOVE: readonly ShortcutId[] = ["interact", "cycle", "rest", "map", "hallway"];
 
 /** Every shortcut, by what it is for. A shortcut in none of the groups goes under Open. */
 export function shortcutGroups(): { title: string; lines: Line[] }[] {
@@ -75,8 +82,8 @@ export function ShortcutCard({
                 <div key={action} className="flex items-start gap-2 text-13">
                   <dt className="flex w-24 shrink-0 flex-wrap items-center gap-1 text-12 text-secondary">
                     {keys.map((key) =>
-                      key === "to" ? (
-                        <span key={key}>to</span>
+                      key === "to" || key === "or" ? (
+                        <span key={key}>{key}</span>
                       ) : (
                         <span key={key}>
                           <KeyCap className="h-5 min-w-5">{key}</KeyCap>

@@ -3,12 +3,12 @@ import type { LobbyAvatar } from "@plaza/contracts";
 /**
  * The customiser's thumbnail cache. Every tile is a still of the real figure, drawn once into a
  * small canvas of its own and kept here by what it shows, so reopening a tab, switching back and
- * forth or picking a shoe never redraws thirty-six hats. Draws are queued and run in idle time,
- * a few per slice, and only for tiles on screen (the tile asks when it scrolls into view).
+ * forth or picking a shoe never redraws thirty-six hats. Draws are queued and run in
+ * short slices, and only for tiles on screen (the tile asks when it scrolls into view).
  */
 
 /** How much of the figure a thumbnail frames. */
-export type ThumbZoom = "all" | "body" | "legs" | "head" | "portrait" | "face" | "pet" | "bubble" | "arrival";
+export type ThumbZoom = "all" | "body" | "wear" | "legs" | "head" | "portrait" | "face" | "pet" | "bubble" | "arrival";
 
 /** The look fields each framing can show. Anything else cannot change the picture, so stays out of the key. */
 const HEAD_FIELDS = [
@@ -48,6 +48,7 @@ const ZOOM_FIELDS: Record<ThumbZoom, readonly (keyof LobbyAvatar)[]> = {
   portrait: [...HEAD_FIELDS, "outfit", "outfit_color"],
   legs: ["color", "outfit", "outfit_color", "pants", "pants_color", "shoes", "shoes_color", "extra"],
   body: BODY_FIELDS,
+  wear: BODY_FIELDS,
   all: [...BODY_FIELDS, "pet", "pet_coat", "pet_tint", "pet_extra", "pet_size", "aura"],
   pet: ["pet", "pet_coat", "pet_tint", "pet_extra"],
   bubble: ["chat_bubble", "color"],
@@ -55,11 +56,11 @@ const ZOOM_FIELDS: Record<ThumbZoom, readonly (keyof LobbyAvatar)[]> = {
 };
 
 /**
- * The cache key for a thumbnail: framing, size, pixel ratio, the face's initials, and only the
+ * The cache key for a thumbnail: framing, size, pixel ratio, and only the
  * look fields that framing can show.
  */
-export function thumbKey(look: LobbyAvatar, zoom: ThumbZoom, size: number, dpr: number, initials: string): string {
-  let key = `${zoom}|${size}|${dpr}|${initials}|`;
+export function thumbKey(look: LobbyAvatar, zoom: ThumbZoom, size: number, dpr: number): string {
+  let key = `${zoom}|${size}|${dpr}|`;
   for (const field of ZOOM_FIELDS[zoom]) key += `|${look[field] ?? ""}`;
   return key;
 }
@@ -149,14 +150,27 @@ function makeCanvas(px: number): { image: CanvasImageSource; ctx: CanvasRenderin
   return { image: canvas, ctx };
 }
 
+/** A still this large or smaller is painted at twice its pixels and scaled down. */
+const FINE_BELOW = 540;
+
+/**
+ * Paints `job` at double size and scales it down. The art stacks many paints inside one clipped shape; each lays
+ * its own half-covered edge pixels over the last, so drawn 1:1 the silhouette ends up hard and stair-stepped.
+ */
 function run(job: Job): CanvasImageSource | null {
   const made = canPaint ? makeCanvas(job.px) : null;
   if (!made) {
     canPaint = false;
     return null;
   }
+  const fine = job.px <= FINE_BELOW ? makeCanvas(job.px * 2) : null;
   try {
-    job.paint(made.ctx, job.px);
+    if (fine) {
+      job.paint(fine.ctx, job.px * 2);
+      made.ctx.imageSmoothingEnabled = true;
+      made.ctx.imageSmoothingQuality = "high";
+      made.ctx.drawImage(fine.image, 0, 0, job.px, job.px);
+    } else job.paint(made.ctx, job.px);
   } catch {
     return null;
   }
@@ -164,27 +178,17 @@ function run(job: Job): CanvasImageSource | null {
   return made.image;
 }
 
-type IdleDeadline = { timeRemaining: () => number };
-const idle = (fn: (deadline: IdleDeadline) => void) => {
-  const ric = (globalThis as { requestIdleCallback?: (cb: (d: IdleDeadline) => void, o: object) => number })
-    .requestIdleCallback;
-  if (typeof ric === "function") ric(fn, { timeout: 250 });
-  else {
-    // No idle callback (Safari): a short slice per macrotask keeps frames free.
-    setTimeout(() => {
-      const end = performance.now() + 8;
-      fn({ timeRemaining: () => end - performance.now() });
-    }, 16);
-  }
-};
+/**
+ * How long one slice paints. Between two slices the page gets its turn. Not idle time: beside a room that draws
+ * every frame a slow computer has none, and tiles came one every quarter of a second.
+ */
+const SLICE_MS = 8;
 
-function pump(deadline: IdleDeadline) {
+function pump() {
   scheduled = false;
-  // At least one per slice, so a busy page still makes progress.
-  let first = true;
+  const end = performance.now() + SLICE_MS;
   for (const job of queue.values()) {
-    if (!first && deadline.timeRemaining() < 3) break;
-    first = false;
+    if (performance.now() >= end) break;
     queue.delete(job.key);
     const image = run(job);
     for (const done of job.waiting) done(image);
@@ -195,12 +199,12 @@ function pump(deadline: IdleDeadline) {
 function schedule() {
   if (scheduled) return;
   scheduled = true;
-  idle(pump);
+  setTimeout(pump, 0);
 }
 
 /**
  * Asks for the thumbnail `key`, painted by `paint` at `px` device pixels if it is not cached.
- * `done` gets the image (null when nothing can paint) in a later idle slice; a cached one comes
+ * `done` gets the image (null when nothing can paint) in a later slice; a cached one comes
  * back at once. Returns a cancel for a tile that leaves the screen or changes before its turn.
  */
 export function requestThumb(

@@ -21,7 +21,7 @@ import { roomHasSky, windowsOf } from "./room-art";
 import { OUTDOOR } from "./room-art-world";
 import { skyAt } from "./sky";
 import { currentWeather, cloudCover } from "./weather";
-import { playFrame, say, sendPlay, switched } from "./world-play";
+import { celebrate, playFrame, say, sendPlay, switched } from "./world-play";
 
 /**
  * Easter eggs and counted deeds (contracts: lobby-deeds.ts). This file decides when one happened
@@ -100,6 +100,7 @@ export function reportDeed(id: LobbyDeedId, at?: Point, now = Date.now()): boole
     const lift = at ? 40 : 66;
     if (where) say(deed.name, { x: where.x, y: where.y - lift }, 3_500, now);
   }
+  if (deed.kind === "egg") celebrate(id, now);
   sendPlay({ kind: "deed", id });
   return true;
 }

@@ -67,7 +67,7 @@ export type BoothDeps = {
   self: () => { sub: string; x: number; y: number } | null;
   booth: () => RoomObject | null;
   /** Looks and name of a person in the room (or null: they left). */
-  person: (sub: string) => { avatar: ScenePerson["avatar"]; initials: string; name: string } | null;
+  person: (sub: string) => { avatar: ScenePerson["avatar"]; name: string } | null;
   roomName: () => string;
   /** Walk toward a point (the lobby session's `walk`), called every frame while moving. */
   walk: (point: { x: number; y: number }, dtMs: number) => void;
@@ -174,7 +174,6 @@ export function createBoothStore(deps: BoothDeps) {
         sub: p.sub,
         name: look?.name || p.name,
         avatar: look?.avatar ?? DEFAULT_AVATAR,
-        initials: look?.initials ?? p.name.slice(0, 2).toUpperCase(),
         pose: p.pose,
         expression: p.expression,
       };

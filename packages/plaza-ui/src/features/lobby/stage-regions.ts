@@ -57,10 +57,10 @@ export type StageRegions = {
   /** The card the room is drawn in. */
   canvas: Rect;
   panel: Rect | null;
-  /** The docked map: left of the panel, or on top of it in the same column. Null when it is closed or a dialog. */
+  /** The docked map: left of the panel, or on top of it in the same column. Null when it is closed or a sheet. */
   map: Rect | null;
-  /** `beside`: next to the panel (or alone). `stacked`: over the panel. `dialog`: no room for both, it opens over the page. */
-  mapAs: "beside" | "stacked" | "dialog" | null;
+  /** `beside`: next to the panel (or alone). `stacked`: over the panel. `sheet`: a phone or a small window, over the page. */
+  mapAs: "beside" | "stacked" | "sheet" | null;
   /** How far each may be dragged now. */
   panelLimits: Limits;
   mapLimits: Limits;
@@ -94,7 +94,7 @@ export function stageRegions(ask: StageAsk): StageRegions {
     panelLimits: none,
     mapLimits: none,
   };
-  if (!ask.side) return { ...closed, mapAs: map && "dialog" };
+  if (!ask.side) return { ...closed, mapAs: map && "sheet" };
 
   /** What the columns may take from the canvas. */
   const room = Math.max(0, width - CANVAS_MIN - CARD_GAP);
@@ -108,11 +108,12 @@ export function stageRegions(ask: StageAsk): StageRegions {
     const rect = column(wanted(panel, size.start, panelLimits));
     return { ...closed, canvas: upTo(rect), panel: rect, panelLimits };
   }
-  if (!panel) {
+  const mapAlone = (): StageRegions => {
     const mapLimits = alone(MAP_MIN);
     const rect = column(wanted(map, mapStart, mapLimits));
     return { ...closed, canvas: upTo(rect), map: rect, mapAs: "beside", mapLimits };
-  }
+  };
+  if (!panel) return mapAlone();
 
   // Three cards: the panel keeps its width as far as the map can spare it, the map takes what it wants of the rest.
   if (room - CARD_GAP >= size.min + MAP_MIN) {
@@ -138,9 +139,8 @@ export function stageRegions(ask: StageAsk): StageRegions {
     };
   }
 
-  const panelLimits = alone(size.min);
-  const rect = column(wanted(panel, size.start, panelLimits));
-  return { ...closed, canvas: upTo(rect), panel: rect, mapAs: "dialog", panelLimits };
+  // Room for one: the map stands in the panel's place until it closes.
+  return mapAlone();
 }
 
 /** CSS for a box centred on the canvas and no wider or taller than it, standing on the action bar's edge. */

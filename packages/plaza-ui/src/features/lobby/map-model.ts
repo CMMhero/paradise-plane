@@ -13,8 +13,8 @@ import {
 
 /**
  * The maths behind the minimap and the full map (pure: no React, no canvas), so it is tested
- * without a browser: how a room's world units land on the minimap, what a click on the full map
- * hits, which places are worth an icon, and which doors and lifts lead from one room to another.
+ * without a browser: how a room's world units land on the minimap, how the full map lays its
+ * rooms out, which places the search finds, and which doors and lifts lead from one room to another.
  */
 
 type Point = { x: number; y: number };
@@ -54,7 +54,7 @@ export function toWorld(fit: MapFit, p: Point, size: { width: number; height: nu
 }
 
 // ---------------------------------------------------------------------------------------------
-// Places worth an icon
+// Places the search finds
 // ---------------------------------------------------------------------------------------------
 
 export type PoiKind =
@@ -68,7 +68,8 @@ export type PoiKind =
   | "gym"
   | "coffee"
   | "piano"
-  | "aquarium";
+  | "aquarium"
+  | "restroom";
 
 export type Poi = {
   /** Unique across the building: "<room>:<object id>". */
@@ -76,7 +77,7 @@ export type Poi = {
   kind: PoiKind;
   label: string;
   room: LobbyRoomId;
-  /** Where the icon sits, and where a walk there ends (the object's stand spot). */
+  /** Where a walk there ends (the object's stand spot). */
   at: Point;
 };
 
@@ -92,27 +93,13 @@ export const POI_LABEL: Record<PoiKind, string> = {
   coffee: "Coffee",
   piano: "Piano",
   aquarium: "Aquarium",
+  restroom: "Restroom",
 };
 
-/** How a kind of place is drawn on the map: a colour and a shape (never an emoji). */
-export type PoiShape = "dot" | "square" | "diamond" | "ring";
-export const POI_STYLE: Record<PoiKind, { colour: string; shape: PoiShape }> = {
-  computer: { colour: "#4f7fc4", shape: "square" },
-  tv: { colour: "#9a7bd1", shape: "square" },
-  minigolf: { colour: "#4aa55f", shape: "ring" },
-  reception: { colour: "#d6a13a", shape: "diamond" },
-  photo: { colour: "#d06a9c", shape: "ring" },
-  lift: { colour: "#e8ecf3", shape: "diamond" },
-  meeting: { colour: "#3fa8a0", shape: "square" },
-  gym: { colour: "#d5533d", shape: "dot" },
-  coffee: { colour: "#c9784a", shape: "dot" },
-  piano: { colour: "#b5695a", shape: "ring" },
-  aquarium: { colour: "#5bb8e8", shape: "dot" },
-};
-
-/** What an object is worth marking as, or null. By id first (named props), then by kind. */
+/** What kind of place an object is, or null. By id first (named props), then by kind. */
 export function poiKindOf(object: Pick<RoomObject, "id" | "kind" | "bind">): PoiKind | null {
   const id = object.id;
+  if (id === "sink-2") return "restroom";
   if (id === "minigolf") return "minigolf";
   if (id === "reception") return "reception";
   if (id === "photobooth") return "photo";
@@ -138,7 +125,7 @@ export function poiKindOf(object: Pick<RoomObject, "id" | "kind" | "bind">): Poi
   }
 }
 
-/** The room's places, one icon per kind per spot (a row of treadmills is one dot, not six). */
+/** The room's places, one per kind per spot (a row of treadmills is one result, not six). */
 export function poisOf(room: Pick<LobbyRoomDef, "id" | "objects">): Poi[] {
   const out: Poi[] = [];
   for (const object of room.objects) {
@@ -213,7 +200,7 @@ export function roomRoute(from: LobbyRoomId, to: LobbyRoomId): Hop[] | null {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The full map's layout and hit testing
+// The full map's layout
 // ---------------------------------------------------------------------------------------------
 
 /** `scale` is this tile's own map pixels per world unit (a small room is enlarged to `MIN_TILE`, same proportions). */
@@ -258,6 +245,8 @@ export function layoutMap(
       scale -= FIT_STEP;
       layout = placeFloors(width, floors, scale, caption);
     }
+    // Every tile is down to a fingertip by now: only the space between can still give.
+    if (layout.height > fit) layout = placeFloors(width, floors, scale, caption, true);
     return layout;
   }
   // One scale for the whole building: the widest room fills about a third of the row, never less than 0.04.
@@ -268,14 +257,22 @@ const FIT_MAX = 0.24;
 const FIT_MIN = 0.05;
 const FIT_STEP = 0.004;
 
-function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: number, caption: number): MapLayout {
+function placeFloors(
+  width: number,
+  floors: readonly LobbyFloorId[],
+  scale: number,
+  caption: number,
+  tight = false,
+): MapLayout {
+  const title = tight ? 18 : FLOOR_TITLE;
+  const gap = tight ? 6 : TILE_GAP;
   let y = 0;
   const out: FloorBlock[] = [];
   for (const id of floors) {
     const info = floorById(id);
     const tiles: Tile[] = [];
     let x = 0;
-    let rowY = FLOOR_TITLE;
+    let rowY = title;
     let rowH = 0;
     for (const roomId of roomsOnFloor(id)) {
       const size = roomById(roomId).size;
@@ -284,51 +281,23 @@ function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: numb
       const h = Math.round(size.height * own);
       if (x > 0 && x + w > width) {
         x = 0;
-        rowY += rowH + TILE_GAP;
+        rowY += rowH + gap;
         rowH = 0;
       }
       tiles.push({ room: roomId, x, y: rowY + caption, w, h, scale: own });
-      x += w + TILE_GAP;
+      x += w + gap;
       rowH = Math.max(rowH, h + caption);
     }
     const h = rowY + rowH;
     out.push({ floor: id, name: info.name, short: info.short, x: 0, y, w: width, h, tiles });
-    y += h + FLOOR_GAP;
+    y += h + (tight ? 4 : FLOOR_GAP);
   }
-  return { scale, width, height: Math.max(0, y - FLOOR_GAP), floors: out };
+  return { scale, width, height: Math.max(0, y - (tight ? 4 : FLOOR_GAP)), floors: out };
 }
 
-/** Absolute tiles (floor offset applied), for drawing and hit testing. */
+/** Absolute tiles (floor offset applied), for drawing. */
 export const tilesOf = (layout: MapLayout): Tile[] =>
   layout.floors.flatMap((floor) => floor.tiles.map((tile) => ({ ...tile, y: tile.y + floor.y })));
-
-export type MapHit = { kind: "poi"; poi: Poi } | { kind: "room"; room: LobbyRoomId } | null;
-
-/** A place is hit within this many CSS pixels of its icon (44 across, the touch minimum). */
-export const POI_HIT = 22;
-
-/** Where a poi's icon sits on the layout's page, or null when its floor is not drawn. */
-export function poiSpot(layout: MapLayout, poi: Poi): Point | null {
-  const tile = tilesOf(layout).find((candidate) => candidate.room === poi.room);
-  return tile ? { x: tile.x + poi.at.x * tile.scale, y: tile.y + poi.at.y * tile.scale } : null;
-}
-
-/**
- * What a press at `p` (CSS pixels on the layout) hits: the nearest place icon within `POI_HIT`, else
- * the room tile under it, else nothing. Places win because they sit inside their room's tile.
- */
-export function hitMap(layout: MapLayout, p: Point, pois: readonly Poi[] = allPois(), reach = POI_HIT): MapHit {
-  let best: { poi: Poi; d: number } | null = null;
-  for (const poi of pois) {
-    const spot = poiSpot(layout, poi);
-    if (!spot) continue;
-    const d = Math.hypot(spot.x - p.x, spot.y - p.y);
-    if (d <= reach && (!best || d < best.d)) best = { poi, d };
-  }
-  if (best) return { kind: "poi", poi: best.poi };
-  const tile = tilesOf(layout).find((t) => p.x >= t.x && p.x <= t.x + t.w && p.y >= t.y && p.y <= t.y + t.h);
-  return tile ? { kind: "room", room: tile.room } : null;
-}
 
 /** The room tile's centre point in the room's own units: a walk to a room ends on its spawn area. */
 export function roomEntryPoint(room: LobbyRoomDef): Point {
@@ -357,6 +326,8 @@ export const ROOM_TONE: Readonly<Record<LobbyRoomId, string>> = {
   gym: "#d5533d",
   garden: "#4aa55f",
   musholla: "#3f9d8f",
+  "restroom-men": "#6f98a3",
+  "restroom-women": "#c39a88",
 };
 
 /** Search: whether `text` matches every word of `query` (case blind). An empty query matches all. */

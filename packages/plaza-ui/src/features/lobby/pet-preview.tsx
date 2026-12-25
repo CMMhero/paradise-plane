@@ -40,15 +40,18 @@ export function PetPreview({
   avatar,
   mode,
   height = 128,
+  asked = false,
 }: {
   avatar: LobbyAvatar;
   mode: PetMode;
   height?: number | "100%";
+  /** Moves under reduced motion too: the person pressed Play. */
+  asked?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ avatar, mode });
+  const live = useRef({ avatar, mode, asked });
   useLayoutEffect(() => {
-    live.current = { avatar, mode };
+    live.current = { avatar, mode, asked };
   });
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export function PetPreview({
         canvas.height = h;
       }
       const { avatar: look, mode: now } = live.current;
-      const still = motion.matches;
+      const still = motion.matches && !live.current.asked;
       clock += dt;
       stride += ((now === "walk" && !still ? 1 : 0) - stride) * (1 - Math.exp(-dt / 90));
       if (stride < 0.002) stride = 0;

@@ -65,7 +65,8 @@ test("at every size and with everything open the cards never overlap, fill the r
                 // One gap between the canvas and the first column, and the last column ends the row.
                 const first = Math.min(...boxes.slice(1).map((box) => box.x));
                 expect(first - got.canvas.x - got.canvas.width, label).toBe(CARD_GAP);
-                expect(got.panel!.x + got.panel!.width, label).toBe(width - margin);
+                const last = Math.max(...boxes.slice(1).map((box) => box.x + box.width));
+                expect(last, label).toBe(width - margin);
               }
 });
 
@@ -79,7 +80,7 @@ test("a wide row has three cards; the map opening does not close or narrow the c
   expect(after.canvas.width).toBeLessThan(before.canvas.width);
 });
 
-test("a wide panel gives way to the map as far as it can, then they share a column, then the map is a dialog", () => {
+test("a wide panel gives way to the map as far as it can, then they share a column, then the map takes its place", () => {
   const squeezed = stageRegions(ask({ width: 1500, panel: panel("work"), map: usual }));
   expect(squeezed.mapAs).toBe("beside");
   expect(squeezed.panel!.width).toBeLessThan(PANEL_SIZE.work.start);
@@ -91,13 +92,14 @@ test("a wide panel gives way to the map as far as it can, then they share a colu
   expect(stacked.map!.y + stacked.map!.height + CARD_GAP).toBe(stacked.panel!.y);
 
   const low = stageRegions(ask({ width: 1000, height: 460, panel: panel("talk"), map: usual }));
-  expect(low.mapAs).toBe("dialog");
-  expect(low.panel).toEqual(stageRegions(ask({ width: 1000, height: 460, panel: panel("talk") })).panel);
+  expect(low.panel).toBeNull();
+  expect(low).toEqual(stageRegions(ask({ width: 1000, height: 460, map: usual })));
+  expect(low.map!.x).toBe(low.canvas.x + low.canvas.width + CARD_GAP);
 });
 
-test("phones and small windows: the map is a dialog, panels are sheets, and the canvas is everything", () => {
+test("phones and small windows: the map and the panels are sheets, and the canvas is everything", () => {
   const got = stageRegions(ask({ width: 390, height: 700, side: false, panel: panel("talk"), map: usual }));
-  expect(got).toMatchObject({ panel: null, map: null, mapAs: "dialog", canvas: { x: 0, width: 390, height: 700 } });
+  expect(got).toMatchObject({ panel: null, map: null, mapAs: "sheet", canvas: { x: 0, width: 390, height: 700 } });
 });
 
 test("dragging a panel's edge changes the canvas by the same amount, inside the limits", () => {
