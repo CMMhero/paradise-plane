@@ -52,11 +52,11 @@ export const ArchivedIssuesHeader = observer(function ArchivedIssuesHeader() {
 
   if (!workspaceSlug || !projectId) return null;
   return (
-    <Header variant={EHeaderVariant.SECONDARY}>
-      <Header.LeftItem className="scrollbar-hide flex-nowrap gap-0 overflow-x-auto">
+    <Header variant={EHeaderVariant.SECONDARY} className="max-sm:flex-wrap">
+      <Header.LeftItem className="scrollbar-hide flex-nowrap gap-0 overflow-x-auto max-sm:max-w-full max-sm:basis-full">
         <ArchiveTabsList />
       </Header.LeftItem>
-      <Header.RightItem className="items-center">
+      <Header.RightItem className="items-center max-sm:ml-auto max-sm:pb-2">
         <WorkItemFiltersToggle entityType={EIssuesStoreType.ARCHIVED} entityId={projectId} />
         <FiltersDropdown title={t("common.display")} placement="bottom-end">
           <DisplayFiltersSelection

@@ -19,11 +19,11 @@ type Props = {
 export function ProfileSettingsHeading({ className, control, description, title, hideTextOnPhone = false }: Props) {
   return (
     <div className={cn("flex flex-col items-start justify-between gap-4 md:flex-row md:items-center", className)}>
-      <div className={cn("flex flex-col items-start gap-1", hideTextOnPhone && "max-md:hidden")}>
+      <div className={cn("flex min-w-0 flex-col items-start gap-1", hideTextOnPhone && "max-md:hidden")}>
         {title && <h6 className="text-h6-medium text-primary">{title}</h6>}
         {description && <p className="text-body-xs-regular text-tertiary">{description}</p>}
       </div>
-      {control}
+      {control && <div className="max-w-full shrink-0">{control}</div>}
     </div>
   );
 }
