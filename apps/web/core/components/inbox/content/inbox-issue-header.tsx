@@ -288,7 +288,7 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
       </>
 
       <Row className="relative z-15 hidden h-full w-full items-center justify-between gap-2 border-b border-subtle bg-surface-1 md:flex">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4 overflow-hidden max-lg:gap-2">
           {isNotificationEmbed && (
             <button onClick={embedRemoveCurrentNotification}>
               <MoveRight className="h-4 w-4 text-tertiary hover:text-secondary" />
@@ -300,7 +300,7 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
             </h3>
           )}
           <InboxIssueStatus inboxIssue={inboxIssue} iconSize={12} />
-          <div className="flex w-full items-center justify-end">
+          <div className="flex w-full min-w-0 items-center justify-end">
             <NameDescriptionUpdateStatus isSubmitting={isSubmitting} />
           </div>
         </div>
@@ -327,7 +327,7 @@ export const InboxIssueActionsHeader = observer(function InboxIssueActionsHeader
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {canMarkAsAccepted && (
               <Button
                 variant="secondary"

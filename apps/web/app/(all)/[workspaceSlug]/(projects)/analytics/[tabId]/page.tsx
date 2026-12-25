@@ -67,7 +67,7 @@ function AnalyticsPage({ params }: Route.ComponentProps) {
                 <div className={"flex h-full w-full flex-col"}>
                   <div
                     className={cn(
-                      "flex w-full items-center justify-between gap-4 overflow-hidden border-b border-subtle bg-surface-1 px-6 py-2 max-md:flex-wrap max-md:gap-2 max-md:px-page-x"
+                      "flex w-full shrink-0 items-center justify-between gap-4 overflow-hidden border-b border-subtle bg-surface-1 px-6 py-2 max-md:flex-wrap max-md:gap-2 max-md:px-page-x"
                     )}
                   >
                     <Tabs.List

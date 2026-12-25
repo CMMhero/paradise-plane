@@ -27,7 +27,7 @@ export const NotificationSidebarHeader = observer(function NotificationSidebarHe
   if (!workspaceSlug) return <></>;
   return (
     <Header className="my-auto bg-surface-1">
-      <Header.LeftItem className="min-w-0 flex-nowrap">
+      <Header.LeftItem className="min-w-0 flex-nowrap max-md:basis-16">
         <Breadcrumbs>
           <Breadcrumbs.Item
             component={
