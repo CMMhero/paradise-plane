@@ -9,8 +9,9 @@ import { useTheme } from "next-themes";
 import { SWRConfig } from "swr";
 // Plane Imports
 import { WEB_SWR_CONFIG } from "@plane/constants";
-import { TranslationProvider } from "@plane/i18n";
+import { TranslationProvider, useTranslation } from "@plane/i18n";
 import { Toast } from "@plane/propel/toast";
+import type { ToastProps } from "@plane/propel/toast";
 // helpers
 import { resolveGeneralTheme } from "@plane/utils";
 // components
@@ -46,6 +47,12 @@ export interface IAppProvider {
   children: React.ReactNode;
 }
 
+/** Toast dengan teks tombol dari bahasa orangnya; harus di dalam `TranslationProvider`. */
+function AppToast({ theme }: Pick<ToastProps, "theme">) {
+  const { t } = useTranslation();
+  return <Toast theme={theme} labels={{ dismiss: t("notification_ui.dismiss"), clearAll: t("common.clear_all") }} />;
+}
+
 export function AppProvider(props: IAppProvider) {
   const { children } = props;
   // themes
@@ -56,7 +63,7 @@ export function AppProvider(props: IAppProvider) {
       <>
         <AppProgressBar />
         <TranslationProvider>
-          <Toast theme={resolveGeneralTheme(resolvedTheme)} />
+          <AppToast theme={resolveGeneralTheme(resolvedTheme)} />
           <ImageGalleryI18nProvider>
             <StoreWrapper>
               <InstanceWrapper>

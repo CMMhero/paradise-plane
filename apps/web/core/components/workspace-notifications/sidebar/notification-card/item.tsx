@@ -4,12 +4,15 @@
  * See the LICENSE file for details.
  */
 
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { ArchiveRestore, Clock } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
+import { ArchiveIcon } from "@plane/propel/icons";
+import { useSwipeAway } from "@plane/propel/swipe-away";
 import { Avatar } from "@plane/ui";
 import { cn, generateWorkItemLink, getFileURL } from "@plane/utils";
 // hooks
@@ -26,6 +29,7 @@ import { rupaNotifikasi } from "@/lib/jenis-kabar";
 import { NotificationContent } from "./content";
 import { NotificationItemActions } from "./options";
 import { formatFullDateTime, formatRelativeTime } from "./time";
+import { useArchive } from "./use-archive";
 
 /**
  * `split`  : tampilan penuh /notifications, klik memilih baris dan membuka detail di kanan.
@@ -41,12 +45,17 @@ type TNotificationItem = {
   onNavigate?: () => void;
 };
 
+const SWIPE_WAYS = ["left"] as const;
+
 /**
  * Kustomisasi Paradise: baris ringkas tiga lapis, bukan kartu 48px dua baris.
  *   1. Pelaku + apa yang terjadi (maks. 2 baris)
  *   2. KODE-12 Judul work item / cuplikan pesan
  *   3. Project · waktu (atau "ditunda sampai ...")
  * Titik belum-dibaca di kiri, menu aksi "..." di kanan (lihat options/root.tsx).
+ *
+ * Di layar sentuh baris diusap ke kiri untuk mengarsipkannya (di daftar arsip: mengembalikannya),
+ * dengan tetikus ada tombolnya saat hover. Keduanya memberi Undo (use-archive.tsx).
  */
 export const NotificationItem = observer(function NotificationItem({
   workspaceSlug,
@@ -61,6 +70,30 @@ export const NotificationItem = observer(function NotificationItem({
   const { getIsIssuePeeked, setPeekIssue } = useIssueDetail();
   const { getWorkspaceBySlug } = useWorkspace();
   const { getProjectById } = useProject();
+
+  const { isArchived, toggleArchive, label: archiveLabel } = useArchive(workspaceSlug, notificationId);
+  const box = useRef<HTMLDivElement>(null);
+  const {
+    ref: rowRef,
+    away: archive,
+    restore,
+  } = useSwipeAway<HTMLDivElement>({
+    ways: SWIPE_WAYS,
+    box,
+    fade: false,
+    mouse: false,
+    escape: false,
+    always: true,
+    touchAction: "pan-y",
+    onAway: () => {
+      const row = box.current;
+      // Papan ketik: fokus pindah ke baris tetangga, bukan jatuh ke awal halaman.
+      if (row?.contains(document.activeElement))
+        (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>("a, button")?.focus();
+      // Barisnya bisa tetap di daftar (gagal, atau saringan "ditunda"): kembalikan ke tempatnya.
+      void toggleArchive().finally(restore);
+    },
+  });
 
   // derived values
   const projectId = notification?.project || undefined;
@@ -218,28 +251,44 @@ export const NotificationItem = observer(function NotificationItem({
   const bodyClassName = "flex min-w-0 flex-1 items-start gap-2.5 py-2.5 pl-2 text-left";
 
   return (
-    <div
-      className={cn(
-        "group relative flex items-start gap-1 border-b border-subtle pr-2 transition-colors hover:bg-layer-transparent-hover",
-        { "bg-layer-transparent-selected": isSelected }
-      )}
-    >
-      {variant === "popover" ? (
-        <Link href={popoverHref} onClick={handlePopoverClick} className={bodyClassName}>
-          {body}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          aria-current={isSelected || undefined}
-          onClick={() => void handleSplitClick()}
-          className={bodyClassName}
+    <div ref={box} className="group relative overflow-hidden border-b border-subtle">
+      {/* Yang terlihat di balik baris yang digeser. */}
+      <span
+        aria-hidden
+        className="absolute inset-y-0 right-0 hidden items-center gap-2 bg-accent-primary px-5 text-body-xs-medium text-on-color sentuh:left-0 sentuh:flex sentuh:justify-end"
+      >
+        {archiveLabel}
+        {isArchived ? <ArchiveRestore className="size-4" /> : <ArchiveIcon className="size-4" />}
+      </span>
+      <div ref={rowRef} className="relative bg-surface-1">
+        <div
+          className={cn("flex items-start gap-1 pr-2 transition-colors hover:bg-layer-transparent-hover", {
+            "bg-layer-transparent-selected": isSelected,
+          })}
         >
-          {body}
-        </button>
-      )}
-      <div className="pt-2">
-        <NotificationItemActions workspaceSlug={workspaceSlug} notificationId={notificationId} variant={variant} />
+          {variant === "popover" ? (
+            <Link href={popoverHref} onClick={handlePopoverClick} className={bodyClassName}>
+              {body}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-current={isSelected || undefined}
+              onClick={() => void handleSplitClick()}
+              className={bodyClassName}
+            >
+              {body}
+            </button>
+          )}
+          <div className="flex shrink-0 pt-2">
+            <NotificationItemActions
+              workspaceSlug={workspaceSlug}
+              notificationId={notificationId}
+              variant={variant}
+              onArchive={archive}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

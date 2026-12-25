@@ -212,7 +212,9 @@ describe("MemberProfileTrigger card (chat, mentions, comments, ...)", () => {
   });
 });
 
-const ring = () => <PanggilanMasuk userId="u1" nama="ana" video={false} onAngkat={() => {}} onTolak={() => {}} />;
+const ring = () => (
+  <PanggilanMasuk userId="u1" nama="ana" video={false} onAngkat={() => {}} onTolak={() => {}} onSembunyi={() => {}} />
+);
 
 describe("PanggilanMasuk (incoming call card)", () => {
   it("looks as before for the default look and keeps the dialog's names", () => {

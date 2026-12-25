@@ -161,6 +161,7 @@ export const PenyediaPanggilan = observer(function PenyediaPanggilan({
               video={pakaiVideo}
               onAngkat={(video) => void panggilan.angkat(video)}
               onTolak={panggilan.tutup}
+              onSembunyi={hentikanDering}
             />
           ) : (
             <PanggilanLayar

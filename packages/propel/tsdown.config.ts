@@ -40,6 +40,7 @@ export default defineConfig({
     "src/radio-group/index.ts",
     "src/scrollarea/index.ts",
     "src/skeleton/index.ts",
+    "src/swipe-away/index.ts",
     "src/switch/index.ts",
     "src/table/index.ts",
     "src/tab-navigation/index.ts",

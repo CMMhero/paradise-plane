@@ -752,7 +752,10 @@ function ChatPage() {
       kirimSinyalRuang: kirimSinyal,
     });
   };
+  /** Orang ini sedang menelepon saya (kartunya mungkin sudah dibuang): tombol teleponnya mengangkat. */
+  const diaMenelepon = panggilan.status === "berdering" && !!dengan && panggilan.lawan === dengan;
   const telepon = (video: boolean) => {
+    if (diaMenelepon) return void panggilan.angkat(video);
     if (dengan) void panggilan.panggil(dengan, ruangSaatIni, video);
   };
   // Ajakan konferensi hanya berlaku untuk kanal tempat ia diterima; berpindah
@@ -1079,9 +1082,15 @@ function ChatPage() {
                     <IconButton
                       type="button"
                       onClick={() => telepon(false)}
-                      disabled={!panggilan.siap || panggilan.status !== "diam"}
-                      title={panggilan.siap ? t("chat_ui.voice_call") : t("chat_ui.realtime_down")}
-                      aria-label={t("chat_ui.voice_call")}
+                      disabled={!panggilan.siap || (panggilan.status !== "diam" && !diaMenelepon)}
+                      title={
+                        panggilan.siap
+                          ? diaMenelepon
+                            ? t("chat_ui.call_ring.accept")
+                            : t("chat_ui.voice_call")
+                          : t("chat_ui.realtime_down")
+                      }
+                      aria-label={diaMenelepon ? t("chat_ui.call_ring.accept") : t("chat_ui.voice_call")}
                       data-sentuh-lega
                       variant="ghost"
                       size="lg"
@@ -1090,9 +1099,15 @@ function ChatPage() {
                     <IconButton
                       type="button"
                       onClick={() => telepon(true)}
-                      disabled={!panggilan.siap || panggilan.status !== "diam"}
-                      title={panggilan.siap ? t("chat_ui.video_call") : t("chat_ui.realtime_down")}
-                      aria-label={t("chat_ui.video_call")}
+                      disabled={!panggilan.siap || (panggilan.status !== "diam" && !diaMenelepon)}
+                      title={
+                        panggilan.siap
+                          ? diaMenelepon
+                            ? t("chat_ui.call_ring.accept")
+                            : t("chat_ui.video_call")
+                          : t("chat_ui.realtime_down")
+                      }
+                      aria-label={diaMenelepon ? t("chat_ui.call_ring.accept") : t("chat_ui.video_call")}
                       data-sentuh-lega
                       variant="ghost"
                       size="lg"
