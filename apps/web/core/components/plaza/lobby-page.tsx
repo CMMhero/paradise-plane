@@ -32,6 +32,7 @@ import { ExternalLink } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { getButtonStyling } from "@plane/propel/button";
 // components
+import { LogoSpinner } from "@/components/common/logo-spinner";
 import { ContentWrapper } from "@/components/core/content-wrapper";
 import { ParadiseModuleGate } from "@/components/paradise/module-gate";
 // hooks
@@ -109,6 +110,15 @@ function Outside() {
   return <NewTabCard message={t("plaza.lobby_tools.page_outside")} />;
 }
 
+/** While the first page's code and data arrive. */
+function Loading() {
+  return (
+    <div className="grid size-full place-items-center bg-surface-1">
+      <LogoSpinner />
+    </div>
+  );
+}
+
 /** One page failing must not take the lobby down. */
 function PageError() {
   const { t } = useTranslation();
@@ -145,7 +155,7 @@ export function LobbyPage({ href, onPage }: TLobbyPageProps) {
             {
               id: "lobby-page",
               ErrorBoundary: PageError,
-              HydrateFallback: () => null,
+              HydrateFallback: Loading,
               children: lobbyPageRoutes(host.routes, { page: FramePage, settings: FrameSettings }, Outside),
             },
           ],
