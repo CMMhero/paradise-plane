@@ -24,7 +24,9 @@ export function OpenPacksCta() {
           <span className="text-14 font-semibold">
             {count === 1 ? "1 pack is waiting" : `${count} packs are waiting`}
           </span>
-          <span className="text-13 text-secondary">Each level-up drops a pack of five cards.</span>
+          <span className="text-13 text-secondary">
+            Each level-up brings a card pack, a better one at every 5th and 10th level.
+          </span>
         </div>
       </div>
       <Button asChild>

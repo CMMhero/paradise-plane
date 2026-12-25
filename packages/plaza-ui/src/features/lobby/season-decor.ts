@@ -1,4 +1,4 @@
-import { doorSide, type LobbyRoomDef, type LobbyRoomId, type SeasonId } from "@plaza/contracts";
+import { doorSide, privateRoom, type LobbyRoomDef, type LobbyRoomId, type SeasonId } from "@plaza/contracts";
 import { roomFootprints, windowsOf } from "./room-art";
 import { OUTDOOR } from "./room-art-world";
 import {
@@ -24,6 +24,7 @@ import {
 import { skyAt } from "./sky";
 import { switched } from "./world-play";
 import { onCanvasReset } from "./canvas-reset";
+import { sharpScale } from "./sharp-scale";
 
 /**
  * Seasonal decor for the lobby, in three layers:
@@ -216,15 +217,65 @@ export const SEASON_DECOR: Readonly<Record<SeasonId, SeasonDecor>> = {
 /**
  * Per-room tuning; a room without a row gets the defaults. `hero` is where the centrepiece prefers
  * to stand (share of the room's width), `scale` grows props in big rooms, `wall: false` is for
- * rooms with no wall to hang things on (the roof garden).
+ * rooms with no wall to hang things on (the roof garden). `spots` pins a floor prop to one place.
  */
-type RoomPlan = { hero?: number; scale?: number; wall?: boolean };
+type RoomPlan = {
+  hero?: number;
+  scale?: number;
+  wall?: boolean;
+  spots?: Partial<Record<PropKind, { x: number; y: number; s: number; variant: number }>>;
+};
 const ROOM_DECOR: Partial<Record<LobbyRoomId, RoomPlan>> = {
+  // The tree stands where the real one does: by the glass front, between the fountain and the way in.
+  hallway: { spots: { tree: { x: 780, y: 729, s: 1.1, variant: 1 } } },
   garden: { wall: false, scale: 1.15 },
   warehouse: { scale: 1.15 },
   garage: { scale: 1.15 },
   office: { scale: 1.1 },
 };
+
+/** Nothing at all: no props, lines, lights, tint or drifting motes. */
+const BARE: SeasonDecor = {
+  line: null,
+  banner: null,
+  hang: null,
+  stand: [],
+  float: null,
+  scatter: null,
+  particles: null,
+  tint: null,
+};
+/** A few still lanterns for the prayer room: no bunting, crowd of props, tint or drifting motes. */
+const QUIET: SeasonDecor = { ...BARE, hang: { props: ["fanous", "crescentStar"], max: 2 }, stand: ["floorLantern"] };
+/** The musholla marks its own days only: Ramadan, Idul Fitri and Idul Adha. Every other season leaves it as it is. */
+const MUSHOLLA_DECOR: Partial<Record<SeasonId, SeasonDecor>> = { ramadan: QUIET, lebaran: QUIET, iduladha: QUIET };
+
+/** The restrooms get one wreath at Christmas, and are otherwise left alone. */
+const WREATH: SeasonDecor = { ...BARE, hang: { props: ["wreath"], max: 1 } };
+
+/** The fire stairs hang things on the wall only: nothing ever stands on a landing or in front of a flight. */
+const STAIR_DECOR = new Map(
+  Object.values(SEASON_DECOR).map((decor): [SeasonDecor, SeasonDecor] => [
+    decor,
+    { ...decor, stand: [], scatter: null },
+  ]),
+);
+
+/** What `season` puts in the room. Every pass below reads its decor through here. */
+export const decorIn = (room: Pick<LobbyRoomDef, "id">, season: SeasonId): SeasonDecor =>
+  room.id === "musholla"
+    ? (MUSHOLLA_DECOR[season] ?? BARE)
+    : privateRoom(room.id)
+      ? season === "christmas"
+        ? WREATH
+        : BARE
+      : room.id === "stairwell"
+        ? STAIR_DECOR.get(SEASON_DECOR[season])!
+        : SEASON_DECOR[season];
+
+/** The season as the room keeps it: null where it leaves the room bare (the pets' hats follow this too). */
+export const seasonIn = (room: Pick<LobbyRoomDef, "id">, season: SeasonId | null): SeasonId | null =>
+  season && decorIn(room, season) !== BARE ? season : null;
 
 // ---------------------------------------------------------------------------------------------
 // Placement (pure, from room data)
@@ -246,6 +297,26 @@ export type SeasonPlan = {
 const grow = (b: Box, m: number): Box => ({ x: b.x - m, y: b.y - m, w: b.w + m * 2, h: b.h + m * 2 });
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const around = (x: number, y: number, r: number): Box => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 });
+
+const CELL = 64;
+/** Whether anything in `boxes` overlaps a box, asked thousands of times for one plan: looked up by where they are, in squares of `CELL`. */
+function overlapIn(boxes: readonly Box[], size: { width: number; height: number }): (box: Box) => boolean {
+  const cols = Math.ceil(size.width / CELL) + 1;
+  const rows = Math.ceil(size.height / CELL) + 1;
+  const cells: Box[][] = Array.from({ length: cols * rows }, () => []);
+  // What sticks out over an edge counts in the square at the edge, for both sides of the question.
+  const col = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor(x / CELL)));
+  const row = (y: number) => Math.max(0, Math.min(rows - 1, Math.floor(y / CELL)));
+  for (const b of boxes)
+    for (let j = row(b.y); j <= row(b.y + b.h); j++)
+      for (let i = col(b.x); i <= col(b.x + b.w); i++) cells[j * cols + i]!.push(b);
+  return (box) => {
+    const [i0, i1, j1] = [col(box.x), col(box.x + box.w), row(box.y + box.h)];
+    for (let j = row(box.y); j <= j1; j++)
+      for (let i = i0; i <= i1; i++) for (const b of cells[j * cols + i]!) if (overlaps(b, box)) return true;
+    return false;
+  };
+}
 
 /** Wall bottom as room-art paints it. */
 const wallBottomOf = (room: LobbyRoomDef) => room.walk.minY - 26;
@@ -319,7 +390,7 @@ function boundsAt(def: PropDef, x: number, y: number, s: number): Box {
 }
 
 function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
-  const decor = SEASON_DECOR[season];
+  const decor = decorIn(room, season);
   const tune = ROOM_DECOR[room.id] ?? {};
   const { width, height } = room.size;
   const wb = wallBottomOf(room);
@@ -327,23 +398,25 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
   const scale = tune.scale ?? 1;
   const clear = keepClear(room);
   const solid = things(room);
+  const onClear = overlapIn(clear, room.size);
+  const onSolid = overlapIn(solid, room.size);
   const wins = windowsOf(room);
   const winBoxes = wins.map((w) => ({ x: w.x - 16, y: 0, w: w.w + 32, h: 56 }));
   const taken: Box[] = [];
   const items: Placed[] = [];
   let n = 0;
   const seedOf = () => hashSeed(`${room.id}:${season}:${n++}`);
-  const add = (prop: PropKind, x: number, y: number, s: number) => {
+  const add = (prop: PropKind, x: number, y: number, s: number, pinned?: number) => {
     const seed = seedOf();
     const variants = (PROPS[prop] as PropDef).variants ?? 1;
-    const variant = decor.variants?.[prop] ?? Math.floor(seed * 997) % variants;
+    const variant = pinned ?? decor.variants?.[prop] ?? Math.floor(seed * 997) % variants;
     items.push({ prop, x, y, s, seed, variant });
   };
   const freeOf = (box: Box, windows: boolean) =>
     box.x >= 14 &&
     box.x + box.w <= width - 14 &&
     box.y >= -4 &&
-    !solid.some((b) => overlaps(b, box)) &&
+    !onSolid(box) &&
     !taken.some((b) => overlaps(b, box)) &&
     (!windows || !winBoxes.some((b) => overlaps(b, box)));
 
@@ -373,7 +446,7 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
     const sag = Math.min(9, Math.max(5, (wb - 20) * 0.16));
     const blockedAt = (x: number) => {
       const band = { x: x - 2, y: 0, w: 4, h: sag + 5 };
-      return solid.some((b) => overlaps(b, band)) || taken.some((b) => overlaps(b, band));
+      return onSolid(band) || taken.some((b) => overlaps(b, band));
     };
     let start: number | null = null;
     for (let x = 14; x <= width - 14; x += 4) {
@@ -397,8 +470,7 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
         for (const pt of swagPoints(swag, 56)) {
           // The cord may cross a window; a lantern hanging over the glass may not.
           const box = grow(boundsAt(PROPS.smallLantern, pt.x, pt.y + 1, 0.85), 2);
-          if (!solid.some((b) => overlaps(b, box)) && !winBoxes.some((b) => overlaps(b, box)))
-            add("smallLantern", pt.x, pt.y + 1, 0.85);
+          if (!onSolid(box) && !winBoxes.some((b) => overlaps(b, box))) add("smallLantern", pt.x, pt.y + 1, 0.85);
         }
     }
   }
@@ -445,9 +517,11 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
       let fy = y;
       let box = grow(boundsAt(def, x, fy, s), 10);
       if (box.y + box.h > wb || !freeOf(box, true)) {
+        // On the stairs only the wall is theirs: lower down it would hang over a landing.
+        if (room.id === "stairwell") continue;
         fy = wb + 30 + spread(i, 9) * 60;
         box = grow(boundsAt(def, x, fy, s), 10);
-        if (clear.some((b) => overlaps(b, box)) || !freeOf(box, false)) continue;
+        if (onClear(box) || !freeOf(box, false)) continue;
       }
       add(prop, x, fy, s);
       taken.push(box);
@@ -459,11 +533,17 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
   const targets = [tune.hero ?? 0.86, 0.14, 0.62, 0.38, 0.95, 0.05];
   decor.stand.forEach((prop, i) => {
     const def = PROPS[prop] as PropDef;
+    const spot = tune.spots?.[prop];
+    if (spot) {
+      add(prop, spot.x, spot.y, spot.s, spot.variant);
+      taken.push(grow(boundsAt(def, spot.x, spot.y, spot.s), 14));
+      return;
+    }
     const foot = def.foot ?? def.bounds;
     const s0 = 1.15 * scale;
     const fits = (x: number, y: number, s: number, windows: boolean) => {
       const f = { x: x + foot.x * s, y: y + foot.y * s, w: foot.w * s, h: foot.h * s };
-      if (f.y + f.h > room.walk.maxY + 10 || clear.some((b) => overlaps(b, f))) return false;
+      if (f.y + f.h > room.walk.maxY + 10 || onClear(f)) return false;
       return freeOf(grow(boundsAt(def, x, y, s), 4), windows);
     };
     const target = width * targets[i % targets.length]!;
@@ -506,7 +586,7 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
       const x = 40 + random() * (width - 80);
       const y = wb + 40 + random() * (height - wb - 70);
       const box = grow(boundsAt(def, x, y, 1.2), 4);
-      if (clear.some((b) => overlaps(b, box)) || !freeOf(box, false)) continue;
+      if (onClear(box) || !freeOf(box, false)) continue;
       add(decor.scatter.prop, x, y, 1.2);
       taken.push(grow(box, 20));
       placed += 1;
@@ -517,7 +597,7 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
   if (hasWall && decor.cobwebs)
     for (const flip of [false, true]) {
       const box = flip ? { x: width - 60, y: 0, w: 46, h: 46 } : { x: 14, y: 0, w: 46, h: 46 };
-      if (!solid.some((b) => overlaps(b, box))) webs.push({ x: flip ? width - 14 : 14, flip });
+      if (!onSolid(box)) webs.push({ x: flip ? width - 14 : 14, flip });
     }
 
   const windows = wins.map((w) => ({
@@ -594,9 +674,26 @@ function drawStill(c: C, it: Placed) {
 
 /**
  * The room's art with `season`'s still decor painted on, as a new canvas the size of `base`
- * (`paintRoom(room)` at any scale). The room layer caches the result.
+ * (`paintRoom(room)` at any scale), or `base` itself where the season leaves the room bare. The room
+ * layer caches the result. With `part` (its corner in device pixels, and the scale) `base` is that
+ * part of the room and is painted on in place.
  */
-export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
+export function paintSeasonDecor(
+  room: LobbyRoomDef,
+  season: SeasonId,
+  base: HTMLCanvasElement,
+  part?: { x: number; y: number; scale: number },
+): HTMLCanvasElement {
+  if (!seasonIn(room, season)) return base;
+  if (part) {
+    const g = base.getContext("2d");
+    if (g) {
+      g.setTransform(part.scale, 0, 0, part.scale, -part.x, -part.y);
+      g.globalAlpha = 1;
+      stillDecor(g, room, season);
+    }
+    return base;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = base.width;
   canvas.height = base.height;
@@ -605,13 +702,17 @@ export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTM
   ctx.drawImage(base, 0, 0);
   const k = base.width / room.size.width;
   ctx.setTransform(k, 0, 0, k, 0, 0);
+  stillDecor(ctx, room, season);
+  return canvas;
+}
+
+function stillDecor(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, season: SeasonId) {
   const plan = seasonPlan(room, season);
-  const decor = SEASON_DECOR[season];
+  const decor = decorIn(room, season);
   for (const web of plan.webs) cobweb(ctx, web.x, web.flip);
   if (decor.line) lineStill(ctx, decor.line, plan.swags);
   const byDepth = [...plan.items].sort((a, b) => a.y - b.y);
   for (const it of byDepth) drawStill(ctx, it);
-  return canvas;
 }
 
 const cache = new Map<string, HTMLCanvasElement>();
@@ -632,13 +733,17 @@ export function seasonArt(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvas
 // ---------------------------------------------------------------------------------------------
 
 const sprites = new Map<string, HTMLCanvasElement | null>();
+let spritePixels = 0;
 
 function spriteOf(key: string, scale: number, b: Box, draw: (c: C) => void): HTMLCanvasElement | null {
-  const q = Math.max(0.5, Math.round(scale * 4) / 4);
+  const q = sharpScale(scale, b.w, b.h, 4_000_000);
   const id = `${key}@${q}`;
   const hit = sprites.get(id);
   if (hit !== undefined) return hit;
-  if (sprites.size > 240) sprites.clear();
+  if (sprites.size > 240 || spritePixels > 16_000_000) {
+    sprites.clear();
+    spritePixels = 0;
+  }
   let canvas: HTMLCanvasElement | null = null;
   if (typeof document !== "undefined") {
     canvas = document.createElement("canvas");
@@ -648,6 +753,7 @@ function spriteOf(key: string, scale: number, b: Box, draw: (c: C) => void): HTM
     if (g && typeof g.setTransform === "function") {
       g.setTransform(q, 0, 0, q, -b.x * q, -b.y * q);
       draw(g);
+      spritePixels += canvas.width * canvas.height;
     } else canvas = null;
   }
   sprites.set(id, canvas);
@@ -844,7 +950,7 @@ function nightAt(now: number): number {
 /** Under the people: everything that moves. Call in room units (the scene's camera transform). */
 export function drawSeasonLive(ctx: CanvasRenderingContext2D, f: SeasonFrame): void {
   const plan = seasonPlan(f.room, f.season);
-  const decor = SEASON_DECOR[f.season];
+  const decor = decorIn(f.room, f.season);
   const still = f.reducedMotion;
   const t = still ? 0 : f.now / 1000;
   const v = viewOf(f);
@@ -897,7 +1003,7 @@ export function lightLevel(l: Light, t: number, seed: number, still: boolean): n
  */
 export function drawSeasonLight(ctx: CanvasRenderingContext2D, f: LightFrame): void {
   const plan = seasonPlan(f.room, f.season);
-  const decor = SEASON_DECOR[f.season];
+  const decor = decorIn(f.room, f.season);
   const v = viewOf(f);
   const night = nightAt(f.now);
   const still = f.reducedMotion;
@@ -959,6 +1065,7 @@ export function drawSeasonLight(ctx: CanvasRenderingContext2D, f: LightFrame): v
 // ---------------------------------------------------------------------------------------------
 
 export type OverlayFrame = {
+  room: Pick<LobbyRoomDef, "id">;
   season: SeasonId;
   /** Canvas size in device pixels. */
   width: number;
@@ -977,7 +1084,7 @@ export const MAX_PARTICLES = 70;
  * the scene with the transform reset. Nothing with reduced motion.
  */
 export function drawSeasonOverlay(ctx: CanvasRenderingContext2D, frame: OverlayFrame): void {
-  const particles = SEASON_DECOR[frame.season].particles;
+  const particles = decorIn(frame.room, frame.season).particles;
   if (!particles || frame.reducedMotion) return;
   const { width, height, now } = frame;
   const dpr = frame.dpr ?? 1;

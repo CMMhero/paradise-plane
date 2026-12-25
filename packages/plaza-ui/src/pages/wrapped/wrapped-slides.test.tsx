@@ -19,7 +19,7 @@ describe("every slide renders", () => {
     expect(render("org")).toContain("Maintenance");
     expect(render("org")).toContain("#2 of 5");
     const work = render("work");
-    for (const label of ["Backlog", "To do", "In progress", "Done", "Cancelled"]) expect(work).toContain(label);
+    for (const label of ["Backlog", "To do", "In progress", "Done", "Canceled"]) expect(work).toContain(label);
     expect(render("approvals")).toContain("times you asked for a sign-off");
     expect(render("approvals")).toContain("answered in 3 h on average");
     expect(render("rhythm")).toContain("Wednesdays were your day");

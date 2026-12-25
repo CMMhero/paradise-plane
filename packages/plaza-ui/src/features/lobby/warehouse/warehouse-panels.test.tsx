@@ -58,6 +58,9 @@ beforeAll(async () => {
     Node: window.Node,
     DocumentFragment: window.DocumentFragment,
     NodeFilter: window.NodeFilter,
+    // Radix's dialog sends its own events; Node's classes are not this window's.
+    Event: window.Event,
+    CustomEvent: window.CustomEvent,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -122,6 +125,18 @@ test("a rack shows its category's counts, the demo banner, and its lines with ch
   expect(text).toContain("67%");
   expect(text).toContain("Low stock");
   expect(urls.some((url) => url.includes("category=elbows"))).toBe(true);
+
+  // Each line shows its product, small and lazy; a tap opens it large.
+  const pictures = [...host.querySelectorAll("td img")];
+  expect(pictures[0]?.getAttribute("src")).toMatch(/\/public\/cards\/thumb\/elbow90-ss\.webp\?v=/);
+  expect(pictures.every((img) => img.getAttribute("loading") === "lazy" && img.getAttribute("width"))).toBe(true);
+  await act(async () => (pictures[0]!.closest("button") as HTMLButtonElement).click());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("90° elbow, stainless steel. A model of the product");
+  expect(dialog.querySelector("img")?.getAttribute("src")).toMatch(/\/public\/cards\/art\/elbow90-ss\.webp\?v=/);
+  await act(async () =>
+    [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Close")!.click(),
+  );
 
   // Show more loads the next page and appends it.
   const more = [...host.querySelectorAll("button")].find((button) => button.textContent === "Show more")!;

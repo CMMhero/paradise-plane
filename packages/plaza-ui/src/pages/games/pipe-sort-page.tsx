@@ -129,7 +129,13 @@ export function PipeSortPage() {
   );
 
   return (
-    <GamePageFrame title="Pipe Sort" number={today?.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame
+      game="pipe-sort"
+      title="Pipe Sort"
+      number={today?.number}
+      error={error}
+      onRetry={() => void refetch()}
+    >
       {card && today && (
         <SortingGame
           key={today.date}

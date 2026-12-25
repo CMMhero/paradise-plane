@@ -29,7 +29,7 @@ function Session({ track }: { track: SapTrack }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <PageHeader back={{ to: href("/games?tab=sap-lab"), label: "SAP Lab" }} title={info.label} />
+      <PageHeader back={{ to: href("/sap-lab/daily"), label: "Daily SAP" }} title={info.label} />
 
       {next.error ? (
         <Card className="flex flex-col items-start gap-3">

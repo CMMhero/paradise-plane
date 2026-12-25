@@ -1,4 +1,7 @@
 import { lyricIndex, type NowPlaying } from "@plaza/contracts";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useLyrics } from "./use-radio";
 
@@ -7,6 +10,7 @@ import { useLyrics } from "./use-radio";
  * away under a toggle. Nothing at all when there are no lyrics, so the player stays compact.
  */
 export function LyricsView({ track, elapsed }: { track: NowPlaying; elapsed: number | null }) {
+  const [open, setOpen] = useState(false);
   const lyrics = useLyrics(track.id, track.lyrics);
   if (track.lyrics === "pending") return <p className="text-12 text-secondary">Looking for lyrics…</p>;
   const data = lyrics.data;
@@ -33,10 +37,13 @@ export function LyricsView({ track, elapsed }: { track: NowPlaying; elapsed: num
   }
   if (data.plain) {
     return (
-      <details className="text-14">
-        <summary className="cursor-pointer text-secondary">Lyrics</summary>
-        <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-line">{data.plain}</p>
-      </details>
+      <div className="flex flex-col items-start gap-2 text-14">
+        <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)} className="-ml-2">
+          {open ? <ChevronDown /> : <ChevronRight />}
+          Lyrics
+        </Button>
+        {open && <p className="max-h-64 w-full overflow-y-auto whitespace-pre-line">{data.plain}</p>}
+      </div>
     );
   }
   return null;

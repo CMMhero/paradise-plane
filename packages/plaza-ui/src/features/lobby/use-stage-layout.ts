@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore, type RefObject } from "react";
 
 /** Below this stage width the panel is a sheet over the room; at or above it, a column at its side. */
 const SIDE_MIN_WIDTH = 900;
@@ -66,17 +66,19 @@ export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout 
   const coarse = useMedia("(pointer: coarse)");
   const [size, setSize] = useState({ width: 0, height: 0, fill: 560 });
 
-  useEffect(() => {
+  // Before the first paint: measured after it, the bar and the card jumped to their places in view.
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     const measure = () => {
       const rect = element.getBoundingClientRect();
       const fixed = element.dataset.fullscreen !== undefined;
-      setSize((previous) => ({
-        width: Math.round(rect.width),
-        height: Math.round(fixed ? window.innerHeight : rect.height),
-        fill: fixed ? previous.fill : fitHeight(rect.top, visibleBottom(element)),
-      }));
+      setSize((previous) => {
+        const fill = fixed ? previous.fill : fitHeight(rect.top, visibleBottom(element));
+        // The stage is about to be `fill` tall. Its height until now would leave the card in it short until the
+        // next measure, which waits behind the first painting of the room.
+        return { width: Math.round(rect.width), height: fixed ? window.innerHeight : fill, fill };
+      });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);

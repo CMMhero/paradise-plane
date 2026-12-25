@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { describeGuess, KataPipaBoard, KataPipaKeyboard, letterMarks } from "../../components/games/kata-pipa";
+import {
+  describeGuess,
+  KataPipaBoard,
+  KataPipaKeyboard,
+  letterMarks,
+  revealMs,
+} from "../../components/games/kata-pipa";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { ResultDialog } from "../../components/games/result-dialog";
+import { useReveal } from "../../components/games/use-reveal";
+import { useLater } from "../../components/games/use-later";
 import { Button } from "../../components/ui/button";
+import { useReducedMotion } from "../../standby/hooks";
 import { useGame, useGameMove } from "../../hooks/use-games";
 import { GameMoveError, refusalText } from "../../lib/games-api";
 
@@ -21,8 +30,18 @@ export function KataPipaPage() {
   const [resultOpen, setResultOpen] = useState(false);
 
   const today = card?.today;
-  const over = today?.status === "won" || today?.status === "lost";
-  const playable = Boolean(today) && !over && !move.isPending;
+  const ended = today?.status === "won" || today?.status === "lost";
+  const [cheering, setCheering] = useState<number | null>(null);
+  const reduced = useReducedMotion();
+  const later = useLater();
+  // Until the new row's tiles lie still nothing else tells the result: not the keys, not the end.
+  const turnMs = reduced || !today ? 0 : revealMs(today.word_length);
+  const turning = useReveal(today?.date, today?.guesses.length ?? 0, turnMs, (row) => {
+    if (today?.status === "won") setCheering(row);
+    if (ended) later(() => setResultOpen(true), today?.status === "won" ? 800 : 500);
+  });
+  const over = ended && turning === null;
+  const playable = Boolean(today) && !ended && !move.isPending;
 
   useEffect(() => {
     if (!notice) return;
@@ -47,9 +66,9 @@ export function KataPipaPage() {
           {
             onSuccess: (next) => {
               setCurrent("");
-              const last = next.today.game === "kata-pipa" ? next.today.guesses.at(-1) : undefined;
+              if (next.today.game !== "kata-pipa") return;
+              const last = next.today.guesses.at(-1);
               if (last) setAnnouncement(describeGuess(last));
-              if (next.today.status === "won" || next.today.status === "lost") setResultOpen(true);
             },
             onError: (failure) => {
               refuse(
@@ -89,7 +108,13 @@ export function KataPipaPage() {
   }, [onKey, playable, resultOpen]);
 
   return (
-    <GamePageFrame title="Kata Pipa" number={today?.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame
+      game="kata-pipa"
+      title="Kata Pipa"
+      number={today?.number}
+      error={error}
+      onRetry={() => void refetch()}
+    >
       {today && (
         <div className="flex flex-col items-center gap-4">
           <div className="relative flex w-full justify-center">
@@ -113,6 +138,9 @@ export function KataPipaPage() {
             maxGuesses={today.max_guesses}
             wordLength={today.word_length}
             shake={shake}
+            sending={move.isPending}
+            turning={turning}
+            cheering={cheering}
           />
           {over ? (
             <div className="flex flex-col items-center gap-2 text-center">
@@ -123,11 +151,16 @@ export function KataPipaPage() {
               <Button onClick={() => setResultOpen(true)}>See result and share</Button>
             </div>
           ) : (
-            <KataPipaKeyboard marks={letterMarks(today.guesses)} disabled={!playable} onKey={onKey} />
+            <KataPipaKeyboard
+              marks={letterMarks(turning === null ? today.guesses : today.guesses.slice(0, turning))}
+              disabled={!playable}
+              onKey={onKey}
+            />
           )}
           {card && today.share && (
             <ResultDialog
               open={resultOpen}
+              won={today.status === "won"}
               onOpenChange={setResultOpen}
               title={today.status === "won" ? `Solved in ${today.guesses.length}` : "Out of guesses"}
               summary={`The word was ${today.answer}.`}

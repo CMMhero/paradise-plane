@@ -20,6 +20,8 @@ export const setWeather = (next: OfficeWeather): void => {
 export const setThemeWeather = (next: OfficeWeather | null): void => {
   themed = next;
 };
+/** The real weather over the office, whatever the viewer's theme shows: for what everybody has to agree on. */
+export const officeWeather = (): OfficeWeather => current;
 export const currentWeather = (): OfficeWeather => themed ?? current;
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);

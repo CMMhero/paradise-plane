@@ -1,6 +1,6 @@
 import { AUTO_OFF, type PairingStarted, type StandbyBoard, type StandbyFeed } from "@plaza/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Maximize, Minimize, Pencil, Play, X } from "lucide-react";
+import { Maximize, Minimize, Pencil, Play, X, Zap } from "lucide-react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { encode } from "uqr";
@@ -382,7 +382,11 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
   const chrome = (
     <div className="sb-chrome">
       {offline && <span className="offline">Offline · as of {asOfText(data.generated_at, now)}</span>}
-      {battery?.charging && <span className="charging">⚡ {Math.round(battery.level * 100)}%</span>}
+      {battery?.charging && (
+        <span className="charging">
+          <Zap aria-label="Charging" /> {Math.round(battery.level * 100)}%
+        </span>
+      )}
       {fullscreen.supported && (
         // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
         <button type="button" className="sb-exit" onClick={fullscreen.toggle}>

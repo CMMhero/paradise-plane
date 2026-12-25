@@ -10,6 +10,9 @@ import { smoothstep } from "./procedural";
  * The drawn facing lags the real one by at most half a turn (about 60 ms), and several changes in
  * a row (a walk round a diagonal) just keep the body narrow instead of flickering between sprites:
  * it swaps to whatever the facing is *when it is narrowest*.
+ *
+ * Turning right round goes through the side between (left, front, right; up, side, down), like a real one:
+ * three quick swaps, a little longer in all.
  */
 
 /** How narrow the body gets mid-turn (1 is no change). */
@@ -32,14 +35,22 @@ const turns = new Map<number, Turn>();
 /** The horizontal scale for an `open` amount. */
 export const turnScale = (open: number): number => TURN_MIN + (1 - TURN_MIN) * smoothstep(open);
 
+const OPPOSITE: Record<LobbyFacing, LobbyFacing> = { left: "right", right: "left", up: "down", down: "up" };
+/** The side passed on the way from one facing to the opposite: we see their front, or the shoulder. */
+const between = (from: LobbyFacing, to: LobbyFacing): LobbyFacing =>
+  OPPOSITE[from] !== to ? to : from === "left" || from === "right" ? "down" : "right";
+/** How far the half-way side opens before the next swap. */
+const PASSING = 0.5;
+
 /** Advances `st` toward `facing` by `dtMs`. */
 export function stepTurn(st: Turn, facing: LobbyFacing, dtMs: number): Turn {
   const step = (clampDt(dtMs) / TURN_MS) * 2;
   if (st.shown !== facing) {
     st.open -= step;
     if (st.open <= 0) {
-      st.open = 0;
-      st.shown = facing;
+      const next = between(st.shown, facing);
+      st.shown = next;
+      st.open = next === facing ? 0 : PASSING;
     }
   } else if (st.open < 1) st.open = Math.min(1, st.open + step);
   return st;

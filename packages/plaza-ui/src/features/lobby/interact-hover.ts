@@ -14,7 +14,7 @@ import { onFurniture } from "./room-art-props";
  * The mouse over the room: which thing it is on. `hoverHits` lists what lies under or right beside the
  * pointer, measured to what is really drawn; `pickHover` takes the top one and holds on to it at a
  * border; `HoverTracker` keeps it between moves of the mouse, as the camera, the person and the pets
- * move under it. No canvas and no React here: `gapTo` (interact-outline.ts) knows the silhouettes.
+ * move under it. No canvas and no React here: `gapTo` (thing-outline.ts) knows the silhouettes.
  */
 
 type Point = { x: number; y: number };
@@ -49,8 +49,12 @@ export type HoverInput = {
   verbOf?: (object: RoomObject) => string;
 };
 
-/** Room units from `p` to what is drawn of an object or a seat (0 on it), or null past `max`. */
-export type GapTo = (item: { object: RoomObject } | { seat: Seat }, p: Point, max: number) => number | null;
+/** Room units from `p` to what is drawn of an object, a seat or a door (0 on it), or null past `max`. */
+export type GapTo = (
+  item: { object: RoomObject } | { seat: Seat } | { door: RoomDoor },
+  p: Point,
+  max: number,
+) => number | null;
 
 const outside = (x0: number, y0: number, x1: number, y1: number, p: Point) =>
   Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(y0 - p.y, 0, p.y - y1));
@@ -79,10 +83,7 @@ export function doorBox(room: Pick<LobbyRoomDef, "walk">, door: RoomDoor): [numb
   return y <= room.walk.minY ? [x, y - 112, x + w, y + h] : [x, y, x + w, y + h + 30];
 }
 
-/**
- * Everything within `HOVER_KEEP_PX` of `p` (room units), at the camera's `scale`. An object's own box
- * also counts, at the margin's distance: that is where a click on it lands.
- */
+/** Everything drawn within `HOVER_KEEP_PX` of `p` (room units), at the camera's `scale`. */
 export function hoverHits(input: HoverInput, p: Point, scale: number, gapTo: GapTo): HoverHit[] {
   const { room, taken } = input;
   const max = HOVER_KEEP_PX / scale;
@@ -90,15 +91,10 @@ export function hoverHits(input: HoverInput, p: Point, scale: number, gapTo: Gap
   const add = (id: string, gap: number | null, z: number, make: () => InteractTarget | null) => {
     if (gap !== null && gap <= max) hits.push({ id, gap: gap * scale, z, target: make() });
   };
-  for (const door of room.doors)
-    add(`door:${door.id}`, outside(...doorBox(room, door), p), 0, () => doorTarget(door, input.self));
+  for (const door of room.doors) add(`door:${door.id}`, gapTo({ door }, p, max), 0, () => doorTarget(door, input.self));
   // The room's own paint order (room-art.ts): things on the floor, seats, then what stands on the furniture.
   room.objects.forEach((object, i) => {
-    const drawn = gapTo({ object }, p, max);
-    const boxed =
-      outside(object.x, object.y, object.x + object.w, object.y + object.h, p) === 0 ? HOVER_MARGIN_PX / scale : null;
-    const gap = drawn === null ? boxed : boxed === null ? drawn : Math.min(drawn, boxed);
-    add(`object:${object.id}`, gap, (onFurniture(object) ? 3_000 : 1_000) + i, () =>
+    add(`object:${object.id}`, gapTo({ object }, p, max), (onFurniture(object) ? 3_000 : 1_000) + i, () =>
       objectTarget(object, input.verbOf),
     );
   });

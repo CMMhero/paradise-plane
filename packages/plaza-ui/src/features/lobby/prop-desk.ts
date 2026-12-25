@@ -1,7 +1,7 @@
-import type { LobbyRoomId } from "@plaza/contracts";
+import { CURVED_DESK, curveTop, type LobbyRoomId } from "@plaza/contracts";
 import { celShade } from "./cel";
 import { CHROME, EDGE, IRON, OAK, RUBBER, SEAM, glint, grain, slab, under } from "./prop-kit";
-import { hash, rgba, shade, type Fill, type Paint } from "./room-art-kit";
+import { hash, rgba, shade, type Fill, type Paint, type PathPen } from "./room-art-kit";
 
 /**
  * Desks and what stands on them. A monitor stands on its foot at `base` (the desk's surface), so its
@@ -122,6 +122,8 @@ export function flatPanel(p: Paint, x: number, y: number, w: number, h: number, 
   p.box(x, y, w - 0.8, h - 1, SHELL, Math.max(1.5, b * 1.4));
   p.rect(x + 1.6, y + 0.2, w - 3.2, 0.7, "rgba(255,255,255,0.28)");
   screenPicture(p, x + b, y + b, w - b * 2, h - b * 2.6, kind, seed);
+  // Where the picture is, for what moves on it (screens-live.ts).
+  p.panel?.({ x: x + b, y: y + b, w: w - b * 2, h: h - b * 2.6, kind, seed });
   glint(p, x + b, y + b, w - b * 2, h - b * 2.6, 0.1);
   p.ellipse(x + w - b * 2.2, y + h - b * 0.85, 0.7, 0.6, "#5fe39a");
 }
@@ -163,9 +165,10 @@ export function mouse(p: Paint, x: number, y: number, colour = "#e8ebee") {
   p.rect(x - 0.35, y - 2.4, 0.7, 1.8, celShade(colour, 0.5));
 }
 
-/** A mug from above: handle, rim, coffee. */
-export function deskMug(p: Paint, x: number, y: number, colour: string, r = 3) {
-  p.stroke(under(colour), 1.2, (c) => c.arc(x + r, y + r * 0.6, r * 0.6, -1.2, 1.4));
+/** A mug from above: handle (on our right, or our left: `hand`), rim, coffee. */
+export function deskMug(p: Paint, x: number, y: number, colour: string, r = 3, hand: 1 | -1 = 1) {
+  if (hand > 0) p.stroke(under(colour), 1.2, (c) => c.arc(x + r, y + r * 0.6, r * 0.6, -1.2, 1.4));
+  else p.stroke(under(colour, 0.1), 1.2, (c) => c.arc(x - r, y + r * 0.6, r * 0.6, Math.PI - 1.4, Math.PI + 1.2));
   p.box(x - r, y, r * 2, r * 1.5, under(colour), [0, 0, r * 0.8, r * 0.8]);
   p.box(x - r, y, r * 1.5, r * 1.4, colour, [0, 0, r * 0.4, r * 0.8]);
   p.ellipse(x, y, r, r * 0.55, shade(colour, 0.08));
@@ -216,7 +219,8 @@ function deskBody(p: Paint, x: number, t: number, wood: string, run: boolean) {
     p.box(x0 + 5, t + d, w - 10, h - d - 5, celShade(under(wood), 0.24), 1);
     p.box(x0 + 2, t + d, 5, h - d, under(wood, 0.26), [0, 0, 1.5, 1.5]);
   }
-  pedestal(p, x0 + w - 21, t + d + 1, 19, h - d - 1, wood);
+  // White drawer units under the office's benches.
+  pedestal(p, x0 + w - 21, t + d + 1, 19, h - d - 1, run ? "#eceae6" : wood);
   if (run) {
     // The bench's top runs through: only its near edge is laid over the pedestal.
     p.rect(x0 + w - 23, t + d - 0.4, 23, lip + 0.4, under(wood));
@@ -224,6 +228,151 @@ function deskBody(p: Paint, x: number, t: number, wood: string, run: boolean) {
   }
   slab(p, x0, t, w, d, lip, wood, 3);
   grain(p, x0 + 3, t + 2, w - 8, d - 4, wood, 4);
+}
+
+const EDGE_STEP = 12;
+/** Along the curved desk from `from` to `to`, `down` below its far edge. */
+function alongCurve(c: PathPen, from: number, to: number, down: number, start = false) {
+  const n = Math.max(1, Math.round(Math.abs(to - from) / EDGE_STEP));
+  for (let i = 0; i <= n; i++) {
+    const x = from + ((to - from) * i) / n;
+    if (i === 0 && start) c.moveTo(x, curveTop(x) + down);
+    else c.lineTo(x, curveTop(x) + down);
+  }
+}
+/** The desk between `x0` and `x1`, from `a` to `b` below its far edge. */
+const curvedStrip =
+  (x0: number, x1: number, a: number, b: number) =>
+  (c: PathPen): void => {
+    alongCurve(c, x0, x1, a, true);
+    alongCurve(c, x1, x0, b);
+    c.closePath();
+  };
+
+/** The desk hall's long curved desk: one pale top on white legs, a drawer unit under each place. */
+export function curvedDesk(p: Paint, places: readonly number[]) {
+  const { x0, x1, low, sag } = CURVED_DESK;
+  const { d, lip, h } = DESK;
+  const box = { x: x0, y: low - sag, w: x1 - x0, h: sag + h + 6 };
+  const WHITE = "#eceae6";
+  if (!p.rich) {
+    for (let x = x0; x < x1; x += 24) p(x, curveTop(x + 12), Math.min(24, x1 - x), 32, "#c79a62");
+    return;
+  }
+  p.shape({ ...box, y: box.y + h - 6, h: sag + 14 }, "rgba(36,22,60,0.2)", curvedStrip(x0 - 4, x1 + 4, h - 7, h + 5));
+  // The shade under the top, the legs, the drawer units.
+  p.shape(box, "rgba(40,36,48,0.42)", curvedStrip(x0 + 6, x1 - 6, d, h - 8));
+  for (let i = 0; i <= places.length; i++) {
+    const x = i === 0 ? x0 + 5 : i === places.length ? x1 - 10 : (places[i - 1]! + places[i]!) / 2 - 2;
+    const y = curveTop(x) + d;
+    p.box(x, y, 5, h - d, WHITE, 1.2);
+    p.rect(x + 3.4, y, 1.6, h - d - 1, celShade(WHITE, 0.3));
+    p.box(x - 1, y + h - d - 2, 7, 2.4, RUBBER, 1);
+  }
+  for (const x of places) pedestal(p, x + 13, curveTop(x + 22) + d + 1, 19, h - d - 1, WHITE);
+  // The top.
+  p.shape(box, celShade(OAK, 0.3), curvedStrip(x0, x1, 3, d + lip));
+  p.shape(box, OAK, curvedStrip(x0, x1, 0, d));
+  p.stroke(rgba(shade(OAK, -0.16), 0.4), 0.8, (c) => {
+    for (const down of [6, 12, 19, 25])
+      for (let x = x0 + 14 + down * 3; x < x1 - 110; x += 150)
+        alongCurve(c, x, x + 84 + hash(x, down) * 40, down, true);
+  });
+  p.stroke(EDGE, 1, (c) => alongCurve(c, x0 + 3, x1 - 3, 0.8, true));
+  p.stroke(SEAM, 0.9, (c) => {
+    for (let i = 1; i < places.length; i++) {
+      const x = (places[i - 1]! + places[i]!) / 2;
+      c.moveTo(x, curveTop(x) + 1);
+      c.lineTo(x, curveTop(x) + d);
+    }
+  });
+}
+
+/** The white divider before one place of the curved desk: a low screen on the near edge, clipped to it. */
+function curvedDivider(p: Paint, x: number) {
+  const { d } = DESK;
+  const [a, b] = [x - 36, x + 36];
+  const box = {
+    x: a,
+    y: Math.min(curveTop(a), curveTop(b)) + d - 13,
+    w: b - a,
+    h: Math.abs(curveTop(a) - curveTop(b)) + 24,
+  };
+  p.shape(box, "#b9bfc3", curvedStrip(a, b, d - 9, d + 3));
+  p.shape(box, "#f6f7f6", curvedStrip(a, b - 1.4, d - 10, d + 1.4));
+  p.stroke("#ffffff", 1, (c) => alongCurve(c, a + 1, b - 2, d - 9.4, true));
+  for (const cx of [a + 12, b - 14]) p.box(cx, curveTop(cx) + d - 1, 3.4, 4.6, CHROME, 0.8);
+}
+
+/** Where the hands of a sitter facing us go, from their middle and the desk's far edge: their right is on our left. */
+export const FAR_KEYS = { x: 0.8, y: 2.6 } as const;
+export const FAR_MOUSE = { x: -13.6, y: 3.2 } as const;
+
+/** The mat, keyboard and mouse of a sitter facing us, along the desk's far edge (`top` gives its y). */
+function farKit(p: Paint, x: number, colour: string, mat: string, top: (x: number) => number) {
+  /** A strip that follows the edge, `a` to `b` below it. */
+  const strip = (x0: number, x1: number, a: number, b: number, fill: string) =>
+    p.shape(
+      { x: x0, y: Math.min(top(x0), top(x1)) + a, w: x1 - x0, h: Math.abs(top(x1) - top(x0)) + b - a },
+      fill,
+      (c) => {
+        c.moveTo(x0 + 1.2, top(x0 + 1.2) + a);
+        c.lineTo(x1 - 1.2, top(x1 - 1.2) + a);
+        c.quadraticCurveTo(x1, top(x1) + a, x1, top(x1) + a + 1.2);
+        c.lineTo(x1, top(x1) + b - 1.2);
+        c.quadraticCurveTo(x1, top(x1) + b, x1 - 1.2, top(x1 - 1.2) + b);
+        c.lineTo(x0 + 1.2, top(x0 + 1.2) + b);
+        c.quadraticCurveTo(x0, top(x0) + b, x0, top(x0) + b - 1.2);
+        c.lineTo(x0, top(x0) + a + 1.2);
+        c.quadraticCurveTo(x0, top(x0) + a, x0 + 1.2, top(x0 + 1.2) + a);
+        c.closePath();
+      },
+    );
+  strip(x - 17.4, x + 13, 0.7, 9.4, mat);
+  const [k0, k1] = [x + FAR_KEYS.x - 9.8, x + FAR_KEYS.x + 9.8];
+  strip(k0, k1, 1.9, 6.9, under(colour, 0.35));
+  strip(k0, k1, 1.1, 5.9, colour);
+  const dark = Number.parseInt(colour.slice(1, 3), 16) < 128;
+  p.stroke(
+    shade(colour, dark ? 0.16 : -0.15),
+    0.62,
+    (c) => {
+      // The space bar is on their side, away from us.
+      for (const [from, to, down] of [
+        [k0 + 6, k1 - 6, 2],
+        [k0 + 1.4, k1 - 1.4, 3],
+        [k0 + 1.4, k1 - 1.4, 4],
+        [k0 + 1.4, k1 - 1.4, 5],
+      ] as const) {
+        c.moveTo(from, top(from) + down);
+        c.lineTo(to, top(to) + down);
+      }
+    },
+    [1.1, 0.55],
+  );
+  // The mouse points away from the hand, toward us: its cable goes off under the monitor, buttons and wheel are on
+  // the near end.
+  const mx = x + FAR_MOUSE.x;
+  const my = top(mx) + FAR_MOUSE.y + 0.5;
+  p.stroke(under(colour, 0.3), 0.7, (c) => {
+    c.moveTo(mx, my + 2.4);
+    c.quadraticCurveTo(mx + 0.4, my + 6, mx + 6, my + 6.4);
+  });
+  p.ellipse(mx, my + 0.8, 2.2, 3, under(colour, 0.35));
+  p.ellipse(mx, my, 2.1, 2.9, dark ? shade(colour, 0.14) : colour);
+  p.stroke(celShade(colour, 0.35), 0.4, (c) => {
+    c.moveTo(mx - 1.9, my + 0.3);
+    c.quadraticCurveTo(mx, my + 0.9, mx + 1.9, my + 0.3);
+  });
+  p.rect(mx - 0.35, my + 0.9, 0.7, 1.6, celShade(colour, 0.5));
+}
+
+/** One place on the curved desk: the machine and its owner's mug, the divider before them. */
+export function curvedPlaceKit(p: Paint, x: number, t: number, seed: number) {
+  farKit(p, x, "#3b4048", "#5f6b78", curveTop);
+  monitorBack(p, x, t + 27, 28);
+  deskMug(p, x + 25, curveTop(x + 25) + 12, ["#f4f1ea", "#e5533d", "#4f9fd6", "#e9b824"][seed % 4]!, 2.8, -1);
+  curvedDivider(p, x);
 }
 
 /** One workplace: the desk, a monitor, keyboard, mouse and a few of its owner's things. */
@@ -236,18 +385,17 @@ export function workDesk(p: Paint, x: number, t: number, front: boolean, room: L
   const kit = office ? "#3b4048" : "#eceef0";
   if (front) {
     // The sitter is beyond the desk: their keyboard lies on the far side, the monitor's back is to us.
-    p.box(x - 16, t + 1.2, 34, 9, office ? "#5f6b78" : "#7b4a3a", 1.5);
-    keyboard(p, x - 13, t + 1.8, 20, 5.4, kit);
-    mouse(p, x + 13, t + 4.8, kit);
-    monitorBack(p, x, t + 26, 29);
+    farKit(p, x, kit, office ? "#5f6b78" : "#7b4a3a", () => t);
+    monitorBack(p, x, t + 27, 28);
   } else {
     monitorFront(p, x, t + 16, 30, office ? (["sheet", "chart", "map"] as const)[seed % 3]! : "code", seed);
     p.box(x - 16, t + 18, 34, 9.4, office ? "#5f6b78" : "#7b4a3a", 1.5);
+    // Seen over their shoulder: the mouse by their right hand, on our right too.
     keyboard(p, x - 13, t + 19.6, 20, 6, kit);
     mouse(p, x + 13, t + 23, kit);
   }
   if (office) {
-    deskMug(p, x + 23, t + 19, ["#f4f1ea", "#e5533d", "#4f9fd6", "#e9b824"][seed % 4]!, 2.8);
+    deskMug(p, x + 23, t + 19, ["#f4f1ea", "#e5533d", "#4f9fd6", "#e9b824"][seed % 4]!, 2.8, front ? -1 : 1);
   } else {
     deskLamp(p, x + 24, t + 21);
     p.glow(x + 20, t + 12, 40, "#ffcf7a", 0.32);
@@ -268,7 +416,7 @@ export function benchRun(p: Paint, x0: number, x1: number, t: number) {
     p.rect(lx + 2.6, t + d, 1.4, h - d - 1, celShade(CHROME, 0.3));
     p.box(lx - 1.4, t + h - 2, 6.8, 2.4, RUBBER, 1);
   }
-  const glass: Fill = "rgba(206,228,236,0.72)";
+  const glass: Fill = "rgba(238,246,248,0.9)";
   p.box(x0 + 12, t + d, w - 24, 13, glass, [0, 0, 2, 2]);
   p.rect(x0 + 12, t + d + 11.8, w - 24, 1.2, "#aab6bd");
   for (let sx = x0 + 60; sx < x1 - 30; sx += 96) p.rect(sx, t + d + 2, 1.2, 10, "rgba(110,130,142,0.55)");
@@ -276,6 +424,33 @@ export function benchRun(p: Paint, x0: number, x1: number, t: number) {
   p.rect(x0 + 7, t + d + lip - 0.4, w - 14, 1.4, SEAM);
   p.rect(x0 + 8, t + d - 0.9, w - 16, 0.9, EDGE);
   for (let i = 0; i * 90 < w - 60; i++) grain(p, x0 + 10 + i * 90, t + 2, 70, d - 4, OAK, 4);
+}
+
+/** An open laptop facing someone beyond it: the back of its lid, a strip of the base past the hinge. */
+export function laptopBack(p: Paint, x: number, y: number, w: number, h: number) {
+  const alu = "#cfd5da";
+  // The base runs away from us behind the lid: its far edge, where their wrists are.
+  p.box(x + 0.8, y + 0.4, w - 1.6, 4, under(alu, 0.3), 1);
+  p.box(x + 0.8, y, w - 1.6, 3.6, alu, 1);
+  p.rect(x + w * 0.38, y + 0.8, w * 0.24, 1.1, shade(alu, -0.1));
+  const top = y + 2.8;
+  const tall = h - 3.4;
+  const lid = (c: PathPen) => {
+    c.moveTo(x + 1.6, top);
+    c.lineTo(x + w - 1.6, top);
+    c.quadraticCurveTo(x + w - 0.6, top, x + w - 0.5, top + 1.2);
+    c.lineTo(x + w, top + tall);
+    c.lineTo(x, top + tall);
+    c.lineTo(x + 0.5, top + 1.2);
+    c.quadraticCurveTo(x + 0.6, top, x + 1.6, top);
+    c.closePath();
+  };
+  const box = { x, y: top, w, h: tall };
+  p.shape(box, celShade(alu, 0.2), lid);
+  p.clip(lid, () => p.rect(x, top, w - 1.4, tall - 1.4, shade(alu, -0.06)));
+  p.rect(x + 1.6, top + 0.2, w - 3.2, 0.6, "rgba(255,255,255,0.7)");
+  p.box(x + 2, top + tall - 0.4, w - 4, 1.4, "#7d858d", 0.6);
+  p.ellipse(x + w / 2, top + tall * 0.48, 1.7, 1.7, shade(alu, 0.1));
 }
 
 /** An open laptop facing us: the lid with its lit screen, the hinge, keys and trackpad on the base. */

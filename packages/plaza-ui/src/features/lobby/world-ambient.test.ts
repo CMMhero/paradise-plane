@@ -9,7 +9,6 @@ import {
   rainCount,
   resetAmbient,
   sparkAt,
-  swayAngle,
   WASH_SCALE,
   washAt,
 } from "./world-ambient";
@@ -50,20 +49,6 @@ const scene = (id: Parameters<typeof roomById>[0], reducedMotion = false, people
 afterEach(() => {
   setWeather(CLEAR_WEATHER);
   resetAmbient();
-});
-
-test("sway is a gentle breeze, shivers when brushed and leans with the wind", () => {
-  for (let t = 0; t < 20_000; t += 137) expect(Math.abs(swayAngle(t, 1, 0, 0))).toBeLessThanOrEqual(0.08 + 1e-9);
-  let calm = 0;
-  let brushed = 0;
-  for (let t = 0; t < 2_000; t += 7) {
-    calm = Math.max(calm, Math.abs(swayAngle(t, 2, 0, 0)));
-    brushed = Math.max(brushed, Math.abs(swayAngle(t, 2, 1, 0)));
-  }
-  expect(brushed).toBeGreaterThan(calm * 2);
-  let lean = 0;
-  for (let t = 0; t < 5_000; t += 50) lean += swayAngle(t, 3, 0, 1);
-  expect(lean / 100).toBeGreaterThan(0.1);
 });
 
 test("particle counts are capped", () => {
@@ -119,7 +104,7 @@ test("a storm draws rain in the garden; off camera nothing is drawn", () => {
   expect(off.calls.fills + off.calls.strokes).toBe(0);
 });
 
-test("the day wash follows office time (Jakarta), subtle, greyer under cloud", () => {
+test("the day wash follows office time (Jakarta), subtle, grayer under cloud", () => {
   const noon = Date.UTC(2026, 11, 20, 5, 0); // 12:00 in the office
   const night = Date.UTC(2026, 11, 20, 16, 0); // 23:00 in the office
   expect(washAt(noon, 0).alpha).toBe(0);

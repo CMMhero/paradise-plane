@@ -12,7 +12,8 @@ import pytest
 from rest_framework.test import APIClient
 
 from plane.bgtasks.chat_email import susun_email_pesan
-from plane.db.models import Langganan, Notification, Ruang, User, Workspace, WorkspaceMember
+from plane.bgtasks.inbox_chat_task import tulis_inbox_pesan
+from plane.db.models import Langganan, Notification, PesanLangsung, Ruang, User, Workspace, WorkspaceMember
 
 
 def _orang(nama):
@@ -66,6 +67,8 @@ class TestCuplikanTeksPolos:
         k = kantor
         url = f"/api/workspaces/{k['ws'].slug}/chat/{k['pembaca'].id}/"
         assert _klien(k["penulis"]).post(url, {"isi": self.ISI}, format="json").status_code == 201
+        # Masuk inbox sesudah jedanya, kalau masih belum dibaca (2.48.0).
+        tulis_inbox_pesan(PesanLangsung.objects.get(penerima=k["pembaca"]).pk)
         baris = Notification.objects.get(receiver=k["pembaca"], entity_name="chat")
         assert baris.data["issue_activity"]["new_value"] == "Selamat @pembaca • satu"
 

@@ -48,7 +48,7 @@ const drawPrayerTimes: Draw = (ctx, o, now) => {
   ctx.font = font(5.4, 800);
   ctx.textAlign = "center";
   ctx.fillStyle = "#f3dd9a";
-  ctx.fillText("JADWAL SHOLAT", o.x + o.w / 2, o.y + 10);
+  ctx.fillText("PRAYER TIMES", o.x + o.w / 2, o.y + 10);
   ctx.font = font(5.2, 700);
   PRAYER_TIMES.forEach((prayer, i) => {
     const y = o.y + 24 + i * 8.6;
@@ -61,7 +61,7 @@ const drawPrayerTimes: Draw = (ctx, o, now) => {
   ctx.font = font(3.6, 600);
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(233,241,227,0.7)";
-  ctx.fillText("perkiraan Jakarta", o.x + o.w / 2, o.y + o.h - 6.5);
+  ctx.fillText("approximate, Jakarta", o.x + o.w / 2, o.y + o.h - 6.5);
 };
 
 /** The taps' x on the wall, from the art (room-art-musholla.ts). */
@@ -105,7 +105,7 @@ export function mushollaHandlers() {
       verb: () => "Check the Kiblat",
       run: ({ object }) =>
         say(
-          `🧭 The rows face this wall: the Kiblat, about ${QIBLA_BEARING_JAKARTA}° (west-north-west) from Jakarta.`,
+          `The rows face this wall: the Kiblat, about ${QIBLA_BEARING_JAKARTA}° (west-north-west) from Jakarta.`,
           over(object),
           4_200,
         ),
@@ -114,16 +114,16 @@ export function mushollaHandlers() {
     "prop:quranshelf": {
       verb: () => "Look at the shelf",
       run: ({ object }) =>
-        say("📖 Qur'an, mukena and peci are on the shelf. Please keep your voice low.", over(object), 4_000),
+        say("Qur'an, mukena and peci are on the shelf. Please keep your voice low.", over(object), 4_000),
     },
     "prop:prayertimes": {
       verb: () => "Read the jadwal sholat",
-      run: ({ object }) => say(`🕒 Next: ${nextPrayerLine(Date.now())} (approximate, Jakarta)`, over(object), 4_000),
+      run: ({ object }) => say(`Next: ${nextPrayerLine(Date.now())} (approximate, Jakarta)`, over(object), 4_000),
       draw: drawPrayerTimes,
     },
     "prop:wudhu": {
       verb: () => "Take wudhu",
-      run: ({ object }) => say("💧 Bismillah. Wudhu done.", over(object), 3_000),
+      run: ({ object }) => say("Bismillah. Wudhu done.", over(object), 3_000),
       draw: drawDrips,
     },
   } satisfies Record<string, ObjectHandler>;

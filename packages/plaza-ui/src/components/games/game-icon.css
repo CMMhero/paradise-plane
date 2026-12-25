@@ -1,0 +1,14 @@
+/* A game's tile answers the pointer with its sign. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .pz-gametile [data-game-icon] {
+    transition: scale 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+}
+@media (hover: hover) {
+  .pz-gametile:hover [data-game-icon] {
+    scale: 1.08;
+  }
+}
+.pz-gametile:active [data-game-icon] {
+  scale: 0.95;
+}

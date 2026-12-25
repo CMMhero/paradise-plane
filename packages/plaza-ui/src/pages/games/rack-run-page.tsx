@@ -1,9 +1,8 @@
-import { buildWarehouse, RACK_RUN_LESSONS, type RackRunMove, type RackRunToday } from "@plaza/contracts";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { buildWarehouse, type RackRunMove, type RackRunToday } from "@plaza/contracts";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { debrief, placeOf } from "../../components/games/rack-run/debrief";
 import { clock } from "../../components/games/rack-run/format";
-import { LoadTag } from "../../components/games/rack-run/panels";
 import { createSession, goodsLine, type Answer, type Session } from "../../components/games/rack-run/session";
 import { Stage, type EventBus } from "../../components/games/rack-run/stage";
 import { ResultDialog } from "../../components/games/result-dialog";
@@ -25,55 +24,51 @@ const useTouch = () =>
     () => false,
   );
 
+const REDUCED = "(prefers-reduced-motion: reduce)";
 const RETRY_MS = 700;
-const RETRIES = 12;
+const RETRIES = 10;
+const MAX_AGO_MS = 3_600_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-type Notice = { text: string; bad: boolean };
 
 export function RackRunPage() {
   const { card, error, refetch } = useGame("rack-run");
   const { mutateAsync } = useGameMove("rack-run");
   const today = card?.today;
   const touch = useTouch();
-  const [driving, setDriving] = useState(false);
+  /** On a touch screen the shift opens over the page; elsewhere it is simply there. */
+  const [opened, setOpened] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [bus] = useState<EventBus>(() => ({ listen: null }));
-  const finished = useRef(false);
+  /** The shift was played on this screen: when it ends, the last load lands before the result shows. */
+  const [live, setLive] = useState(false);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), notice.bad ? 4200 : 2200);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  /** Sends a move and waits out "too soon" and a lost connection, with the forks holding still meanwhile. */
+  /** Sends a move, and again after a short wait when the line drops or the truck was a blink too quick. */
   const send = useCallback(
-    async (date: RackRunToday["date"], move: RackRunMove): Promise<{ answer: Answer; today: RackRunToday | null }> => {
+    async (date: RackRunToday["date"], move: RackRunMove, since: () => number): Promise<Answer> => {
       for (let tries = 0; ; tries++) {
         try {
-          const next = (await mutateAsync({ date, move })).today;
-          if (next.game !== "rack-run") return { answer: "failed", today: null };
-          const wrong = next.mistakes.at(-1);
-          const done =
-            move.type === "place"
-              ? next.loads.some((load) => load.id === move.load && load.placed === move.bin)
-              : next.carrying !== null;
-          if (!done && wrong) setNotice({ text: RACK_RUN_LESSONS[wrong.why].hint, bad: true });
-          if (next.status === "won" || next.status === "lost") finished.current = true;
-          return { answer: done ? "ok" : "wrong", today: next };
+          const sent = move.type === "done" ? { ...move, ago: Math.min(MAX_AGO_MS, Math.round(since())) } : move;
+          const next = (await mutateAsync({ date, move: sent })).today;
+          if (next.game !== "rack-run") return "failed";
+          setProblem(null);
+          if (move.type !== "send" || next.jobs.some((job) => job.load === move.load)) return "ok";
+          return next.loads.some((load) => load.id === move.load && load.placed) ? "ok" : "wrong";
         } catch (failure) {
           const refused = failure instanceof GameMoveError;
-          if (tries < RETRIES && (refused ? failure.code === "too_soon" : tries < 2)) {
-            await pause(RETRY_MS);
+          if (tries < RETRIES && (!refused || failure.code === "too_soon")) {
+            if (tries === 1) setProblem("Could not reach Plaza. Trying again.");
+            await pause(RETRY_MS * Math.min(6, tries + 1));
             continue;
           }
-          // The browser and the server disagree about the shift: read it again.
-          if (refused) void refetch();
-          setNotice({ text: refusalText(failure, "Could not reach Plaza. Try again."), bad: true });
-          return { answer: "failed", today: null };
+          // The shift ended while the truck was still on its way.
+          if (refused && failure.code === "finished") return "failed";
+          // The browser and the server disagree about the shift: read it again and go on from there.
+          await refetch();
+          setSession(null);
+          setProblem(refusalText(failure, "Could not reach Plaza. Try again."));
+          return "failed";
         }
       }
     },
@@ -85,9 +80,9 @@ export function RackRunPage() {
     setSession(
       createSession({
         today,
-        send: (move) => send(today.date, move),
-        say: (text) => setNotice({ text, bad: false }),
+        send: (move, since) => send(today.date, move, since),
         emit: (event) => bus.listen?.(event),
+        still: () => window.matchMedia?.(REDUCED).matches ?? false,
       }),
     );
   }
@@ -96,23 +91,24 @@ export function RackRunPage() {
   }, [today, session]);
 
   const over = today?.status === "won" || today?.status === "lost";
+  if (today && !over && !live) setLive(true);
   useEffect(() => {
-    if (!over || !finished.current) return;
-    finished.current = false;
+    if (!over || !live) return;
     // Let the last load land and the tick show first.
     const timer = setTimeout(() => {
-      setDriving(false);
+      setLive(false);
+      setOpened(false);
       setResultOpen(true);
     }, 1500);
     return () => clearTimeout(timer);
-  }, [over]);
+  }, [over, live]);
 
   const floor = today?.floor;
   const warehouse = useMemo(() => (floor ? buildWarehouse(floor) : null), [floor]);
 
   if (!today || !session || !warehouse) {
     return (
-      <GamePageFrame title="Rack Run" number={undefined} error={error} onRetry={() => void refetch()}>
+      <GamePageFrame game="rack-run" title="Rack Run" number={undefined} error={error} onRetry={() => void refetch()}>
         {null}
       </GamePageFrame>
     );
@@ -124,79 +120,44 @@ export function RackRunPage() {
       today={today}
       bus={bus}
       mode={mode}
-      active={driving && !resultOpen}
-      notice={notice}
-      {...(mode === "full" && { onExit: () => setDriving(false) })}
+      active={!resultOpen}
+      problem={problem}
+      {...(mode === "full" && { onExit: () => setOpened(false) })}
     />
   );
-  const deliveries = today.loads.filter((load) => load.dir === "in").length;
-  const orders = today.loads.length - deliveries;
+  const playing = !over || live;
 
   return (
-    <GamePageFrame title="Rack Run" number={today.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame game="rack-run" title="Rack Run" number={today.number} error={error} onRetry={() => void refetch()}>
       <div className="flex w-full flex-col gap-4">
-        {!over && !driving && (
-          <section className="flex flex-col gap-3" aria-label="Today's shift">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-16 font-semibold">
-                {today.status === "playing" ? "Your shift is running" : "Today's shift"}
-              </h2>
-              <p className="max-w-prose text-13 text-secondary">
-                {deliveries} deliveries to put away and {orders} {orders === 1 ? "order" : "orders"} to ship. Read the
-                tags and plan the order first: the clock starts at your first pick-up. A bin that is full may be the one
-                an order empties.
-              </p>
-            </div>
-            <Button className="min-h-11 self-start px-5" onClick={() => setDriving(true)} data-testid="rack-run-start">
-              {today.status === "playing" ? "Continue driving" : "Start driving"}
-            </Button>
-            <ul className="grid grid-cols-1 gap-2 @xl/page:grid-cols-2 @4xl/page:grid-cols-3" aria-label="Loads">
-              {today.loads.map((load) => (
-                <li key={load.id}>
-                  <LoadTag load={load} />
-                </li>
-              ))}
-            </ul>
-            <div className="grid gap-3 rounded-xl bg-layer-1 p-4 text-13 @xl/page:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <h3 className="font-semibold">Where things go</h3>
-                <ul className="list-disc pl-4 text-secondary">
-                  <li>HOLD tag: the quality area, whatever it is.</li>
-                  <li>Pipe: the cantilever, rack E, by size.</li>
-                  <li>The rest: the rack whose sign fits, then the bay of its size.</li>
-                  <li>
-                    Heavy goods low: over {today.limits.heavy} kg on level 1, under {today.limits.light} kg on level 3.
-                  </li>
-                  <li>Orders: take the oldest lot (first in, first out) to an OUT lane.</li>
-                  <li>A bin code reads rack, bay, level: A-03-2.</li>
-                </ul>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h3 className="font-semibold">Driving</h3>
-                <ul className="list-disc pl-4 text-secondary">
-                  {touch ? (
-                    <>
-                      <li>Push the stick where the truck should go. Push it backwards to back up.</li>
-                      <li>Tap a level to raise or lower the forks.</li>
-                      <li>The big button picks up and puts down when the corners turn green.</li>
-                    </>
-                  ) : (
-                    <>
-                      <li>Arrow keys or WASD drive. It steers with the rear wheels, so the tail swings out.</li>
-                      <li>E and Q, or 1 to 3, raise and lower the forks.</li>
-                      <li>Space picks up and puts down when the corners turn green.</li>
-                    </>
-                  )}
-                  <li>Three mistakes end the shift. A hard knock adds 5 seconds.</li>
-                </ul>
-              </div>
-            </div>
-          </section>
+        {playing && !touch && stage("inline")}
+        {playing && touch && (
+          <p className="text-13 text-secondary">
+            Tap a pallet, then tap where it goes. The forklift does the rest. {today.loads.length} loads, about a
+            minute.
+          </p>
         )}
-
-        {!touch && driving && stage("inline")}
+        {playing && touch && (
+          <Button className="min-h-12 self-start px-6" onClick={() => setOpened(true)} data-testid="rack-run-start">
+            {today.status === "playing" ? "Go on with the shift" : "Start the shift"}
+          </Button>
+        )}
+        {playing && (
+          <details className="rounded-xl bg-layer-1 p-3 text-13" open={touch}>
+            <summary className="cursor-pointer font-semibold">Where things go</summary>
+            <ul className="mt-2 list-disc pl-4 text-secondary">
+              <li>HOLD tag: the quality area. Pipe: rack E.</li>
+              <li>The rest: the rack whose sign fits, then the bay of its size.</li>
+              <li>
+                Heavy goods low: over {today.limits.heavy} kg on level 1, under {today.limits.light} kg on level 3.
+              </li>
+              <li>Orders: the oldest lot goes to an OUT lane. It may free the bin a delivery needs.</li>
+              <li>The clock starts with your first move. {today.allowed} wrong places end the shift.</li>
+            </ul>
+          </details>
+        )}
         {touch && (
-          <Dialog open={driving} onOpenChange={setDriving}>
+          <Dialog open={opened && playing} onOpenChange={setOpened}>
             <DialogContent
               showCloseButton={false}
               className="inset-0 block h-dvh max-h-none w-full max-w-none overflow-hidden rounded-none p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:inset-0 sm:w-full sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:pb-2"
@@ -204,14 +165,14 @@ export function RackRunPage() {
             >
               <DialogTitle className="sr-only">Rack Run</DialogTitle>
               <DialogDescription className="sr-only">
-                Drive the forklift with the stick and the buttons.
+                Tap a pallet, then tap where it goes. The forklift does the rest.
               </DialogDescription>
               {stage("full")}
             </DialogContent>
           </Dialog>
         )}
 
-        {over && (
+        {over && !live && (
           <section className="flex flex-col gap-3" aria-label="How the shift went">
             <p className="max-w-prose text-13" data-testid="rack-run-debrief">
               {debrief(today)} New shift tomorrow.
@@ -246,11 +207,12 @@ export function RackRunPage() {
         {card && today.share && (
           <ResultDialog
             open={resultOpen}
+            won={today.status === "won"}
             onOpenChange={setResultOpen}
             title={
               today.status === "won"
                 ? `Shift done in ${clock(today.seconds ?? 0)}, par ${clock(today.par)}`
-                : "Three mistakes, shift over"
+                : "Too many mistakes, shift over"
             }
             summary={debrief(today)}
             share={today.share}

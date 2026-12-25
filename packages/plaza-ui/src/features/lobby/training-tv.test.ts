@@ -63,12 +63,12 @@ afterEach(() => {
 });
 
 describe("what the big TV shows", () => {
-  test("idle: the room's card with the time and the next session, inside the bezel", () => {
+  test("idle: the bouncing mark and one line with the next session, inside the bezel", () => {
     setShares([], { room: "training", you: "budi", t: NOW, now: NOW });
     expect(trainingTvMode(tv.id)).toBe("idle");
     const { ctx, texts, rects } = fakeContext();
     drawTrainingTv(ctx, tv, NOW);
-    expect(texts).toEqual(["Training room", "14:05", "Next session 15:00"]);
+    expect(texts).toEqual(["Training room · Nothing shared yet"]);
     const glass = trainingGlass(tv);
     expect(glass).toMatchObject({ x: tv.x + TRAINING_TV_BEZEL, w: tv.w - TRAINING_TV_BEZEL * 2 });
     expect(rects[0]).toEqual({ x: glass.x, y: glass.y, w: glass.w, h: glass.h });
@@ -87,7 +87,7 @@ describe("what the big TV shows", () => {
     const live = fakeContext();
     drawTrainingTv(live.ctx, tv, NOW);
     // Not watching yet (no stream): the nudge, the LIVE badge and who presents.
-    expect(live.texts).toEqual(["🖥️ Open the screen to watch", "LIVE", "Ana is presenting"]);
+    expect(live.texts).toEqual(["Open the screen to watch", "LIVE", "Ana is presenting"]);
   });
 
   test("someone turned away from a full TV is told so; a paused share says paused", () => {
@@ -97,8 +97,8 @@ describe("what the big TV shows", () => {
     drawTrainingTv(ctx, tv, NOW);
     expect(texts[0]).toBe("Screen full: 12 watching");
     expect(noPictureText({ paused: true, viewers: full }, 12, "late")).toBe("Paused");
-    expect(noPictureText({ paused: false, viewers: full }, 12, "v1")).toBe("🖥️ Open the screen to watch");
-    expect(noPictureText({ paused: false, viewers: ["a"] }, 8, "late")).toBe("🖥️ Open the screen to watch");
+    expect(noPictureText({ paused: false, viewers: full }, 12, "v1")).toBe("Open the screen to watch");
+    expect(noPictureText({ paused: false, viewers: ["a"] }, 8, "late")).toBe("Open the screen to watch");
   });
 });
 

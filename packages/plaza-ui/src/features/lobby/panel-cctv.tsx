@@ -84,9 +84,7 @@ function Camera({ room, people, presenting, big, still, now }: CameraProps) {
         style={{ background: "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)" }}
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-2 py-1 font-mono text-12">
-        <span className="truncate">
-          <span aria-hidden>{def.emoji}</span> {def.name}
-        </span>
+        <span className="truncate">{def.name}</span>
         <span className="flex shrink-0 items-center gap-1">
           <span
             aria-hidden
@@ -98,7 +96,7 @@ function Camera({ room, people, presenting, big, still, now }: CameraProps) {
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-2 py-1 font-mono text-12">
         <span>{stampOf(now)}</span>
-        {presenting && <span className="rounded bg-black/60 px-1">🖥️ Presenting</span>}
+        {presenting && <span className="rounded bg-black/60 px-1">Presenting</span>}
         <span>
           {live} {live === 1 ? "person" : "people"}
           {people.length > live ? ` (+${people.length - live} away)` : ""}

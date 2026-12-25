@@ -1,0 +1,310 @@
+{
+  "version": "2.48.0",
+  "date": "2026-12-26",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "85 new pets, from an alpaca, a quokka and a seal pup to cow, orangutan, barongsai and T-rex. All pets have real wings, legs and faces, and habits of their own."
+    },
+    {
+      "type": "Added",
+      "text": "Company mascots: Pipo in the lobby offers a tour, and Pipo, Flo and Flavo can be found as pets."
+    },
+    {
+      "type": "Added",
+      "text": "Every floor of the lobby is one connected plan. Walk from room to room and see a strip of the next one."
+    },
+    {
+      "type": "Added",
+      "text": "Fire stairs from the ground floor to the roof, a cafe terrace, and two more meeting rooms: Valve and Pipe."
+    },
+    {
+      "type": "Added",
+      "text": "A guard at the desk, an operator in the server room and robot vacuums that clean around you."
+    },
+    {
+      "type": "Added",
+      "text": "A shop with a cashier in the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "Go to: open any Plaza page and most Space pages without leaving the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "Send photos and files in the lobby's room chat and in its messages. Files in the room chat are temporary."
+    },
+    {
+      "type": "Added",
+      "text": "How to play for every game, and a drawn icon for each."
+    },
+    {
+      "type": "Added",
+      "text": "Animated looks that react when you walk, jump, chat or stand still, and an Animated filter to find them."
+    },
+    {
+      "type": "Added",
+      "text": "Ten new gadget cards, and new 3D pictures for phones, mice and speed cubes."
+    },
+    {
+      "type": "Added",
+      "text": "Click a profile picture to see it large, zoom in, open it in a new tab or download it."
+    },
+    {
+      "type": "Added",
+      "text": "Swipe notifications away or close them, in Space and in the lobby. Swipe an Inbox row left to archive it, with Undo."
+    },
+    {
+      "type": "Added",
+      "text": "Clouds, wind and grass that moves under your feet in the garden, and plants and pictures that sway as you pass."
+    },
+    {
+      "type": "Added",
+      "text": "An optional background behind the whole app, off until you turn it on."
+    },
+    {
+      "type": "Added",
+      "text": "Men's and women's restrooms in the lobby, with sinks, mirrors, stalls and hand dryers you can use. No camera or pictures in there."
+    },
+    {
+      "type": "Added",
+      "text": "The garage has a car wash, a charging spot and a repair lift that everyone can use."
+    },
+    {
+      "type": "Added",
+      "text": "Real movements for eating, drinking, emotes and about 55 things in the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "12 auras and 10 arrival effects. You can use them for leaving and teleporting too."
+    },
+    {
+      "type": "Added",
+      "text": "98 new pieces for your character: hijabs, songkok, batik, work wear, hairstyles, beards and more. Most are free."
+    },
+    {
+      "type": "Added",
+      "text": "Hover over any choice in the look editor to try it on. Nothing changes until you click."
+    },
+    {
+      "type": "Added",
+      "text": "See auras, arrivals, pets and gadgets move in the Collection before you get them."
+    },
+    {
+      "type": "Added",
+      "text": "Your Wrapped role is on your profile."
+    },
+    {
+      "type": "Added",
+      "text": "Change your border, name style, title, frame and background right on your profile."
+    },
+    {
+      "type": "Added",
+      "text": "A 3D picture for the items in Live Stock."
+    },
+    {
+      "type": "Added",
+      "text": "New trading cards for shop parts and spares."
+    },
+    {
+      "type": "Added",
+      "text": "Rewards for steady work: coins for the first finished items of a week, for weeks in a row and for monthly goals."
+    },
+    {
+      "type": "Added",
+      "text": "The level screen shows what the next level and the next big level give."
+    },
+    {
+      "type": "Changed",
+      "text": "Approving someone else's work always earns at least 1 XP. A note or a real review earns more. Past approvals are paid too."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby's room chat looks and works like Chat: grouped messages, your own on the right, photos and names."
+    },
+    {
+      "type": "Changed",
+      "text": "Everybody goes round furniture in the lobby: people, staff, pets and robots. What you walk behind fades so you can see yourself."
+    },
+    {
+      "type": "Changed",
+      "text": "People sit up to their desks, with the mouse at the right hand and the things on the desk facing them."
+    },
+    {
+      "type": "Changed",
+      "text": "Zooming in on the lobby is sharp, up to 600%."
+    },
+    {
+      "type": "Changed",
+      "text": "One click enlarges an image in a work item's description or comments. Zoom, download or open it in a new tab from there."
+    },
+    {
+      "type": "Changed",
+      "text": "A direct message only goes to your Inbox when it is still unread after two minutes, once per conversation."
+    },
+    {
+      "type": "Changed",
+      "text": "Chat follows new messages, and stays where you are when you scrolled up."
+    },
+    {
+      "type": "Changed",
+      "text": "Spec Match is now about translating messy customer inquiries into clean item lines. You cannot lose."
+    },
+    {
+      "type": "Changed",
+      "text": "Daily SAP is on the Games page with the other daily games."
+    },
+    {
+      "type": "Changed",
+      "text": "Sambung Pipa has real steel pipes with water in them."
+    },
+    {
+      "type": "Changed",
+      "text": "Someone's showcase uses the same tiles as the Collection and shows them, not you. Your own card has Inventory and Look buttons."
+    },
+    {
+      "type": "Changed",
+      "text": "The card showcase is gone from the profile. A headline that only repeats the labels above it is hidden."
+    },
+    {
+      "type": "Changed",
+      "text": "Fewer emojis: rooms, games and lists have line icons."
+    },
+    {
+      "type": "Changed",
+      "text": "Space's menus, pages and side apps fit small screens better."
+    },
+    {
+      "type": "Changed",
+      "text": "All text is in US English."
+    },
+    {
+      "type": "Changed",
+      "text": "Every lobby room has new floors and walls. The reception, garage and warehouse are redrawn."
+    },
+    {
+      "type": "Changed",
+      "text": "The map and the room switcher are one panel. Go to a room at once, or walk there."
+    },
+    {
+      "type": "Changed",
+      "text": "New pack covers with a scene for every pack, and a new card back."
+    },
+    {
+      "type": "Changed",
+      "text": "145 card pictures are drawn again. Old pictures no longer stay in the browser."
+    },
+    {
+      "type": "Changed",
+      "text": "The first levels are easier to reach. Game XP counts half toward your level."
+    },
+    {
+      "type": "Changed",
+      "text": "Coins and packs come mostly from finished work. Games and visits give less. Shop prices are the same."
+    },
+    {
+      "type": "Changed",
+      "text": "Levels 5, 15 and 25 give better packs, levels 10, 20 and 30 the best ones."
+    },
+    {
+      "type": "Changed",
+      "text": "Rack Run is played by clicking: pick a load, pick its place, and the forklift does the rest."
+    },
+    {
+      "type": "Changed",
+      "text": "Daily games never run out of new puzzles."
+    },
+    {
+      "type": "Changed",
+      "text": "All hair and eye colors are free."
+    },
+    {
+      "type": "Changed",
+      "text": "Approvals, comments, updates, calls and bulk changes share one clear design in Chat, in the bubble their sender picked."
+    },
+    {
+      "type": "Changed",
+      "text": "Chat bubbles have the same round corners on all sides."
+    },
+    {
+      "type": "Changed",
+      "text": "The radio page matches the other Plaza pages."
+    },
+    {
+      "type": "Changed",
+      "text": "Letters alone no longer trigger shortcuts. Ctrl and Cmd shortcuts still work."
+    },
+    {
+      "type": "Changed",
+      "text": "God Mode shows the real Collection and pack opening, and can send shop packs."
+    },
+    {
+      "type": "Changed",
+      "text": "The Collection and the look editor open faster on slow internet."
+    },
+    {
+      "type": "Fixed",
+      "text": "The radio plays in one tab only, however many you have open."
+    },
+    {
+      "type": "Fixed",
+      "text": "You no longer jump onto counters or into machines when you use them, and you can walk away at once."
+    },
+    {
+      "type": "Fixed",
+      "text": "You no longer slide or suddenly walk fast after your arrival effect."
+    },
+    {
+      "type": "Fixed",
+      "text": "Juggling is a real three-ball juggle, and no other movement gets in the way while you use an item."
+    },
+    {
+      "type": "Fixed",
+      "text": "Card styles such as Starfield show properly in a showcase."
+    },
+    {
+      "type": "Fixed",
+      "text": "Pages no longer jump while they load."
+    },
+    {
+      "type": "Fixed",
+      "text": "Getting up from a chair or bed starts at once and runs into the first step."
+    },
+    {
+      "type": "Fixed",
+      "text": "The Look menu opens on phones held upright."
+    },
+    {
+      "type": "Fixed",
+      "text": "The browser's Back button closes the open lobby panel first."
+    },
+    {
+      "type": "Fixed",
+      "text": "Cards and items in a pack always start face down, and the effect for a rare one plays once."
+    },
+    {
+      "type": "Fixed",
+      "text": "The profile popup no longer falls apart after some games."
+    },
+    {
+      "type": "Fixed",
+      "text": "Your profile background shows between the cards too."
+    },
+    {
+      "type": "Fixed",
+      "text": "Outlines in the lobby follow the real shape of things."
+    },
+    {
+      "type": "Fixed",
+      "text": "The streak board lists everyone who has a streak, and season XP is the same number everywhere."
+    },
+    {
+      "type": "Fixed",
+      "text": "Season rewards are paid once, also when the ranking changes later."
+    },
+    {
+      "type": "Fixed",
+      "text": "Tooltips are no longer see-through."
+    }
+  ]
+}

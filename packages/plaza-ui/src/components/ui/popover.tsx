@@ -1,4 +1,5 @@
 import * as React from "react";
+import "./motion.css";
 import { cn } from "../../lib/utils";
 import { Popover as PopoverPrimitive } from "radix-ui";
 

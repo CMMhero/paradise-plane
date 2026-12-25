@@ -253,7 +253,10 @@ describe("LobbyToolsPanel", () => {
     await waitForSearch(panel);
     expect(searches).toEqual(["", "fork"]);
     // Without a host reader a page opens in the host, in a new tab.
-    const result = [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Forklift SOP"));
+    const found = () => [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Forklift SOP"));
+    // The answer is drawn a moment after the search is asked, longer on a busy machine.
+    for (let i = 0; i < 50 && !found(); i++) await panel.settle();
+    const result = found();
     expect(result?.getAttribute("href")).toBe("/acme/wiki/materi/m-1");
     expect(result?.getAttribute("target")).toBe("_blank");
     expect(panel.view.textContent).toContain("Warehouse / SOP");
@@ -647,5 +650,52 @@ describe("board panels", () => {
       expect(panel.view.querySelector('[role="alert"]')?.textContent).toBe("Not allowed.");
       await panel.unmount();
     });
+  });
+});
+
+describe("Go to", () => {
+  test("lists the host's pages, opens panels in place and the rest in a new tab, and searches", async () => {
+    const { LobbyOpenersContext } = await import("../lobby-openers");
+    const { LobbyToolsPanel } = await import("./lobby-tools-panel");
+    const opened: string[] = [];
+    const openers = {
+      openPath: (path: string) => opened.push(path),
+      openTool: (tool: string) => opened.push(tool),
+      openPanel: (panel: string) => opened.push(panel),
+      openPage: (href: string) => opened.push(href),
+      goToRoom: (room: string) => opened.push(room),
+      close: () => undefined,
+      room: null,
+      messages: false,
+    };
+    const { tools } = fakeTools({
+      destinations: [
+        { id: "wiki", label: "Wiki", group: "Workspace", href: "/acme/wiki/", panel: "wiki" },
+        { id: "kpi", label: "KPI", group: "Workspace", href: "/acme/kinerja/" },
+        { id: "god", label: "God Mode", group: "Workspace", href: "/god-mode/", newTab: true },
+        { id: "wh", label: "Trashbin", group: "Night shift", href: "/acme/settings/projects/wh/trash/", folded: true },
+      ],
+    });
+    const panel = await render(
+      tools,
+      <LobbyOpenersContext.Provider value={openers}>
+        <LobbyToolsPanel tool="goto" />
+      </LobbyOpenersContext.Provider>,
+    );
+    const row = (id: string) => panel.view.querySelector(`[data-go-to="host:${id}"]`);
+    await panel.click(row("wiki"));
+    await panel.click(panel.button("Item shop"));
+    await panel.click(row("kpi"));
+    expect(opened).toEqual(["wiki", "/collection/shop", "/acme/kinerja/"]);
+    expect(row("god")?.getAttribute("href")).toBe("/god-mode/");
+    expect(row("god")?.getAttribute("target")).toBe("_blank");
+    expect(row("wh")).toBeNull();
+    await panel.click(panel.button("Night shift"));
+    expect(row("wh")).toBeTruthy();
+    await panel.type(panel.view.querySelector("input"), "trash");
+    expect(panel.view.querySelectorAll("[data-go-to]")).toHaveLength(1);
+    await panel.type(panel.view.querySelector("input"), "qqqq");
+    expect(panel.view.querySelector('[role="status"]')?.textContent).toContain("qqqq");
+    await panel.unmount();
   });
 });

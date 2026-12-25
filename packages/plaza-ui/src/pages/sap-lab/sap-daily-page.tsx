@@ -1,4 +1,6 @@
 import { SAP_TRACK_INFO, type SapDailyCard, type SapDailyPart, type SapTrack } from "@plaza/contracts";
+import { GameIcon } from "../../components/games/game-icon";
+import { HowToPlay } from "../../components/games/how-to";
 import { BookOpen, Check, CircleCheck, CircleX, Copy, Flag } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
@@ -7,9 +9,11 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { useDailyAnswer, useRunStep, useSapDaily } from "../../hooks/use-sap-lab";
+import { scrollToTopOf } from "../../lib/scroll-to-top-of";
 import { SapLabRequestError } from "../../lib/sap-lab-api";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
+import { SapPractice } from "./sap-practice";
 
 const PART_LABEL: Record<SapDailyPart, string> = {
   "warm-up": "Warm-up",
@@ -103,7 +107,7 @@ function WrapUp({ card, onOpen }: { card: SapDailyCard; onOpen: (index: number) 
   );
 }
 
-/** The Daily SAP: warm-up, review, a screen with a mistake and a process run, then the wrap-up. */
+/** The Daily SAP: warm-up, review, a screen with a mistake and a process run, then the wrap-up. Practice by track is below it. */
 export function SapDailyPage() {
   const { href } = usePlazaLocation();
   const daily = useSapDaily();
@@ -120,7 +124,7 @@ export function SapDailyPage() {
   const go = (to: number) => {
     setViewing(to);
     // Items differ a lot in height, so the next one would open somewhere in its middle.
-    top.current?.scrollIntoView?.({ block: "start" });
+    scrollToTopOf(top.current);
     step.reset();
     answer.reset();
   };
@@ -128,8 +132,14 @@ export function SapDailyPage() {
   return (
     <section ref={top} className="flex scroll-mt-20 flex-col gap-4">
       <PageHeader
-        back={{ to: href("/games?tab=sap-lab"), label: "SAP Lab" }}
-        title={<>Daily SAP {card && <span className="ml-1 text-secondary tabular-nums">#{card.number}</span>}</>}
+        back={{ to: href("/games"), label: "Games" }}
+        title={
+          <>
+            <GameIcon game="daily-sap" className="mr-2.5 inline-block size-8 align-[-0.6rem]" />
+            Daily SAP {card && <span className="ml-1 text-secondary tabular-nums">#{card.number}</span>}
+          </>
+        }
+        actions={<HowToPlay game="daily-sap" played={card?.stats.played ?? null} />}
       />
 
       {daily.error ? (
@@ -229,6 +239,7 @@ export function SapDailyPage() {
           </>
         )
       )}
+      <SapPractice card={card} />
     </section>
   );
 }

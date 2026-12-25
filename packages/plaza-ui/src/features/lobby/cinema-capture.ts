@@ -54,8 +54,27 @@ type Clip = {
 };
 let clip: Clip | null = null;
 
+let allowed = true;
+/** Off in the restrooms (lobby-page.tsx): no picture or clip starts there, and one that runs is thrown away. */
+export function allowCapture(ok: boolean): void {
+  allowed = ok;
+  if (ok) return;
+  picture = null;
+  if (clip) {
+    clip.chunks.length = 0;
+    const { recorder, timer } = clip;
+    clip = null;
+    window.clearTimeout(timer);
+    if (recorder) {
+      recorder.ondataavailable = recorder.onstop = null;
+      if (recorder.state !== "inactive") recorder.stop();
+    }
+  }
+  set({ recordingSince: null, saving: false });
+}
+
 export function takePicture(times: 1 | 2): void {
-  if (picture !== null || state.saving) return;
+  if (!allowed || picture !== null || state.saving) return;
   picture = times;
   set({ saving: true });
 }
@@ -69,7 +88,7 @@ export function clipSupport(): string | null {
 
 export function startClip(now = Date.now()): void {
   const type = clipSupport();
-  if (clip || !type) return;
+  if (!allowed || clip || !type) return;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return tell(false, "This device has no room for a clip right now.");
@@ -205,7 +224,10 @@ export function takeFrame(ask: Ask): Take | null {
       view: { width: canvas.width / scale, height: canvas.height / scale },
       // Without memory for a sharp room the one on screen is scaled up.
       art: sharp
-        ? { frame: (k, now) => (sharp.frame(k, now).image ? sharp.frame(k, now) : ask.art.frame(k, now)) }
+        ? {
+            frame: (k, now) => (sharp.frame(k, now).image ? sharp.frame(k, now) : ask.art.frame(k, now)),
+            detail: (v, now) => sharp.detail?.(v, now) ?? { copies: [], covers: false },
+          }
         : ask.art,
       still: true,
       finish: (screen, dpr) => {

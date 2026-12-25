@@ -34,7 +34,8 @@ import {
   type AvatarUnlocks,
 } from "@plaza/contracts";
 import { Window } from "happy-dom";
-import type { ReactNode } from "react";
+import { HOVER_MS, LEAVE_MS } from "./hover-preview";
+import { COLOR_NAMES } from "./avatar-parts";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 const saveAvatar = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -48,8 +49,11 @@ const remote = vi.hoisted(() => ({
   me: {
     equipped: { border: "none", name_style: "plain", card_style: "plain", background: "plain", title: "none" },
     context: { level: 1, cards_owned: 0, trophy_place: null, season_rank: null, badges: [], seasons: [] },
+    cosmetics: [],
     border: [],
     name_style: [],
+    card_style: [],
+    background: [],
     achievements: [],
   },
   presets: { presets: [], autosave: null } as { presets: unknown[]; autosave: unknown },
@@ -98,11 +102,7 @@ beforeAll(() => {
 });
 afterAll(() => window.close());
 
-async function render(
-  avatar = DEFAULT_AVATAR,
-  unlocks?: AvatarUnlocks,
-  props: { settings?: ReactNode; onClose?: () => void } = {},
-) {
+async function render(avatar = DEFAULT_AVATAR, unlocks?: AvatarUnlocks, props: { onClose?: () => void } = {}) {
   const [{ act }, { createRoot }, { AvatarCustomiser }, { QueryClient, QueryClientProvider }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
@@ -115,13 +115,7 @@ async function render(
   await act(async () =>
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <AvatarCustomiser
-          avatar={avatar}
-          initials="CM"
-          photoUrl="https://space.test/me.png"
-          unlocks={unlocks}
-          {...props}
-        />
+        <AvatarCustomiser avatar={avatar} photoUrl="https://space.test/me.png" unlocks={unlocks} {...props} />
       </QueryClientProvider>,
     ),
   );
@@ -162,13 +156,13 @@ test("every tab renders its choosers", async () => {
   expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet", "Talk", "Styles"]);
   const expected: Record<string, string[]> = {
     Looks: ["Your look before", "Saved looks (0/8)", "Outfits", "Recently used"],
-    Body: ["Colour", "Skin tone", "Head", "Ears"],
-    Face: ["Face", "Eyes", "Eye colour", "Eyebrows", "Nose", "Mouth", "Face extras", "Facial hair"],
-    Hair: ["Style", "Hair colour"],
-    Clothes: ["Top", "Top colour", "Pants", "Pants colour", "Shoes", "Shoe colour"],
+    Body: ["Color", "Skin tone", "Head", "Ears"],
+    Face: ["Eyes", "Eye color", "Eyebrows", "Nose", "Mouth", "Face extras", "Facial hair"],
+    Hair: ["Style", "Hair color"],
+    Clothes: ["Top", "Top color", "Pants", "Pants color", "Shoes", "Shoe color"],
     Wear: ["Hat", "Glasses", "Face mask", "Extra", "Aura"],
     Pet: ["Pet"],
-    Talk: ["Chat bubble", "Arrival"],
+    Talk: ["Chat bubble", "Arrive"],
     Styles: ["Preview", "Avatar border", "Name style", "Title", "Plaza theme"],
   };
   for (const [tab, want] of Object.entries(expected)) {
@@ -206,16 +200,18 @@ test("the preview and the save bar stay outside the scrolling parts, in every ca
   await unmount();
 }, 60_000);
 
-test("the Settings page only shows with settings to put in it", async () => {
-  const { host, unmount } = await render(DEFAULT_AVATAR, undefined, { settings: <p>Stay online</p> });
-  expect([...host.querySelectorAll('[role="tab"]')].at(-1)!.textContent).toBe("Settings");
+test("the lobby's settings are not part of the look", async () => {
+  const { host, unmount } = await render();
+  expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).not.toContain("Settings");
   await unmount();
 }, 60_000);
 
-test("the face parts are there at once; picking one takes the initials off; animal heads hide the ear picker", async () => {
+test("every face is drawn: no face type to pick, the parts are there at once; animal heads hide the ear picker", async () => {
   saveAvatar.mockClear();
-  const { host, openTab, flush, unmount } = await render({ ...DEFAULT_AVATAR, face: "initials", shape: "cat" });
+  const { host, openTab, flush, unmount } = await render({ ...DEFAULT_AVATAR, shape: "cat" });
   await openTab("Face");
+  expect(legends(host)).not.toContain("Face");
+  expect(host.textContent).not.toContain("Initials");
   expect(legends(host)).toContain("Eyes");
   const mouth = [...host.querySelectorAll('input[name="lobby-mouth"]')].find(
     (input) => !(input as unknown as HTMLInputElement).checked && input.getAttribute("aria-disabled") !== "true",
@@ -424,7 +420,7 @@ test("the old mask extra opens in the mask slot, saves nothing by itself, and co
   saveAvatar.mockClear();
   const { host, openTab, choose, flush, unmount } = await render({ ...DEFAULT_AVATAR, extra: "mask" });
   await openTab("Wear");
-  expect(legends(host)).toEqual(["Hat", "Glasses", "Face mask", "Mask colour", "Extra", "Aura"]);
+  expect(legends(host)).toEqual(["Hat", "Glasses", "Face mask", "Mask color", "Extra", "Aura"]);
   await flush();
   expect(saveAvatar).not.toHaveBeenCalled();
   await choose("Face mask", "None");
@@ -518,15 +514,18 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   await unmount();
 }, 60_000);
 
-test("a custom hair hue is shut below level 7; outfit hues are open", async () => {
+test("any hair, eye and outfit hue is open from the start", async () => {
   const { host, openTab, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
-  await openTab("Hair");
-  expect(host.textContent).toContain("Custom from level 7");
-  const sliders = [...host.querySelectorAll('[role="slider"]')];
-  expect(sliders[0]!.getAttribute("aria-label")).toBe("Hair colour: custom hue");
-  expect(sliders[0]!.closest("[data-disabled]")).not.toBeNull();
-  await openTab("Clothes");
-  expect(host.textContent).not.toContain("Custom from level");
+  for (const [tab, label] of [
+    ["Hair", "Hair color: custom hue"],
+    ["Face", "Eye color: custom hue"],
+    ["Clothes", "Top color: custom hue"],
+  ] as const) {
+    await openTab(tab);
+    expect(host.textContent).not.toContain("Custom from level");
+    const slider = [...host.querySelectorAll('[role="slider"]')].find((el) => el.getAttribute("aria-label") === label)!;
+    expect(slider.closest("[data-disabled]")).toBeNull();
+  }
   await unmount();
 }, 60_000);
 
@@ -575,7 +574,7 @@ test("presets apply clothes over the face, leaving out what is locked", async ()
 test("recently used keeps the newest eight, without repeats; hue maths round-trips", async () => {
   const { pushRecent, hueHex, hexHue } = await import("./avatar-customiser");
   let list: { field: "hat"; value: string }[] = [];
-  for (const value of ["cap", "beanie", "cap", "a", "b", "c", "d", "e", "f", "g"])
+  for (const value of ["cap", "hijab", "cap", "a", "b", "c", "d", "e", "f", "g"])
     list = pushRecent(list, { field: "hat", value }) as typeof list;
   expect(list).toHaveLength(8);
   expect(list[0]!.value).toBe("g");
@@ -590,10 +589,10 @@ test("recently used keeps the newest eight, without repeats; hue maths round-tri
 test("thumbnail keys only change with what the framing shows; the cache drops the oldest", async () => {
   const { thumbKey, Lru } = await import("./avatar-thumbs");
   const a = { ...DEFAULT_AVATAR, face: "drawn" as const };
-  expect(thumbKey(a, "head", 44, 2, "CM")).toBe(thumbKey({ ...a, shoes: "boots" }, "head", 44, 2, "CM"));
-  expect(thumbKey(a, "head", 44, 2, "CM")).not.toBe(thumbKey({ ...a, hat: "cap" }, "head", 44, 2, "CM"));
-  expect(thumbKey(a, "portrait", 44, 2, "CM")).not.toBe(thumbKey({ ...a, outfit: "suit" }, "portrait", 44, 2, "CM"));
-  expect(thumbKey(a, "legs", 44, 2, "CM")).not.toBe(thumbKey({ ...a, shoes: "boots" }, "legs", 44, 2, "CM"));
+  expect(thumbKey(a, "head", 44, 2)).toBe(thumbKey({ ...a, shoes: "boots" }, "head", 44, 2));
+  expect(thumbKey(a, "head", 44, 2)).not.toBe(thumbKey({ ...a, hat: "cap" }, "head", 44, 2));
+  expect(thumbKey(a, "portrait", 44, 2)).not.toBe(thumbKey({ ...a, outfit: "suit" }, "portrait", 44, 2));
+  expect(thumbKey(a, "legs", 44, 2)).not.toBe(thumbKey({ ...a, shoes: "boots" }, "legs", 44, 2));
   const lru = new Lru<number>(2);
   lru.set("a", 1);
   lru.set("b", 2);
@@ -606,6 +605,139 @@ test("the unlock toast names what a level opened, once", async () => {
   const { unlockToastText } = await import("./unlock-toaster");
   expect(unlockToastText(1, 1)).toBeNull();
   expect(unlockToastText(5, 4)).toBeNull();
-  expect(unlockToastText(21, 22)).toBe("Crown hat");
+  expect(unlockToastText(21, 22)).toBe("Neon jacket outfit, Crown hat, Cloud steps shoes");
   expect(unlockToastText(1, 3)).toMatch(/ and \d+ more$/);
 });
+
+/** The mouse over an element, or off it, the way React hears it. */
+async function pointer(target: Element, type: "pointerover" | "pointerout", pointerType = "mouse") {
+  const { act } = await import("react");
+  await act(async () => {
+    const event = new window.MouseEvent(type, { bubbles: true }) as unknown as Event;
+    Object.defineProperty(event, "pointerType", { value: pointerType });
+    target.dispatchEvent(event);
+  });
+}
+const wait = async (ms: number) => {
+  const { act } = await import("react");
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+};
+const note = (host: HTMLElement) => host.querySelector("[data-stage-note]")?.textContent ?? null;
+const line = (host: HTMLElement) => host.querySelector('[role="status"]')!.textContent;
+
+test("the mouse over a choice tries it on: no draft, no undo, no save; leaving brings the draft back", async () => {
+  saveAvatar.mockClear();
+  const { host, openTab, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
+  const steps: [string, string, string][] = [
+    ["Hair", "Style", "Bob"],
+    ["Clothes", "Top", "Hoodie"],
+    ["Body", "Color", COLOR_NAMES[LOBBY_COLORS[4]!]],
+    ["Pet", "Pet", "Cat"],
+    ["Wear", "Aura", "Ripples"],
+    ["Talk", "Arrive", "Poof"],
+  ];
+  for (const [tab, legend, label] of steps) {
+    await openTab(tab);
+    const tile = tileOf(host, legend, label);
+    await pointer(tile, "pointerover");
+    await wait(HOVER_MS + 40);
+    expect(note(host), label).toMatch(/^Preview/);
+    expect(line(host), label).toContain(`Previewing ${label.split(" ")[0]}`);
+    expect(buttonOf(host, "Save").disabled, label).toBe(true);
+    expect((host.querySelector('[aria-label="Undo"]') as unknown as HTMLButtonElement).disabled).toBe(true);
+    await pointer(tile, "pointerout");
+    await wait(LEAVE_MS + 40);
+    expect(note(host), label).toBeNull();
+  }
+  expect(saveAvatar).not.toHaveBeenCalled();
+  await unmount();
+}, 60_000);
+
+test("from one tile to the next the draft never shows between; a quick pass shows nothing; a new tab clears it", async () => {
+  const { host, openTab, unmount } = await render();
+  await openTab("Hair");
+  // The clock is ours, or a busy machine is over a tile longer than the test means to be.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const pass = async (ms: number) => (await import("react")).act(async () => vi.advanceTimersByTime(ms));
+  const [bob, bun] = [tileOf(host, "Style", "Bob"), tileOf(host, "Style", "Bun")];
+  await pointer(bob, "pointerover");
+  await pointer(bob, "pointerout");
+  await pointer(bun, "pointerover");
+  // Still under way: nothing drawn yet for either.
+  expect(note(host)).toBeNull();
+  await pass(HOVER_MS + 40);
+  expect(line(host)).toContain("Bun");
+  await pointer(bun, "pointerout");
+  await pointer(bob, "pointerover");
+  expect(line(host)).toContain("Bun");
+  await pass(HOVER_MS + 40);
+  expect(line(host)).toContain("Bob");
+  await openTab("Body");
+  expect(note(host)).toBeNull();
+  vi.useRealTimers();
+  await unmount();
+}, 60_000);
+
+test("a click keeps exactly what the hover showed; a finger never previews; a locked one says so", async () => {
+  const { host, openTab, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
+  const { act } = await import("react");
+  await openTab("Wear");
+  const crown = tileOf(host, "Hat", "Crown");
+  await pointer(crown, "pointerover", "touch");
+  await wait(HOVER_MS + 40);
+  expect(note(host)).toBeNull();
+  await pointer(crown, "pointerover");
+  await wait(HOVER_MS + 40);
+  expect(note(host)).toBe("Preview, still locked");
+  expect(line(host)).toContain("To unlock: Level 22");
+  const hijab = tileOf(host, "Hat", "Hijab");
+  await pointer(hijab, "pointerover");
+  await wait(HOVER_MS + 40);
+  expect(note(host)).toBe("Preview");
+  await act(async () => hijab.querySelector("input")!.click());
+  expect(note(host)).toBeNull();
+  expect(hijab.querySelector("input")!.checked).toBe(true);
+  expect(line(host)).toBe("Not saved yet.");
+  await unmount();
+}, 60_000);
+
+test("a tile tells its name, rarity and how to get it; a finger reads it under the stage", async () => {
+  const unlocks = {
+    level: 4,
+    xp: 10,
+    next_level_xp: 20,
+    locked: [
+      {
+        field: "hat",
+        value: "crown",
+        level: 22,
+        seasons: [],
+        badge: null,
+        pack: null,
+        price: 50,
+        requirement: "Level 22, or 50 coins",
+      },
+    ],
+  } as unknown as AvatarUnlocks;
+  const { host, openTab, unmount } = await render(DEFAULT_AVATAR, unlocks);
+  const { act } = await import("react");
+  await openTab("Wear");
+  const point = (el: Element, type: string, pointerType: string) =>
+    act(async () => {
+      const event = new window.MouseEvent(type, { bubbles: true });
+      Object.defineProperty(event, "pointerType", { value: pointerType });
+      el.dispatchEvent(event as unknown as Event);
+    });
+  const tip = () => document.querySelector("[data-item-tip]")?.textContent;
+  await point(host.querySelector('[data-tip="hat:crown"]')!, "pointerover", "mouse");
+  expect(tip()).toContain("Crown hat");
+  expect(tip()).toContain("To unlock: Level 22, or 50 coins.");
+  const cap = host.querySelector('[data-tip="hat:cap"]')!;
+  await point(cap, "pointerover", "mouse");
+  expect(tip()).toContain("Yours.");
+  await point(cap, "pointerdown", "touch");
+  expect(tip()).toBeUndefined();
+  await act(async () => cap.querySelector("input")!.click());
+  expect([...host.querySelectorAll('[role="status"]')].at(-1)!.textContent).toContain("Yours. Not saved yet.");
+  await unmount();
+}, 60_000);

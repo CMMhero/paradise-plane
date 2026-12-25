@@ -18,7 +18,7 @@ type Props = {
 export function SettingsHeading({ className, control, description, title, variant = "h3" }: Props) {
   return (
     <div className={cn("flex flex-col items-start justify-between gap-4 md:flex-row md:items-center", className)}>
-      <div className="flex flex-col items-start gap-1">
+      <div className="flex min-w-0 flex-col items-start gap-1">
         {title && (
           <h3
             className={cn("text-h3-medium text-primary", {
@@ -32,7 +32,7 @@ export function SettingsHeading({ className, control, description, title, varian
         )}
         {description && <p className="text-body-xs-regular text-tertiary">{description}</p>}
       </div>
-      {control}
+      {control && <div className="max-w-full shrink-0">{control}</div>}
     </div>
   );
 }

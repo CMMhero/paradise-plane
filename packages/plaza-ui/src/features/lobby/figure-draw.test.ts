@@ -103,7 +103,6 @@ const drawnBase: LobbyAvatar = {
 function figure(avatar: LobbyAvatar, facing: LobbyFacing, extra: Partial<Figure> = {}): Figure {
   return {
     avatar,
-    initials: "AB",
     photo: null,
     facing,
     seated: false,
@@ -153,7 +152,7 @@ describe("drawFigure", () => {
   drawsEvery("eye_color", [null, ...LOBBY_EYE_COLORS, "#123abc"]);
   drawsEvery("hair_color", [...LOBBY_HAIR_COLORS, "#ff00aa"]);
 
-  test("an older saved look (no eye colour or ears keys) still parses and draws", () => {
+  test("an older saved look (no eye color or ears keys) still parses and draws", () => {
     const { eye_color: _e, ears: _r, ...old } = { ...drawnBase, hair: "long" as const };
     const look = LobbyAvatar.parse(old);
     expect(look.eye_color).toBeNull();
@@ -232,9 +231,16 @@ describe("drawFigure", () => {
     expect(ellipses("sneakers", "up")).toBe(ellipses("none", "up"));
   });
 
-  test("shade returns hex, so a shaded colour can be shaded again", () => {
+  test("shade returns hex, so a shaded color can be shaded again", () => {
     expect(shade("#3b5b8c", -0.2)).toMatch(/^#[0-9a-f]{6}$/);
-    expect(shade(shade("#3b5b8c", -0.2), 0.2)).toBe("#3b5b8c");
+    // Dark cloth gets a deeper shade of its own colour, never black.
+    for (const hex of ["#22426f", "#c81e2c", "#1f2937", "#7c2d12"]) {
+      const of = (c: string) => [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16));
+      const [from, to] = [of(hex), of(shade(hex, -0.35))];
+      for (const i of [0, 1, 2]) expect(to[i]! / from[i]!, hex).toBeCloseTo(to[0]! / from[0]!, 1);
+      expect(Math.max(...to)).toBeGreaterThan(Math.max(...from) * 0.45);
+      expect(Math.max(...to)).toBeLessThan(Math.max(...from) * 0.75);
+    }
     expect(shade("#ffffff", 0.5)).toBe("#ffffff");
   });
 });
@@ -362,7 +368,7 @@ describe("character model", () => {
     expect(FEET_Y - (headY(false, 0) - HEAD_R)).toBeLessThan(AVATAR_RADIUS * 2.7);
   });
 
-  test("the model maps the wardrobe: sleeves per outfit, pants and shoe colours, a dress shows legs", () => {
+  test("the model maps the wardrobe: sleeves per outfit, pants and shoe colors, a dress shows legs", () => {
     const tank = modelOf({ ...drawnBase, outfit: "tank" });
     expect(tank.sleeve).toBeNull();
     expect(modelOf({ ...drawnBase, outfit: "hoodie" }).cover).toBeGreaterThan(modelOf(drawnBase).cover);
@@ -422,12 +428,11 @@ describe("character model", () => {
         }
   });
 
-  test("look keys: the same look shares a key, any part or the initials change it; memoised per object", () => {
-    const base = { avatar: drawnBase, initials: "AB", photo: null, font: "x" };
+  test("look keys: the same look shares a key, any part changes it; memoised per object", () => {
+    const base = { avatar: drawnBase, photo: null, font: "x" };
     expect(lookKey(base)).toBe(lookKey({ ...base, avatar: { ...drawnBase } }));
     expect(lookKey(base)).toBe(lookKey(base));
     expect(lookKey(base)).not.toBe(lookKey({ ...base, avatar: { ...drawnBase, hat: "cap" } }));
-    expect(lookKey(base)).not.toBe(lookKey({ ...base, initials: "CD" }));
     expect(lookKey(base)).not.toBe(lookKey({ ...base, photo: "/p.png" }));
   });
 
@@ -438,6 +443,9 @@ describe("character model", () => {
     expect(cache.get("a", 2, null).sprites.size).toBe(1);
     expect(cache.get("a", 3, null).sprites.size).toBe(0);
     a.sprites.set(1, null);
+    // A turn or a jump that takes the scale just over a step and back repaints nothing.
+    expect(cache.get("a", 2.5, null).sprites.size).toBe(1);
+    expect(cache.get("a", 3, null).sprites.size).toBe(1);
     expect(cache.get("a", 3, {}).sprites.size).toBe(0);
     for (let i = 0; i < MAX_LOOKS + 5; i++) {
       cache.get(`l${i}`, 3, null);
@@ -447,12 +455,16 @@ describe("character model", () => {
     expect(cache.get("a", 3, a.photo)).toBe(a);
   });
 
-  test("sprite scale: half steps rounded up, clamped, none without a readable transform", () => {
+  test("sprite scale: steps rounded up, clamped, none without a readable transform", () => {
     expect(spriteScale(0)).toBe(0);
     expect(spriteScale(2.8)).toBe(3);
     expect(spriteScale(1.56)).toBe(2);
     expect(spriteScale(0.4)).toBe(1);
-    expect(spriteScale(20)).toBe(6);
+    // Past 6 in wider steps, never under what is shown, up to 600% on a dense screen.
+    expect(spriteScale(6.2)).toBe(8);
+    expect(spriteScale(13)).toBe(16);
+    expect(spriteScale(24)).toBe(24);
+    expect(spriteScale(40)).toBe(24);
   });
 
   test("with a canvas the still parts paint once into sprites and later frames only compose them", () => {
@@ -481,16 +493,56 @@ describe("character model", () => {
         return calls;
       };
       const first = frame(1000);
-      const made = painted.length;
+      // Two canvases a sprite: it is painted at double size once and scaled down into the one that is kept.
+      const canvases = painted.length;
+      const made = canvases / 2;
       expect(made).toBeGreaterThanOrEqual(3);
       // Seen from the front a pair of shoes is one sprite, drawn twice.
       expect(first.get("drawImage")).toBe(made + 1);
       const second = frame(1040);
-      expect(painted.length).toBe(made);
+      expect(painted.length).toBe(canvases);
       expect(second.get("drawImage")).toBe(made + 1);
       // The live limbs are still drawn every frame; the head's arcs and gradients are not.
       expect(second.get("stroke") ?? 0).toBeGreaterThan(0);
       expect(second.get("createRadialGradient") ?? 0).toBe(0);
+    } finally {
+      (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = had;
+    }
+  });
+
+  test("breathing and turning at a scale on a step paint no sprite again", () => {
+    let painted = 0;
+    class FakeOffscreen {
+      constructor() {
+        painted += 1;
+      }
+      getContext() {
+        return fakeContext().ctx;
+      }
+    }
+    const had = (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas;
+    (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = FakeOffscreen;
+    try {
+      const avatar = { ...drawnBase, hat: "beanie" as const, hair_color: "#5a3f63" as const };
+      const frame = (now: number) => {
+        const { ctx } = fakeContext();
+        // A context that keeps its scale, as a real one does: exactly 2 before the body moves.
+        let a = 2;
+        const kept: number[] = [];
+        Object.assign(ctx, {
+          save: () => void kept.push(a),
+          restore: () => void (a = kept.pop() ?? a),
+          scale: (x: number) => void (a *= x),
+          getTransform: () => ({ a, b: 0 }),
+        });
+        drawFigure(ctx, figure(avatar, "down", { now, seed: 5 }));
+      };
+      frame(1000);
+      const first = painted;
+      expect(first).toBeGreaterThan(0);
+      for (let now = 1100; now < 1000 + 4000; now += 100) frame(now);
+      // Two more: the eyes shut once in a while (one sprite, painted double).
+      expect(painted - first).toBeLessThanOrEqual(2);
     } finally {
       (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = had;
     }

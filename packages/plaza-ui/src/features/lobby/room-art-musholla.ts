@@ -4,11 +4,12 @@ import {
   RUG_XS,
   SHAF_TOPS,
   WUDHU,
-  WUDHU_STOOLS,
   type LobbyRoomDef,
   type RoomObject,
 } from "@plaza/contracts";
-import { plant, rug, shade, type Paint, type Palette } from "./room-art-kit";
+import { celShade } from "./cel";
+import { CHROME, EDGE, slab } from "./prop-kit";
+import { plant, rgba, rug, shade, type Paint, type Palette, type PathPen } from "./room-art-kit";
 
 /**
  * The musholla's still art (v2.36): a tiled entrance with a coir mat, a green carpeted prayer hall
@@ -41,53 +42,103 @@ const SAJADAH = ["#7a1f2b", "#1f4e79", "#2e6b4a", "#6b4a1f", "#4a2f6b"] as const
 function sajadah(p: Paint, cx: number, top: number, colour: string) {
   const { w, h } = RUG_SIZE;
   const x = cx - w / 2;
-  p.box(x, top, w, h, colour, 4, 1.2);
-  if (!p.rich) return;
-  p.box(x + 3, top + 4, w - 6, h - 8, shade(colour, 0.08), 3);
-  p.stroke("rgba(240,225,170,0.7)", 1, (c) => c.roundRect(x + 5, top + 6, w - 10, h - 12, 3));
-  // The arch: a pale pointed niche towards the front (the top), the way the person faces.
-  p.shape(
-    { x: x + 11, y: top + 12, w: w - 22, h: 26 },
-    { v: ["rgba(245,232,185,0.8)", "rgba(245,232,185,0.4)"] },
-    (c) => {
-      c.moveTo(x + 11, top + 38);
-      c.lineTo(x + 11, top + 26);
-      c.quadraticCurveTo(x + 13, top + 14, cx, top + 11);
-      c.quadraticCurveTo(x + w - 13, top + 14, x + w - 11, top + 26);
-      c.lineTo(x + w - 11, top + 38);
+  const pile = shade(colour, 0.05);
+  const thread = "#ecd9a4";
+  if (!p.rich) return p.box(x, top, w, h, colour, 4, 1.2);
+  // Knotted fringes first, so the rug lies on their roots.
+  p.stroke("#efe4c8", 1, (c) => {
+    for (let i = 0; i < 12; i++) {
+      const tx = x + 2 + (i * (w - 4)) / 11;
+      c.moveTo(tx, top + 1);
+      c.lineTo(tx + (i % 2 ? 0.6 : -0.6), top - 4);
+      c.moveTo(tx, top + h - 1);
+      c.lineTo(tx + (i % 2 ? -0.6 : 0.6), top + h + 4);
+    }
+  });
+  p.box(x - 0.4, top + 1, w + 1.8, h + 0.8, "rgba(20,14,30,0.3)", 1);
+  p.box(x, top, w, h, celShade(colour, 0.1), 1);
+  // A border of small diamonds between two threads.
+  p.stroke(rgba(thread, 0.85), 0.8, (c) => {
+    c.rect(x + 1.8, top + 1.8, w - 3.6, h - 3.6);
+    c.rect(x + 6.6, top + 6.6, w - 13.2, h - 13.2);
+  });
+  p.stroke(rgba(thread, 0.8), 1.7, (c) => {
+    for (let i = 0; i < 7; i++) {
+      const dx = x + 6 + (i * (w - 12)) / 6;
+      for (const dy of [top + 4.2, top + h - 4.2]) {
+        c.moveTo(dx - 0.7, dy);
+        c.lineTo(dx + 0.7, dy);
+      }
+    }
+    for (let i = 0; i < 13; i++) {
+      const dy = top + 9 + (i * (h - 18)) / 12;
+      for (const dx of [x + 4.2, x + w - 4.2]) {
+        c.moveTo(dx, dy - 0.7);
+        c.lineTo(dx, dy + 0.7);
+      }
+    }
+  });
+  p.rect(x + 7, top + 7, w - 14, h - 14, pile);
+  // The mihrab: pillars, a pointed arch open to the Kiblat, a lamp hanging in it.
+  const niche = (c: PathPen, i: number, d: number) => {
+    c.moveTo(x + 10 + i, top + h - 10);
+    c.lineTo(x + 10 + i, top + 32 + d);
+    c.quadraticCurveTo(x + 11 + i, top + 19 + d, cx, top + 11 + d);
+    c.quadraticCurveTo(x + w - 11 - i, top + 19 + d, x + w - 10 - i, top + 32 + d);
+    c.lineTo(x + w - 10 - i, top + h - 10);
+    c.closePath();
+  };
+  const box = { x: x + 10, y: top + 11, w: w - 20, h: h - 21 };
+  p.shape(box, thread, (c) => niche(c, 0, 0));
+  p.shape(box, celShade(colour, 0.26), (c) => niche(c, 1.5, 2));
+  p.stroke(thread, 0.8, (c) => {
+    c.moveTo(cx, top + 15);
+    c.lineTo(cx, top + 26);
+  });
+  p.shape({ x: cx - 4, y: top + 26, w: 8, h: 9 }, thread, (c) => {
+    c.moveTo(cx - 2.4, top + 26);
+    c.lineTo(cx + 2.4, top + 26);
+    c.lineTo(cx + 4, top + 31);
+    c.lineTo(cx, top + 35.6);
+    c.lineTo(cx - 4, top + 31);
+    c.closePath();
+  });
+  p.stroke(rgba(thread, 0.55), 0.9, (c) => {
+    for (const dy of [50, 60, 70]) {
+      c.moveTo(cx - 5, top + dy);
+      c.lineTo(cx, top + dy - 4);
+      c.lineTo(cx + 5, top + dy);
+      c.lineTo(cx, top + dy + 4);
       c.closePath();
-    },
-  );
-  p.rect(cx - 1, top + 44, 2, 22, "rgba(245,232,185,0.55)");
-  // Tassels on both short ends.
-  p.stroke("rgba(235,225,200,0.8)", 0.8, (c) => {
-    for (let i = 0; i < 6; i++) {
-      const tx = x + 4 + i * 7.2;
-      c.moveTo(tx, top - 0.5);
-      c.lineTo(tx, top - 3.5);
-      c.moveTo(tx, top + h + 0.5);
-      c.lineTo(tx, top + h + 3.5);
     }
   });
 }
 
 /** A plastic stool for washing, seen from the front. */
-function wudhuStool(p: Paint, x: number, y: number) {
-  p.contact(x, y + 12, 14, 5, 0.3);
-  p.box(x - 9, y + 2, 3, 11, "#2f6f9a", 1.5);
-  p.box(x + 6, y + 2, 3, 11, "#2f6f9a", 1.5);
-  p.ellipse(x, y, 12, 7, { v: ["#6fb4de", "#3f8fc2", "#2f6f9a"] });
-  p.ellipse(x - 3, y - 2, 5, 1.8, "rgba(255,255,255,0.4)");
+export function wudhuStool(p: Paint, x: number, y: number) {
+  const blue = "#4b9bcb";
+  p.contact(x, y + 13, 13, 4.4, 0.3);
+  for (const [lx, ly] of [
+    [x - 8.4, y + 1],
+    [x + 5.4, y + 1],
+  ] as const) {
+    p.box(lx, ly, 3, 12, celShade(blue, 0.4), 1);
+    p.box(lx, ly, 1.8, 12, celShade(blue, 0.12), 1);
+  }
+  p.rect(x - 7, y + 7, 14, 1.6, celShade(blue, 0.4));
+  p.ellipse(x, y + 2.4, 12, 6.4, celShade(blue, 0.32));
+  p.ellipse(x, y, 12, 6.4, shade(blue, 0.06));
+  p.ellipse(x, y + 0.2, 9, 4.4, blue);
+  // The grip hole and drain slots.
+  p.box(x - 3.4, y - 0.8, 6.8, 2, celShade(blue, 0.5), 1);
 }
 
 export function paintMusholla(p: Paint, room: LobbyRoomDef) {
   const { width } = room.size;
   const { maxX } = MUSHOLLA_WALK;
-  const wallBottom = room.walk.minY - 26;
 
-  // Skirting in a darker sage along the back wall, and a picture rail of gold.
-  p.rect(0, wallBottom - 6, width, 6, "#b6c9b6");
-  p.rect(0, 62, width, 2, "rgba(217,176,74,0.55)");
+  // A picture rail of gold over the panelling (room-finish.ts).
+  p.rect(14, 62, width - 28, 2, "rgba(217,176,74,0.55)");
 
   // The entrance: a coir mat inside the door, a threshold strip where the carpet begins.
   p.box(54, 462, 70, 76, { v: ["#b89a6a", "#9c7f52"] }, 4, 1);
@@ -97,7 +148,7 @@ export function paintMusholla(p: Paint, room: LobbyRoomDef) {
       c.lineTo(120, y);
     }
   });
-  p.rect(236, 130, 8, 424, { v: ["#c9ad7a", "#a98a58"] });
+  p.rect(236, 130, 8, 424, "#c3a672");
 
   // The prayer hall's carpet and the lines the rows (shaf) stand on.
   rug(p, 250, 130, 510, 424, CARPET, 10);
@@ -128,7 +179,7 @@ export function paintMusholla(p: Paint, room: LobbyRoomDef) {
 
   // The wudhu area: pale blue tiles, a floor drain and the wall's tiled cap.
   const wx = WUDHU.x;
-  p.rect(wx, 124, maxX - wx, WUDHU.frontY - 124, { v: ["#d6eaf0", "#c3dde7"] });
+  p.rect(wx, 124, maxX - wx, WUDHU.frontY - 124, "#cfe5ec");
   if (p.rich) {
     p.stroke("rgba(255,255,255,0.7)", 1, (c) => {
       for (let x = wx; x <= maxX; x += 32) {
@@ -143,7 +194,6 @@ export function paintMusholla(p: Paint, room: LobbyRoomDef) {
   }
   p.box(920, 300, 40, 24, { v: ["#9aa3ab", "#6b737b"] }, 3);
   if (p.rich) for (let i = 0; i < 5; i++) p.rect(926 + i * 7, 304, 2, 16, "rgba(30,40,50,0.45)");
-  for (const stool of WUDHU_STOOLS) wudhuStool(p, stool.x, stool.y);
   // The low tiled wall round it: white tiles with a blue cap.
   p.box(WUDHU.wallX, 124, 12, WUDHU.gapY0 - 124, { h: ["#f4f7f7", "#c8d6da"] }, 2, 2);
   p.box(WUDHU.wallX - 1, 124, 14, 4, "#3f8fc2", 1.5);
@@ -177,37 +227,67 @@ const kiblat: Painter = (p, o) => {
     p(x + 14, y + 22, w - 28, h - 22, "#17402f");
     return;
   }
-  // The plaque (the live text is drawn on it) and the frame.
-  p.box(cx - 36, y, 72, 15, { v: ["#2f7d5b", "#1f5f46"] }, 3, 2);
-  p.stroke(GOLD, 1.2, (c) => c.roundRect(cx - 35, y + 1, 70, 13, 2.5));
-  p.shadow(x + 6, y + 18, w - 12, h - 18, 3);
-  p.shape({ x: x + 6, y: y + 18, w: w - 12, h: h - 18 }, { v: [GOLD, GOLD_DARK] }, (c) => {
-    c.moveTo(x + 6, y + h);
-    c.lineTo(x + 6, y + 48);
-    c.quadraticCurveTo(x + 8, y + 24, cx, y + 18);
-    c.quadraticCurveTo(x + w - 8, y + 24, x + w - 6, y + 48);
-    c.lineTo(x + w - 6, y + h);
+  // The plaque over it (its words are live).
+  p.shadow(cx - 36, y, 72, 15, 2);
+  p.box(cx - 36, y, 72, 15, celShade(GOLD, 0.24), 2);
+  p.box(cx - 35, y + 0.8, 69, 12.6, GOLD, 1.6);
+  p.box(cx - 33.6, y + 2, 66.4, 10.4, "#1f5f46", 1.2);
+  // Pale stone surround, a gold moulding, then the niche stepping back in the dark.
+  const arch = (c: PathPen, i: number, d: number) => {
+    c.moveTo(x + i, y + h);
+    c.lineTo(x + i, y + 46 + d);
+    c.quadraticCurveTo(x + i + 2, y + 25 + d, cx, y + 17 + d);
+    c.quadraticCurveTo(x + w - i - 2, y + 25 + d, x + w - i, y + 46 + d);
+    c.lineTo(x + w - i, y + h);
     c.closePath();
+  };
+  const box = { x, y: y + 17, w, h: h - 17 };
+  p.shadow(x + 6, y + 40, w - 12, h - 42, 3);
+  p.shape(box, "#d8cdb4", (c) => arch(c, 3, 0));
+  p.shape(box, "#efe6d2", (c) => arch(c, 4, 1.4));
+  // Voussoirs of the arch.
+  p.stroke("rgba(120,100,70,0.35)", 0.8, (c) => {
+    for (let i = 1; i < 10; i++) {
+      const a = Math.PI + (i / 10) * Math.PI;
+      c.moveTo(cx + Math.cos(a) * 34, y + 52 + Math.sin(a) * 26);
+      c.lineTo(cx + Math.cos(a) * 48, y + 52 + Math.sin(a) * 35);
+    }
+    for (const gy of [y + 60, y + 74]) {
+      c.moveTo(x + 4, gy);
+      c.lineTo(x + 12, gy);
+      c.moveTo(x + w - 12, gy);
+      c.lineTo(x + w - 4, gy);
+    }
   });
-  // The niche: deep green with a lighter rim of light at the arch.
-  p.shape({ x: x + 14, y: y + 26, w: w - 28, h: h - 26 }, { v: ["#2f7d5b", "#17402f", "#0f2c20"] }, (c) => {
-    c.moveTo(x + 14, y + h);
-    c.lineTo(x + 14, y + 52);
-    c.quadraticCurveTo(x + 16, y + 32, cx, y + 26);
-    c.quadraticCurveTo(x + w - 16, y + 32, x + w - 14, y + 52);
-    c.lineTo(x + w - 14, y + h);
-    c.closePath();
+  p.shape(box, GOLD_DARK, (c) => arch(c, 11, 6));
+  p.shape(box, GOLD, (c) => arch(c, 11.8, 7.2));
+  p.shape(box, "#1a4a36", (c) => arch(c, 15, 10));
+  p.shape(box, "#236048", (c) => arch(c, 22, 17));
+  // Zellige on the back wall, faint.
+  p.clip(
+    (c) => arch(c, 22, 17),
+    () =>
+      p.stroke(rgba("#e9d9a8", 0.26), 0.7, (c) => {
+        for (let gx = x + 18; gx < x + w; gx += 9)
+          for (let gy = y + 30; gy < y + h; gy += 9) {
+            c.moveTo(gx - 4, gy);
+            c.lineTo(gx, gy - 4);
+            c.lineTo(gx + 4, gy);
+            c.lineTo(gx, gy + 4);
+            c.closePath();
+          }
+      }),
+  );
+  p.rect(x + 15, y + h - 4, w - 30, 4, "#143a2b");
+  // A brass lamp on its chain.
+  p.stroke(GOLD, 0.8, (c) => {
+    c.moveTo(cx, y + 34);
+    c.lineTo(cx, y + 44);
   });
-  p.stroke("rgba(233,217,168,0.45)", 1, (c) => {
-    c.moveTo(x + 20, y + h - 4);
-    c.lineTo(x + 20, y + 54);
-    c.quadraticCurveTo(x + 22, y + 38, cx, y + 33);
-    c.quadraticCurveTo(x + w - 22, y + 38, x + w - 20, y + 54);
-    c.lineTo(x + w - 20, y + h - 4);
-  });
-  // A small hanging lamp in the niche.
-  p.rect(cx - 0.5, y + 34, 1, 12, GOLD_DARK);
-  p.ellipse(cx, y + 50, 4, 5, { v: ["#fff0b8", "#f2c84e"] });
+  p.box(cx - 2.6, y + 43, 5.2, 2.4, GOLD, 0.8);
+  p.ellipse(cx, y + 50, 5, 5.4, celShade("#f2c84e", 0.16));
+  p.ellipse(cx - 0.5, y + 49.4, 4, 4.6, "#fff0b8");
+  p.box(cx - 1.6, y + 54.6, 3.2, 2, GOLD_DARK, 0.8);
   p.glow(cx, y + 52, 40, "#ffe08a", 0.35, 1);
 };
 
@@ -218,40 +298,81 @@ const quranshelf: Painter = (p, o) => {
     p(x, y, w, h, "#8a6240");
     return;
   }
-  p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, { v: ["#9a6a3a", "#7a4e26"] }, 3, 3);
-  // Two shelf boards.
-  for (const by of [y + 34, y + h - 6]) {
-    p.rect(x + 2, by, w - 4, 4, { v: ["#c08e5e", "#8a6240"] });
-    p.rect(x + 2, by + 4, w - 4, 1.5, "rgba(0,0,0,0.25)");
+  const wood = "#94643f";
+  p.shadow(x, y, w, h, 4);
+  p.box(x, y + 2, w, h - 2, celShade(wood, 0.3), 2);
+  p.box(x, y + 2, w - 1.8, h - 4, wood, 2);
+  slab(p, x - 1, y - 1, w + 2, 5, 1.6, shade(wood, 0.09), 1.6);
+  const mid = y + h * 0.5;
+  for (const [top, bottom] of [
+    [y + 7, mid - 3],
+    [mid + 2, y + h - 6],
+  ] as const) {
+    p.rect(x + 4, top, w - 9.4, bottom - top, "#5a3d2c");
+    p.rect(x + 4, top, w - 9.4, 3, "rgba(20,10,20,0.35)");
+    p.rect(x + 4, bottom, w - 9.4, 2.6, shade(wood, 0.12));
   }
-  // Top: a wooden rehal (an X stand) holding the open Qur'an, with a few books beside it.
-  p.stroke("#5e3f29", 2, (c) => {
-    c.moveTo(x + 22, y + 32);
-    c.lineTo(x + 46, y + 12);
-    c.moveTo(x + 46, y + 32);
-    c.lineTo(x + 22, y + 12);
+  // Above: the Qur'an open on its rehal, more of them standing, one in its green cloth.
+  const base = mid - 3;
+  p.stroke("#c39460", 2.2, (c) => {
+    c.moveTo(x + 18, base);
+    c.lineTo(x + 40, base - 12);
+    c.moveTo(x + 40, base);
+    c.lineTo(x + 18, base - 12);
   });
-  p.box(x + 20, y + 8, 28, 16, { v: ["#f7f1dc", "#e6dcb8"] }, 2);
-  p.rect(x + 33, y + 8, 1.4, 16, "rgba(90,70,30,0.5)");
-  for (let i = 0; i < 4; i++) {
-    p.rect(x + 23, y + 12 + i * 3.4, 8, 0.9, "rgba(40,60,40,0.55)");
-    p.rect(x + 36, y + 12 + i * 3.4, 8, 0.9, "rgba(40,60,40,0.55)");
-  }
-  const books = ["#1f5f46", "#7a1f2b", "#1f4e79", "#6b4a1f", "#2e6b4a"];
-  books.forEach((colour, i) => {
-    p.box(x + 62 + i * 9, y + 12 + (i % 2) * 2, 7.5, 20 - (i % 2) * 2, colour, 1);
-    p.rect(x + 64 + i * 9, y + 17, 3, 1.2, GOLD);
+  for (const s of [-1, 1])
+    p.shape({ x: s < 0 ? x + 13 : x + 29, y: base - 21, w: 16, h: 13 }, s < 0 ? "#fdf8e8" : "#efe6cc", (c) => {
+      c.moveTo(x + 29, base - 10);
+      c.quadraticCurveTo(x + 29 + s * 6, base - 13, x + 29 + s * 15, base - 14);
+      c.lineTo(x + 29 + s * 15, base - 21);
+      c.quadraticCurveTo(x + 29 + s * 6, base - 21, x + 29, base - 18);
+      c.closePath();
+    });
+  p.stroke("rgba(60,80,60,0.5)", 0.6, (c) => {
+    for (let i = 0; i < 3; i++)
+      for (const s of [-1, 1]) {
+        c.moveTo(x + 29 + s * 3, base - 16.6 + i * 2.2);
+        c.lineTo(x + 29 + s * 12.6, base - 19 + i * 2.2);
+      }
   });
-  p.box(x + 112, y + 10, 28, 22, "#1f5f46", 2);
-  p.rect(x + 116, y + 18, 20, 2, GOLD);
-  // Bottom: folded white mukena in stacks, and a basket of black peci.
+  ["#1f5f46", "#7a1f2b", "#1f4e79", "#6b4a1f", "#2e6b4a", "#1f5f46"].forEach((colour, i) => {
+    const bh = 21 - (i % 3);
+    p.box(x + 52 + i * 7.6, base - bh, 7, bh, celShade(colour, 0.28), 0.7);
+    p.box(x + 52 + i * 7.6, base - bh, 5.4, bh, shade(colour, 0.06), 0.7);
+    p.rect(x + 53.4 + i * 7.6, base - bh + 4, 2.8, 1, GOLD);
+    p.rect(x + 53.4 + i * 7.6, base - bh + 6, 2.8, 5, rgba(GOLD, 0.6));
+  });
+  p.box(x + 104, base - 11, 38, 11, celShade("#2f7d5b", 0.24), 1.6);
+  p.box(x + 104, base - 11, 36, 9.4, "#2f7d5b", 1.6);
+  p.box(x + 106, base - 18, 32, 7.6, "#7a1f2b", 1);
+  p.rect(x + 110, base - 15.4, 24, 1, GOLD);
+  p.rect(x + 104, base - 7.4, 37, 1.2, GOLD);
+  // Below: folded mukena with a lace edge, a basket of peci.
+  const low = y + h - 6;
   for (let i = 0; i < 3; i++) {
-    const sx = x + 10 + i * 34;
-    for (let t = 0; t < 4; t++) p.box(sx, y + h - 14 - t * 5, 30, 5.5, t % 2 ? "#f4f1ea" : "#ece6f2", 2);
+    const sx = x + 8 + i * 32;
+    for (let t = 0; t < 4; t++) {
+      const cloth = ["#ffffff", "#efe6f3", "#fbf3e2", "#e4eef0"][(t + i) % 4]!;
+      p.box(sx, low - 5.4 - t * 5.4, 29, 5.4, celShade(cloth, 0.2), 1.8);
+      p.box(sx, low - 5.4 - t * 5.4, 28, 4.2, cloth, 1.8);
+    }
   }
-  p.box(x + 112, y + h - 20, 32, 14, { v: ["#c08e5e", "#94643c"] }, 3);
-  for (let i = 0; i < 3; i++) p.ellipse(x + 120 + i * 9, y + h - 22, 5, 3.4, "#1b1b1f");
+  for (let i = 0; i < 3; i++) {
+    p.ellipse(x + 114 + i * 10, low - 12.6, 5.4, 4.6, "#24272c");
+    p.ellipse(x + 113.4 + i * 10, low - 13.8, 4.6, 2.6, "#454b54");
+  }
+  p.box(x + 106, low - 12, 37, 12, celShade("#c39460", 0.26), [1, 1, 3, 3]);
+  p.box(x + 106, low - 12, 35.6, 10.6, "#c39460", [1, 1, 3, 3]);
+  p.stroke("rgba(100,64,30,0.45)", 0.7, (c) => {
+    for (const gy of [low - 9, low - 6, low - 3]) {
+      c.moveTo(x + 107, gy);
+      c.lineTo(x + 141, gy);
+    }
+    for (let gx = x + 111; gx < x + 141; gx += 5) {
+      c.moveTo(gx, low - 11);
+      c.lineTo(gx, low - 1);
+    }
+  });
 };
 
 /** The jadwal board: a green board in a gold edge; the text is drawn live. */
@@ -262,9 +383,14 @@ const prayertimes: Painter = (p, o) => {
     return;
   }
   p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, { v: [GOLD, GOLD_DARK] }, 3, 3);
-  p.box(x + 3, y + 3, w - 6, h - 6, { v: ["#2f7d5b", "#1f5f46"] }, 2);
-  p.rect(x + 6, y + 16, w - 12, 1, "rgba(233,217,168,0.5)");
+  p.box(x, y, w, h, GOLD_DARK, 1.8);
+  p.box(x, y, w - 1.4, h - 1.6, GOLD, 1.8);
+  p.rect(x + 1.6, y + 0.6, w - 5, 0.9, EDGE);
+  p.box(x + 3, y + 3, w - 6, h - 6, "#1a4a36", 1.2);
+  p.box(x + 3, y + 3.8, w - 6.6, h - 7.2, "#24634a", 1.2);
+  p.rect(x + 7, y + 16, w - 14, 0.9, rgba(GOLD, 0.8));
+  // Every other row on a paler band, so the times read straight across.
+  for (const i of [0, 2, 4]) p.box(x + 6, y + 19.8 + i * 8.6, w - 12, 8.4, "rgba(255,255,255,0.06)", 1);
 };
 
 /** The taps: a tiled wall strip, three steel taps over a long steel trough. */
@@ -274,31 +400,46 @@ const wudhu: Painter = (p, o) => {
     p(x, y, w, h, "#9aa3ab");
     return;
   }
-  p.box(x, y - 14, w, h - 10, { v: ["#f4f7f7", "#d6e3e6"] }, 2);
-  if (p.rich) {
-    p.stroke("rgba(120,150,160,0.35)", 0.8, (c) => {
-      for (let tx = x; tx <= x + w; tx += 16) {
-        c.moveTo(tx, y - 14);
-        c.lineTo(tx, y + h - 24);
-      }
-      for (let ty = y - 14; ty <= y + h - 24; ty += 16) {
-        c.moveTo(x, ty);
-        c.lineTo(x + w, ty);
-      }
-    });
-  }
-  p.rect(x, y - 14, w, 4, "#3f8fc2");
-  // The trough.
-  p.shadow(x + 4, y + h - 24, w - 8, 14, 2);
-  p.box(x + 4, y + h - 24, w - 8, 14, { v: ["#e6eaee", "#9aa3ab"] }, 4, 2);
-  p.rect(x + 8, y + h - 20, w - 16, 3, "rgba(60,80,100,0.35)");
-  // Three taps, one over each stool (x 850, 920, 990 minus the object's left edge).
+  const top = y - 14;
+  const foot = y + h - 22;
+  p.box(x, top, w, foot - top + 8, "#dfeaec", 1.6);
+  p.stroke("#b7cbd0", 0.8, (c) => {
+    for (let tx = x + 14; tx < x + w; tx += 14) {
+      c.moveTo(tx, top + 5);
+      c.lineTo(tx, foot);
+    }
+    for (let ty = top + 19; ty < foot; ty += 14) {
+      c.moveTo(x, ty);
+      c.lineTo(x + w, ty);
+    }
+  });
+  // A few tiles a shade off, a patterned course, the blue capping.
+  for (let i = 0; i < 9; i++)
+    p.rect(x + 0.6 + ((i * 5) % 16) * 14, top + 5.6 + (i % 4) * 14, 12.8, 12.8, "rgba(63,143,194,0.1)");
+  p.rect(x, top, w, 5, celShade("#3f8fc2", 0.24));
+  p.rect(x, top, w, 3.4, "#5aa6d4");
+  p.rect(x, top + 0.4, w, 0.8, "rgba(255,255,255,0.5)");
+  // Three taps on one pipe, their spouts over the stools. Drips and streams are live at each spout's lip.
+  p.rect(x + 12, y + 3.6, w - 24, 2.4, celShade(CHROME, 0.26));
+  p.rect(x + 12, y + 3.6, w - 24, 1.4, CHROME);
   for (const tx of [850, 920, 990]) {
-    p.rect(tx - 1.5, y + 4, 3, 12, { h: ["#e6eaee", "#9aa3ab"] });
-    p.box(tx - 4, y + 2, 8, 5, { v: ["#e6eaee", "#9aa3ab"] }, 2);
-    p.box(tx - 2, y + 14, 6, 3, { v: ["#e6eaee", "#7b838b"] }, 1.2);
-    p.ellipse(tx, y + 8, 5, 1.6, "rgba(255,255,255,0.55)");
+    p.ellipse(tx, y + 5, 5.4, 5.4, celShade(CHROME, 0.32));
+    p.ellipse(tx - 0.4, y + 4.6, 4.4, 4.4, CHROME);
+    p.box(tx - 1.8, y + 6, 4.2, 8, celShade(CHROME, 0.26), 1.4);
+    p.box(tx - 1.8, y + 6, 2.6, 8, "#e4e9ed", 1.2);
+    p.box(tx - 1.6, y + 12.6, 5.4, 3.6, celShade(CHROME, 0.3), 1.2);
+    p.box(tx - 6, y + 0.4, 12, 2.6, celShade(CHROME, 0.3), 1.3);
+    p.box(tx - 6, y + 0.4, 11, 1.6, "#f2f5f7", 0.8);
+    p.ellipse(tx, y + 4.6, 1.3, 1.3, "#3f8fc2");
   }
+  // The trough: a deep steel channel, its far lip, the dark inside with water in it, the near side.
+  p.shadow(x + 4, foot, w - 8, 14, 4);
+  p.box(x + 3, foot - 3, w - 6, 17, celShade(CHROME, 0.34), 2.4);
+  p.box(x + 3, foot - 3, w - 6, 9, "#dce2e7", 2.4);
+  p.box(x + 7, foot - 0.4, w - 14, 5.4, "#7b8792", 2);
+  p.box(x + 9, foot + 1.8, w - 18, 2.8, "#9fd0ea", 1.4);
+  p.box(x + 3, foot + 6, w - 7.4, 6.4, CHROME, [0, 0, 2, 2]);
+  p.rect(x + 8, foot + 7, w - 18, 1, "rgba(255,255,255,0.6)");
 };
 
 /** Binds with still art here, spread into room-art-props.ts's table. */

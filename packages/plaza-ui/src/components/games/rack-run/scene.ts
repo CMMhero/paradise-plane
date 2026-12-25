@@ -8,9 +8,23 @@ import {
   type Bay,
   type Point,
   type RackRunGoods,
+  type RackRunToday,
   type Rect,
+  type Warehouse,
 } from "@plaza/contracts";
-import { box, canvasOf, castShadow, drawForks, drawGoods, drawTag, drawTruck, type TruckLook } from "./art";
+import {
+  box,
+  canvasOf,
+  castShadow,
+  drawForks,
+  drawGoods,
+  drawSprite,
+  drawTag,
+  drawTruck,
+  loadSheet,
+  sheetReady,
+  type TruckLook,
+} from "./art";
 import { wrap } from "./drive";
 import type { Session, SessionEvent } from "./session";
 
@@ -21,13 +35,13 @@ import type { Session, SessionEvent } from "./session";
 
 type Ctx = CanvasRenderingContext2D;
 /** The walls around the floor. */
-const WALL = 24;
+export const WALL = 24;
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 /** What a slow device gives up first: pixels, not frames. */
 const QUALITY = [1, 0.75, 0.58] as const;
 const SLOW_S = 0.022;
-/** On a small screen the view follows the truck at this scale instead of shrinking the signs. */
-const MIN_SCALE = 0.74;
+/** On an upright phone the floor stands on its end, dock at the top, so all of it fits at a size to tap. */
+const UPRIGHT = -Math.PI / 2;
 
 const RACK_COLOURS: Record<string, string> = { A: "#2f6fb5", B: "#2f8f63", C: "#b5531f", D: "#6d4fb0", E: "#b08210" };
 
@@ -48,6 +62,15 @@ function text(
   ctx.fillText(value, x, y);
 }
 
+/** Draws at (x, y) so that it reads level on the screen, also when the floor stands on its end. */
+function level(ctx: Ctx, x: number, y: number, turned: boolean, draw: () => void) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (turned) ctx.rotate(UPRIGHT);
+  draw();
+  ctx.restore();
+}
+
 /** Where the front (the side the truck comes from) of a bay is: the unit step out of it. */
 const outOf = (bay: Bay): Point => ({ x: -Math.round(Math.cos(bay.h)), y: -Math.round(Math.sin(bay.h)) });
 
@@ -63,7 +86,7 @@ function cellBelow(ctx: Ctx, bay: Bay, bins: Bins, under: number, scale: number)
   for (let level = 1; level < under; level++) {
     const goods = bins.get(binCode(bay, level));
     if (goods) cellGoods(ctx, bay, goods, level, scale);
-    shelf(ctx, bay);
+    shelf(ctx, bay, scale);
   }
 }
 function cellGoods(ctx: Ctx, bay: Bay, goods: RackRunGoods, level: number, scale: number) {
@@ -79,55 +102,35 @@ function cellGoods(ctx: Ctx, bay: Bay, goods: RackRunGoods, level: number, scale
   ctx.restore();
 }
 /** Wire decking seen from above: what is under it goes darker. */
-function shelf(ctx: Ctx, bay: Bay) {
+function shelf(ctx: Ctx, bay: Bay, scale: number) {
   const { x, y, w, h } = bay.rect;
-  ctx.fillStyle = "rgba(30,40,52,0.24)";
+  ctx.fillStyle = "rgba(24,33,44,0.26)";
   ctx.fillRect(x, y, w, h);
+  if (bay.zone !== "rack") return;
+  // Faint, so the goods below stay easy to tell apart.
+  ctx.globalAlpha = 0.32;
+  drawSprite(ctx, "deck", bay.at.x, bay.at.y, scale);
+  ctx.globalAlpha = 1;
 }
 /** The levels from `from` up and the steel around them. */
 function cellAbove(ctx: Ctx, bay: Bay, bins: Bins, from: number, scale: number) {
   const { x, y, w, h } = bay.rect;
   for (let level = from; level <= bay.levels; level++) {
     // The deck of the first level painted here came with the levels below it.
-    if (level > from) shelf(ctx, bay);
+    if (level > from) shelf(ctx, bay, scale);
     const goods = bins.get(binCode(bay, level));
     if (goods) cellGoods(ctx, bay, goods, level, scale);
   }
-  const out = outOf(bay);
-  if (bay.zone === "cantilever") {
-    // The column line at the back and the arms reaching out.
-    const back = out.x < 0 ? x + w - 7 : x;
-    ctx.fillStyle = "#27507f";
-    ctx.fillRect(back, y, 7, h);
-    ctx.fillStyle = "#3a6ea8";
-    ctx.fillRect(back, y, 2, h);
-    for (const at of [0.16, 0.39, 0.61, 0.84]) {
-      box(ctx, x + 2, y + h * at - 2, w - 4, 4, 1.5, "#e8762d");
-      ctx.fillStyle = "rgba(255,255,255,0.4)";
-      ctx.fillRect(x + 3, y + h * at - 2, w - 6, 1);
-      box(ctx, out.x < 0 ? x + 1 : x + w - 5, y + h * at - 3.4, 4, 6.8, 1, "#c65a17");
-    }
-    ctx.fillStyle = "rgba(10,16,24,0.55)";
-    ctx.fillRect(x, y + h - 1, w, 2);
-    return;
-  }
-  // Orange beams front and back, blue uprights at the sides.
-  for (const [by, front] of [
-    [y, out.y < 0],
-    [y + h - 4.5, out.y > 0],
-  ] as const) {
-    ctx.fillStyle = front ? "#f07f2e" : "#c4601c";
-    ctx.fillRect(x, by, w, 4.5);
-    ctx.fillStyle = "rgba(255,255,255,0.38)";
-    ctx.fillRect(x, by, w, 1.1);
-    ctx.fillStyle = "rgba(60,20,0,0.35)";
-    ctx.fillRect(x, by + 3.7, w, 0.8);
-  }
-  for (const ux of [x, x + w - 3]) {
-    ctx.fillStyle = "#27507f";
-    ctx.fillRect(ux, y, 3, h);
-    ctx.fillStyle = "#4a7fbb";
-    ctx.fillRect(ux, y, 1, h);
+  // The steel round it is above everything in it.
+  ctx.save();
+  ctx.translate(bay.at.x, bay.at.y);
+  if (bay.zone === "cantilever") ctx.rotate(bay.h);
+  const drawn = drawSprite(ctx, bay.zone === "cantilever" ? "arms" : "frame", 0, 0, scale);
+  ctx.restore();
+  if (!drawn) {
+    ctx.strokeStyle = "#e8661c";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
   }
 }
 
@@ -152,8 +155,7 @@ function hatch(ctx: Ctx, r: Rect, a: string, b: string, band = 5) {
 }
 
 /** The floor, walls, doors, markings and signs: painted once per size. */
-function paintFloor(ctx: Ctx, session: Session) {
-  const { warehouse, today } = session;
+function paintFloor(ctx: Ctx, warehouse: Warehouse, today: RackRunToday, turned: boolean) {
   const flip = today.floor.flip;
   const X = (x: number) => (flip ? FLOOR_W - x : x);
 
@@ -203,13 +205,14 @@ function paintFloor(ctx: Ctx, session: Session) {
   ctx.lineWidth = 3;
   ctx.strokeRect(X(118) - (flip ? 776 : 0), 116, 776, 408);
   ctx.fillStyle = "rgba(255,255,255,0.75)";
-  // Lane arrows.
+  // Lane arrows. Upright, the rack signs take their place.
   for (const [x, y, dir] of [
     [360, 146, 1],
     [660, 146, 1],
     [660, 494, -1],
     [360, 494, -1],
   ] as const) {
+    if (turned) break;
     const at = X(x);
     const d = (flip ? -1 : 1) * dir;
     ctx.beginPath();
@@ -266,13 +269,15 @@ function paintFloor(ctx: Ctx, session: Session) {
       ctx.fillStyle = out ? "#7fb893" : "#efd98a";
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       hatch(ctx, rect, out ? "#2f8f63" : "#c8432f", out ? "#e8f4ec" : "#ffffff", 5);
-      text(
-        ctx,
-        out ? `OUT ${bay.index + 1}` : `Q-${bay.index + 1}`,
-        cx,
-        rect.y + rect.h / 2,
-        15,
-        out ? "#1d5a3e" : "#7d2418",
+      level(ctx, cx, rect.y + rect.h / 2, turned, () =>
+        text(
+          ctx,
+          out ? `OUT ${bay.index + 1}` : `Q-${bay.index + 1}`,
+          0,
+          0,
+          turned ? 13 : 15,
+          out ? "#1d5a3e" : "#7d2418",
+        ),
       );
       continue;
     }
@@ -280,15 +285,22 @@ function paintFloor(ctx: Ctx, session: Session) {
     if (bay.zone === "cantilever") {
       const x = step.x < 0 ? rect.x - 27 : rect.x + rect.w + 27;
       const y = rect.y + rect.h / 2;
-      text(ctx, today.signs.slots[bay.index]!, x, y - 7, 18, "#23303d", 800);
-      text(ctx, bay.code, x, y + 10, 10.5, "#4b5a69", 700);
+      level(ctx, x, y, turned, () => {
+        text(ctx, today.signs.slots[bay.index]!, 0, -8, turned ? 24 : 18, "#23303d", 800);
+        text(ctx, bay.code, 0, 11, turned ? 15 : 10.5, "#4b5a69", 700);
+      });
       continue;
     }
     const y = step.y > 0 ? rect.y + rect.h : rect.y;
-    text(ctx, today.signs.bays[bay.index]!, cx - 15, y + step.y * 15, 17, "#23303d", 800);
-    text(ctx, bay.code, cx + 17, y + step.y * 15, 10.5, "#4b5a69", 700);
+    // Upright there is room for the size only; the levels panel names the bay.
+    if (turned)
+      level(ctx, cx, y + step.y * 19, true, () => text(ctx, today.signs.bays[bay.index]!, 0, 0, 20, "#23303d", 800));
+    else {
+      text(ctx, today.signs.bays[bay.index]!, cx - 15, y + step.y * 15, 17, "#23303d", 800);
+      text(ctx, bay.code, cx + 17, y + step.y * 15, 10.5, "#4b5a69", 700);
+    }
     ctx.fillStyle = "#e9b824";
-    ctx.fillRect(rect.x + 2, y + step.y * 29 - 1, rect.w - 4, 2);
+    ctx.fillRect(rect.x + 2, y + step.y * (turned ? 38 : 29) - 1, rect.w - 4, 2);
   }
   const names = [...today.signs.racks, "Pipe"];
   "ABCDE".split("").forEach((rack, i) => {
@@ -299,20 +311,31 @@ function paintFloor(ctx: Ctx, session: Session) {
       ctx.save();
       ctx.translate(x, FLOOR_H / 2);
       ctx.rotate(-Math.PI / 2);
-      sign(ctx, "E", "PIPE, LONG GOODS", colour);
+      sign(ctx, "E", "PIPE, LONG GOODS", colour, turned ? 20 : 13);
       ctx.restore();
       return;
     }
     const y = [RACK_DEPTH + 43, 262 - 43, 378 + 43, FLOOR_H - RACK_DEPTH - 43][i]!;
+    if (turned) {
+      // Upright, a sign reaches from its rack into the aisle, level with the screen; the rack across has its own further on.
+      const [front, out] = [
+        [RACK_DEPTH, 1],
+        [262, -1],
+        [378, 1],
+        [FLOOR_H - RACK_DEPTH, -1],
+      ][i] as [number, 1 | -1];
+      level(ctx, X(out > 0 ? 350 : 670), front + out * 42, true, () => tallSign(ctx, rack, name, colour, out));
+      return;
+    }
     for (const x of [270 + 120, 270 + 360]) {
       ctx.save();
       ctx.translate(X(x), y);
-      sign(ctx, rack, name, colour);
+      sign(ctx, rack, name, colour, 13);
       ctx.restore();
     }
   });
-  sign2(ctx, X(176), RACK_DEPTH + 15, "SHIPPING", "#1d5a3e");
-  sign2(ctx, X(176), FLOOR_H - RACK_DEPTH - 15, "QUALITY HOLD", "#9a2f20");
+  sign2(ctx, X(176), RACK_DEPTH + 15, "SHIPPING", "#1d5a3e", turned ? 18 : 13);
+  sign2(ctx, X(176), FLOOR_H - RACK_DEPTH - 15, "QUALITY HOLD", "#9a2f20", turned ? 18 : 13);
 
   for (const c of warehouse.columns) {
     box(ctx, c.x, c.y, c.w, c.h, 2, "#8f9aa6");
@@ -323,9 +346,11 @@ function paintFloor(ctx: Ctx, session: Session) {
 }
 
 /** A rack's floor sign: its letter on a coloured square and what it holds. */
-function sign(ctx: Ctx, letter: string, name: string, colour: string) {
+function sign(ctx: Ctx, letter: string, name: string, colour: string, size: number) {
+  const k = size / 13;
+  ctx.scale(k, k);
   ctx.font = `800 13px ${FONT}`;
-  const w = Math.min(204, ctx.measureText(name).width);
+  const w = Math.min(224, ctx.measureText(name).width);
   const left = -(w + 26) / 2;
   box(ctx, left - 4, -10.5, w + 34, 21, 4, "rgba(255,255,255,0.9)");
   box(ctx, left - 4, -10.5, 21, 21, 4, colour);
@@ -333,30 +358,46 @@ function sign(ctx: Ctx, letter: string, name: string, colour: string) {
   ctx.textAlign = "left";
   ctx.font = `800 13px ${FONT}`;
   ctx.fillStyle = "#1f2933";
-  ctx.fillText(name, left + 23, 0.8, 204);
+  ctx.fillText(name, left + 23, 0.8, 224);
 }
-const sign2 = (ctx: Ctx, x: number, y: number, name: string, colour: string) => text(ctx, name, x, y, 13, colour, 800);
+/** The same on an upright floor: the letter by the rack, the words in short lines beside it. `out` 1 grows to the left. */
+function tallSign(ctx: Ctx, letter: string, name: string, colour: string, out: 1 | -1) {
+  ctx.font = `800 18px ${FONT}`;
+  const lines: string[] = [];
+  for (const word of name.split(" ")) {
+    const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
+    if (lines.length && ctx.measureText(longer).width <= 118) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  const w = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 14;
+  const h = Math.max(30, lines.length * 20 + 8);
+  box(ctx, out > 0 ? -w - 28 : 0, -h / 2, w + 28, h, 5, "rgba(255,255,255,0.9)");
+  box(ctx, out > 0 ? -28 : 0, -h / 2, 28, h, 5, colour);
+  text(ctx, letter, out > 0 ? -14 : 14, 1, 21, "#ffffff", 800);
+  lines.forEach((line, i) =>
+    text(ctx, line, out > 0 ? -28 - w / 2 : 28 + w / 2, (i - (lines.length - 1) / 2) * 20 + 1, 18, "#1f2933", 800),
+  );
+}
+const sign2 = (ctx: Ctx, x: number, y: number, name: string, colour: string, size: number) =>
+  text(ctx, name, x, y, size, colour, 800);
 
 type Spark = { x: number; y: number; vx: number; vy: number; at: number; life: number; size: number; colour: string };
 type Ring = { x: number; y: number; at: number; colour: string; mark: "ok" | "no" };
 
+/** Whether a box this size shows the floor on its end. */
+export const standsUp = (width: number, height: number) => height > width * 1.05;
+
 export type Scene = {
   /** Fits the canvas to its box, in CSS pixels. */
   resize: (width: number, height: number) => void;
-  draw: (now: number, dt: number, between: number, look: { braking: boolean }) => void;
+  draw: (now: number, dt: number, between: number) => void;
   event: (event: SessionEvent, now: number) => void;
 };
 
 const NO_BINS: Bins = new Map();
 
-export function createScene(
-  canvas: HTMLCanvasElement,
-  map: HTMLCanvasElement,
-  session: Session,
-  still: () => boolean,
-): Scene {
+export function createScene(canvas: HTMLCanvasElement, session: Session, still: () => boolean): Scene {
   const ctx = canvas.getContext("2d")!;
-  const mapCtx = map.getContext("2d")!;
   let layer: HTMLCanvasElement | null = null;
   let layerCtx: Ctx | null = null;
   let painted: Bins = NO_BINS;
@@ -368,20 +409,28 @@ export function createScene(
   let sinceChange = 0;
   /** Device pixels a floor unit. */
   let scale = 1;
-  let whole = true;
-  const camera = { x: session.truck.x, y: session.truck.y, set: false };
-  let shake = 0;
-  let ready = 0;
+  let turned = false;
+  let tagSize = 1;
   let gaze = 0;
+  let beam = 0;
+  /** The shoulder the driver looks over. */
+  let side = 1;
   const sparks: Spark[] = [];
   const rings: Ring[] = [];
 
+  /** Floor units to pixels, the walls included. */
+  function place(on: Ctx) {
+    const edge = WALL * scale;
+    if (turned) on.setTransform(0, scale, -scale, 0, canvas.width - edge, edge);
+    else on.setTransform(scale, 0, 0, scale, edge, edge);
+  }
+
   function repaint() {
-    const [next, nextCtx] = canvasOf((FLOOR_W + WALL * 2) * scale, (FLOOR_H + WALL * 2) * scale);
-    nextCtx.setTransform(scale, 0, 0, scale, WALL * scale, WALL * scale);
+    const [next, nextCtx] = canvasOf(canvas.width, canvas.height);
+    place(nextCtx);
     layer = next;
     layerCtx = nextCtx;
-    paintFloor(nextCtx, session);
+    paintFloor(nextCtx, session.warehouse, session.today, turned);
     for (const bay of session.warehouse.bays) if (bay.levels > 1) paintCell(bay);
     painted = session.bins;
   }
@@ -413,13 +462,10 @@ export function createScene(
     dpr = Math.max(Math.min(1, screen), screen * QUALITY[quality]!);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    const fit = Math.min(w / (FLOOR_W + WALL * 2), h / (FLOOR_H + WALL * 2));
-    whole = fit >= 0.56;
-    map.hidden = whole;
-    const next = (whole ? fit : MIN_SCALE) * dpr;
-    camera.set = false;
-    if (next === scale && layer) return;
-    scale = next;
+    turned = standsUp(w, h);
+    // Tags keep a readable size on a small floor.
+    tagSize = Math.max(1, Math.min(2, (10.5 * dpr * ((turned ? FLOOR_H : FLOOR_W) + WALL * 2)) / (9 * canvas.width)));
+    scale = canvas.width / ((turned ? FLOOR_H : FLOOR_W) + WALL * 2);
     repaint();
   }
 
@@ -434,162 +480,115 @@ export function createScene(
     resize(width, height);
   }
 
-  function moveCamera(dt: number) {
-    const { truck } = session;
-    const viewW = (width * dpr) / scale;
-    const viewH = (height * dpr) / scale;
-    const lookAhead = still() ? 0 : 70;
-    const clampAxis = (at: number, view: number, size: number) =>
-      view >= size + WALL * 2 ? size / 2 : Math.max(view / 2 - WALL, Math.min(size + WALL - view / 2, at));
-    const x = clampAxis(truck.x + Math.cos(truck.h) * lookAhead, viewW, FLOOR_W);
-    const y = clampAxis(truck.y + Math.sin(truck.h) * lookAhead, viewH, FLOOR_H);
-    const k = camera.set ? 1 - Math.exp(-dt * 4.5) : 1;
-    camera.x += (x - camera.x) * k;
-    camera.y += (y - camera.y) * k;
-    camera.set = true;
-    return { left: camera.x - viewW / 2, top: camera.y - viewH / 2, viewW, viewH };
-  }
-
-  /** Corner brackets round what the forks are lined up with. */
-  function brackets(r: Rect, grow: number, colour: string, alpha: number) {
-    const x = r.x - grow;
-    const y = r.y - grow;
-    const w = r.w + grow * 2;
-    const h = r.h + grow * 2;
-    const c = 12;
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(x, y + c);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x + c, y);
-    ctx.moveTo(x + w - c, y);
-    ctx.lineTo(x + w, y);
-    ctx.lineTo(x + w, y + c);
-    ctx.moveTo(x + w, y + h - c);
-    ctx.lineTo(x + w, y + h);
-    ctx.lineTo(x + w - c, y + h);
-    ctx.moveTo(x + c, y + h);
-    ctx.lineTo(x, y + h);
-    ctx.lineTo(x, y + h - c);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  const targetRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
-  function rectOfTarget(): Rect | null {
-    const at = session.op?.target ?? session.target;
-    if (!at) return null;
-    if (at.bay) return at.bay.rect;
-    const long = at.load?.kind === "pipe";
-    targetRect.w = long ? 32 : 44;
-    targetRect.h = long ? 124 : 44;
-    targetRect.x = at.stop.at.x - targetRect.w / 2;
-    targetRect.y = at.stop.at.y - targetRect.h / 2;
-    return targetRect;
-  }
-
-  function draw(now: number, dt: number, between: number, look: { braking: boolean }) {
+  function draw(now: number, dt: number, between: number) {
     keepPace(dt);
     if (!layer) return;
     if (painted !== session.bins) repaintChanged();
-    const { truck, last, op, carrying } = session;
+    const { truck, last, carrying, inside } = session;
     const quiet = still();
-    const view = moveCamera(dt);
-    shake = Math.max(0, shake - dt * 5);
-    const jolt = quiet ? 0 : shake * shake * 4;
-    const ox = view.left + Math.sin(now * 0.09) * jolt;
-    const oy = view.top + Math.cos(now * 0.11) * jolt;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#59636f";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(layer, Math.round((-WALL - ox) * scale), Math.round((-WALL - oy) * scale));
-    ctx.setTransform(scale, 0, 0, scale, Math.round(-ox * scale), Math.round(-oy * scale));
+    ctx.drawImage(layer, 0, 0);
+    place(ctx);
 
     // Between two steps of the truck, so any frame rate is smooth.
     const x = last.x + (truck.x - last.x) * between;
     const y = last.y + (truck.y - last.y) * between;
     const h = last.h + wrap(truck.h - last.h) * between;
-    const reversing = truck.v < -6;
+    const reversing = truck.v < -4;
 
+    // Empty forks slide under whatever stands on the floor.
+    const under = !carrying && !inside;
+    if (under) {
+      ctx.save();
+      ctx.globalAlpha = session.shown;
+      ctx.translate(x, y);
+      ctx.rotate(h);
+      drawForks(ctx, truck.tilt, scale);
+      ctx.restore();
+    }
     // Floor goods and deliveries waiting on their pads.
     for (const bay of session.warehouse.bays) {
       const goods = bay.levels === 1 ? session.bins.get(bay.code) : undefined;
       if (goods) standing(goods, bay.at, bay.h, null, bay.zone === "quality");
     }
-    const lifting = op?.kind === "pick" && op.phase === "work" ? op.work : 0;
+    const taking = session.doing?.load;
     for (const pad of session.waiting)
-      standing(pad.load, pad.at, pad.h, pad.load.id, pad.load.hold !== null, op?.load === pad.load.id ? lifting : 0);
+      standing(
+        pad.load,
+        pad.at,
+        pad.h,
+        pad.load.id,
+        pad.load.hold !== null,
+        pad.load.id === taking ? session.lifting : 0,
+      );
 
+    ctx.globalAlpha = session.shown;
     // The spot light trucks throw on the floor behind them when they back up.
-    if (reversing) {
-      ctx.globalAlpha = 0.5;
+    beam += ((reversing ? 1 : 0) - beam) * (1 - Math.exp(-dt * 12));
+    if (beam > 0.02) {
+      ctx.globalAlpha = 0.5 * beam * session.shown;
       ctx.fillStyle = "#3f8cff";
       ctx.beginPath();
       ctx.ellipse(x - Math.cos(h) * 118, y - Math.sin(h) * 118, 10, 7, h, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = session.shown;
     }
 
-    const aim = rectOfTarget();
-    const close = session.op ? 0 : session.target?.ready ? 1 : session.target ? 0.35 : 0;
-    ready += (close - ready) * (1 - Math.exp(-dt * 14));
-    const inRack = op && op.target.bay && op.target.bay.levels > 1 ? op.target.bay : null;
-    const level = inRack && op?.bin ? Number(op.bin.slice(-1)) : 0;
-    if (inRack) cellBelow(ctx, inRack, session.bins, level, scale);
+    const level = inside?.level ?? 0;
+    if (inside) cellBelow(ctx, inside.bay, session.bins, level, scale);
 
     // The truck: shadow, forks, load, body.
-    const loadUp = truck.mast + (op?.phase === "work" && op.kind === "place" ? -op.work * 0.12 : 0);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(h);
-    if (!inRack && carrying) {
+    if (!inside && carrying) {
       const long = carrying.kind === "pipe";
       castShadow(
         ctx,
         h,
-        5 + loadUp * 9,
+        4 + truck.mast * 9,
         FORK_REACH - (long ? 16 : 22),
         long ? -62 : -22,
         long ? 32 : 44,
         long ? 124 : 44,
       );
     }
-    castShadow(ctx, h, 6, -54, -17, 72, 34);
-    drawForks(ctx);
+    castShadow(ctx, h, 7, -62, -18, 78, 36);
+    if (!under) drawForks(ctx, truck.tilt, scale);
     if (carrying) {
       ctx.save();
-      ctx.translate(FORK_REACH + (quiet ? 0 : truck.lean * 0.5), quiet ? 0 : truck.roll * 0.6);
+      // Tilted back, the load leans on the guard; braking and bends push it a little, on a spring.
+      ctx.translate(FORK_REACH - truck.tilt * 1.6 + (quiet ? 0 : truck.lean * 0.5), quiet ? 0 : truck.roll * 0.6);
       if (!quiet) ctx.rotate(truck.roll * 0.009);
-      const up = 1 + loadUp * 0.03;
+      const up = 1 + truck.mast * 0.03;
       ctx.scale(up, up);
       drawGoods(ctx, carrying, scale);
       ctx.restore();
     }
     ctx.restore();
-    if (inRack) cellAbove(ctx, inRack, session.bins, level, scale);
+    if (inside) cellAbove(ctx, inside.bay, session.bins, level, scale);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(h);
-    const glance = reversing ? Math.PI * 0.82 * (truck.steer > 0 ? -1 : 1) : truck.steer * 0.5;
+    if (reversing && Math.abs(truck.steer) > 0.05) side = truck.steer > 0 ? -1 : 1;
+    const glance = reversing ? Math.PI * 0.82 * side : truck.steer * 0.55;
     gaze += (glance - gaze) * (1 - Math.exp(-dt * 9));
-    drawTruck(ctx, truck, { t: now / 1000, still: quiet, reversing, braking: look.braking, gaze } satisfies TruckLook);
+    drawTruck(ctx, truck, {
+      t: now / 1000,
+      still: quiet,
+      reversing,
+      braking: truck.braking,
+      gaze,
+      scale,
+    } satisfies TruckLook);
     if (carrying) {
       ctx.translate(FORK_REACH, 0);
-      ctx.rotate(-h);
-      drawTag(ctx, carrying.hold ? "HOLD" : carrying.id, carrying.hold !== null);
+      ctx.rotate(-h + (turned ? UPRIGHT : 0));
+      drawTag(ctx, carrying.hold ? "HOLD" : carrying.id, carrying.hold !== null, tagSize);
     }
     ctx.restore();
-
-    if (aim && ready > 0.02) {
-      const pulse = quiet || !session.target?.ready ? 0 : (Math.sin(now / 170) + 1) * 1.4;
-      brackets(aim, 5 + pulse, session.target?.ready ? "#17b26a" : "#ffffff", ready);
-    }
+    ctx.globalAlpha = 1;
     drawEffects(now, dt);
-    if (!whole) drawMap(view);
   }
 
   function standing(goods: RackRunGoods, at: Point, h: number, tag: string | null, hold: boolean, up = 0) {
@@ -600,8 +599,8 @@ export function createScene(
     ctx.fillRect((long ? -16 : -22) + 3 + up * 2, (long ? -62 : -22) + 4 + up * 2, long ? 32 : 44, long ? 124 : 44);
     ctx.rotate(h);
     drawGoods(ctx, goods, scale);
-    ctx.rotate(-h);
-    if (tag || hold) drawTag(ctx, hold ? "HOLD" : tag!, hold);
+    ctx.rotate(-h + (turned ? UPRIGHT : 0));
+    if (tag || hold) drawTag(ctx, hold ? "HOLD" : tag!, hold, tagSize);
     ctx.restore();
   }
 
@@ -638,62 +637,28 @@ export function createScene(
       ctx.beginPath();
       ctx.arc(ring.x, y, 17 * pop, 0, Math.PI * 2);
       ctx.fill();
+      ctx.save();
+      ctx.translate(ring.x, y);
+      if (turned) ctx.rotate(UPRIGHT);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 4;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
       if (ring.mark === "ok") {
-        ctx.moveTo(ring.x - 7 * pop, y + pop);
-        ctx.lineTo(ring.x - 2 * pop, y + 6 * pop);
-        ctx.lineTo(ring.x + 7 * pop, y - 6 * pop);
+        ctx.moveTo(-7 * pop, pop);
+        ctx.lineTo(-2 * pop, 6 * pop);
+        ctx.lineTo(7 * pop, -6 * pop);
       } else {
-        ctx.moveTo(ring.x - 5.5 * pop, y - 5.5 * pop);
-        ctx.lineTo(ring.x + 5.5 * pop, y + 5.5 * pop);
-        ctx.moveTo(ring.x + 5.5 * pop, y - 5.5 * pop);
-        ctx.lineTo(ring.x - 5.5 * pop, y + 5.5 * pop);
+        ctx.moveTo(-5.5 * pop, -5.5 * pop);
+        ctx.lineTo(5.5 * pop, 5.5 * pop);
+        ctx.moveTo(5.5 * pop, -5.5 * pop);
+        ctx.lineTo(-5.5 * pop, 5.5 * pop);
       }
       ctx.stroke();
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
-  }
-
-  /** The whole floor in small, beside the view, when the view only shows part of it. */
-  function drawMap(view: { left: number; top: number; viewW: number; viewH: number }) {
-    const k = map.width / (FLOOR_W + 60);
-    mapCtx.setTransform(k, 0, 0, k, 30 * k, 30 * k);
-    mapCtx.fillStyle = "#1c232b";
-    mapCtx.fillRect(-30, -30, FLOOR_W + 60, FLOOR_H + 60);
-    for (const { rack, rect } of session.warehouse.racks) {
-      mapCtx.fillStyle = RACK_COLOURS[rack]!;
-      mapCtx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    }
-    for (const bay of session.warehouse.bays) {
-      if (bay.levels > 1) continue;
-      mapCtx.fillStyle = bay.zone === "out" ? "#4bb583" : "#e0604c";
-      mapCtx.fillRect(bay.rect.x, bay.rect.y, bay.rect.w - 6, bay.rect.h);
-    }
-    mapCtx.fillStyle = "#f5c518";
-    for (const pad of session.waiting) mapCtx.fillRect(pad.at.x - 28, pad.at.y - 28, 56, 56);
-    mapCtx.strokeStyle = "rgba(255,255,255,0.7)";
-    mapCtx.lineWidth = 10;
-    const x = Math.max(0, view.left);
-    const y = Math.max(0, view.top);
-    mapCtx.strokeRect(
-      x,
-      y,
-      Math.min(FLOOR_W, view.left + view.viewW) - x,
-      Math.min(FLOOR_H, view.top + view.viewH) - y,
-    );
-    const { truck } = session;
-    mapCtx.translate(truck.x, truck.y);
-    mapCtx.rotate(truck.h);
-    mapCtx.fillStyle = "#ffffff";
-    mapCtx.beginPath();
-    mapCtx.moveTo(48, 0);
-    mapCtx.lineTo(-34, 30);
-    mapCtx.lineTo(-34, -30);
-    mapCtx.fill();
   }
 
   function event(happened: SessionEvent, now: number) {
@@ -705,9 +670,8 @@ export function createScene(
         colour: happened.type === "right" ? "#12934f" : "#d13a2a",
         mark: happened.type === "right" ? "ok" : "no",
       });
-    if (happened.type === "knock") shake = Math.max(shake, 0.4 + happened.hard * 0.6);
-    if (still() || (happened.type !== "knock" && happened.type !== "set")) return;
-    const n = happened.type === "knock" ? 9 : 7;
+    if (still() || happened.type !== "set") return;
+    const n = 7;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + now;
       const speed = 40 + (i % 3) * 22;
@@ -723,6 +687,8 @@ export function createScene(
       });
     }
   }
+
+  if (!sheetReady()) void loadSheet().then(() => layer && repaint());
 
   return { resize, draw, event };
 }

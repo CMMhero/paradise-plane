@@ -114,6 +114,11 @@ app.conf.beat_schedule = {
         "task": "plane.bgtasks.chat_notification_task.kirim_pemberitahuan_pesan",
         "schedule": crontab(minute="*/5"),
     },
+    # Paradise: jaring pengaman untuk pesan yang tugas inbox-nya hilang (inbox_chat_task).
+    "inbox-obrolan": {
+        "task": "plane.bgtasks.inbox_chat_task.sapu_inbox_obrolan",
+        "schedule": crontab(minute="2-59/5"),
+    },
     "push-instance-metrics": {
         "task": "plane.license.bgtasks.telemetry_metrics.push_instance_metrics",
         "schedule": schedule(run_every=timedelta(minutes=METRICS_PUSH_INTERVAL_MINUTES)),

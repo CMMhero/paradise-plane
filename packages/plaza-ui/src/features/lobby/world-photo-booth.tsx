@@ -88,7 +88,6 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
         sub: p.sub,
         name: p.name,
         avatar: look?.avatar ?? lobby.me?.avatar,
-        initials: look?.initials ?? p.name.slice(0, 2).toUpperCase(),
         pose: p.pose,
         expression: p.expression,
       };
@@ -152,7 +151,7 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
       <div className="flex gap-1">
         {/* oxlint-disable-next-line react/forbid-component-props -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
         <Chip on={view.muted} onClick={() => store.setMuted(!view.muted)} title="Countdown and shutter sounds">
-          {view.muted ? "🔇 Muted" : "🔔 Sound"}
+          {view.muted ? "Muted" : "Sound"}
         </Chip>
         <Button variant="secondary" size="sm" onClick={() => setGallery(true)}>
           My photos
@@ -182,7 +181,7 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
             {refusalText(view.refusal)}
           </p>
         ) : null}
-        <Button onClick={() => store.open()}>📸 Start a photo</Button>
+        <Button onClick={() => store.open()}>Start a photo</Button>
         {galleryDialog}
       </div>
     );

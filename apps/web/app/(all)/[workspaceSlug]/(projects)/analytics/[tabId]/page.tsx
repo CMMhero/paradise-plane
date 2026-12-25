@@ -67,10 +67,12 @@ function AnalyticsPage({ params }: Route.ComponentProps) {
                 <div className={"flex h-full w-full flex-col"}>
                   <div
                     className={cn(
-                      "flex w-full items-center justify-between gap-4 overflow-hidden border-b border-subtle bg-surface-1 px-6 py-2"
+                      "flex w-full shrink-0 items-center justify-between gap-4 overflow-hidden border-b border-subtle bg-surface-1 px-6 py-2 max-md:flex-wrap max-md:gap-2 max-md:px-page-x"
                     )}
                   >
-                    <Tabs.List className={"flex h-7 w-fit overflow-x-auto"}>
+                    <Tabs.List
+                      className={"scrollbar-hide flex h-7 w-fit max-w-full overflow-x-auto max-md:justify-start"}
+                    >
                       {ANALYTICS_TABS.map((tab) => (
                         <Tabs.Trigger
                           key={tab.key}

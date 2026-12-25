@@ -34,9 +34,10 @@ export const levelParts = (level: LevelXp) =>
   [
     { key: "work", label: "Work", xp: level.work },
     { key: "achievements", label: "Achievements", xp: level.achievements },
-    { key: "games", label: "Games", xp: level.games },
+    { key: "games", label: level.games_paid ? `Games, half of ${level.games_paid}` : "Games", xp: level.games },
     // Only once a pack paid something: most people have none.
     ...(level.packs > 0 ? [{ key: "packs", label: "Packs", xp: level.packs } as const] : []),
+    ...(level.weekly > 0 ? [{ key: "weekly", label: "Weekly bonus", xp: level.weekly } as const] : []),
   ] as const;
 
 /** "120 XP to level 3", or "Top level". */
@@ -93,6 +94,10 @@ export function roleLine(f: XpFactors): string {
   return `${f.role === "rejecter" ? "Sent back" : "Approved"} after review: ${did.join(", ")}`;
 }
 
+/** What a decision on a small or unsized item pays: the minimum, so a percent of the weight explains nothing. */
+const paidMinimum = (f: XpFactors): boolean =>
+  (f.role === "approver" || f.role === "rejecter") && Math.round((f.weight * f.share_pct) / 100) < 1;
+
 /** Standard minutes as people say them: "15 min", "2 h", "1.5 h". */
 export const hoursText = (minutes: number): string =>
   minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 6) / 10} h`;
@@ -100,6 +105,10 @@ export const hoursText = (minutes: number): string =>
 /** "2 h × 1.5 × 10 = 30 weight", then every factor that changed the amount. */
 export function describeFactors(f: XpFactors): string {
   const weight = `${hoursText(f.minutes)} × ${f.difficulty_pct / 100} × 10 = ${f.weight} weight`;
+  if (paidMinimum(f)) {
+    const did = f.review ? roleLine(f) : f.role === "approver" ? "Approved" : "Sent back with a reason";
+    return `${did} · 1 XP`;
+  }
   if (f.role !== "worker") return `${roleLine(f)}${f.review ? " ·" : ":"} ${f.share_pct}% of ${f.weight} weight`;
   const days = `${f.days_late} ${f.days_late === 1 ? "day" : "days"} late`;
   const due = { on_time: "on time", late: days, recorded_late: "recorded later, not late", no_due_date: "" }[f.due];

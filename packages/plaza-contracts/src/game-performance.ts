@@ -1,5 +1,4 @@
 import { PART_ROUND_POINTS, PART_ROUNDS, type GameId } from "./games.ts";
-import { RACK_RUN_KNOCK_S } from "./rack-run.ts";
 import { GAME_LOSS_XP, GAME_WIN_XP_MAX } from "./xp.ts";
 
 /**
@@ -21,8 +20,21 @@ export const kataPipaPay = (guesses: number): GamePay => ({
   why: `Solved in ${guesses}`,
 });
 
-/** Spec Match, by tries (1 to 6): 6, 6, 5, 4, 3, 2. The last clue only shows after the second try. */
-export const specMatchPay = (tries: number): GamePay => ({ worth: byGuesses(tries), why: `Matched in ${tries}` });
+/** Spec Match, the most slips for 6, 5, 4 and 3 XP (2.48). More pay 2. */
+export const SPEC_SLIPS = [1, 3, 6, 9] as const;
+/**
+ * Slips as the stored score, on the scale of the tries (1 to 6) the game was scored in before: 2 is worth 6 XP and
+ * 6 is worth 2. So perfect games, badges and stats read old and new plays the same way.
+ */
+export const specMatchScore = (slips: number): number => {
+  const step = SPEC_SLIPS.findIndex((most) => slips <= most);
+  return 2 + (step === -1 ? SPEC_SLIPS.length : step);
+};
+/** Spec Match, by its score; `slips` is null for a play from before 2.48. */
+export const specMatchPay = (score: number, slips: number | null = null): GamePay => ({
+  worth: byGuesses(score),
+  why: slips === null ? `Matched in ${score}` : slips === 0 ? "No slips" : plural(slips, "slip"),
+});
 
 /** Sambung Pipa, by turns over par: par 6, up to 2 over 5, up to 5 over 4, up to 10 over 3, else 2. */
 export const sambungPipaPay = (over: number): GamePay => ({
@@ -64,18 +76,16 @@ export const whatsThatPartPay = (points: number): GamePay => ({
   why: `${points} of ${PART_ROUNDS * PART_ROUND_POINTS} points`,
 });
 
-/** Rack Run, by mistakes, then seconds over par (a knock adds five): 0 pays 6 at par, else 5; 1 pays 4 or 3; 2 pays 2. */
-export const rackRunPay = (mistakes: number, seconds: number, knocks: number, par: number): GamePay => {
-  const quick = rackRunOver(seconds, knocks, par) === 0;
+/** Rack Run, by mistakes, then par (2.48): 0 pays 6 at par, else 5; 1 pays 5 or 4; 2 pays 4 or 3; 3 or more pay 2. */
+export const rackRunPay = (mistakes: number, seconds: number, par: number): GamePay => {
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return {
-    worth: mistakes >= 2 ? 2 : (mistakes === 0 ? 5 : 3) + (quick ? 1 : 0),
-    why: `${mistakes === 0 ? "No mistakes" : plural(mistakes, "mistake")}${knocks ? `, ${plural(knocks, "knock")}` : ""} in ${clock}`,
+    worth: mistakes >= 3 ? 2 : 5 - mistakes + (rackRunOver(seconds, par) === 0 ? 1 : 0),
+    why: `${mistakes === 0 ? "No mistakes" : plural(mistakes, "mistake")} in ${clock}`,
   };
 };
-/** Seconds over par, knocks included. */
-export const rackRunOver = (seconds: number, knocks: number, par: number) =>
-  Math.max(0, seconds + knocks * RACK_RUN_KNOCK_S - par);
+/** Seconds over par. */
+export const rackRunOver = (seconds: number, par: number) => Math.max(0, seconds - par);
 
 export const LOSS_PAY: GamePay = { worth: GAME_LOSS_XP, why: "Finished without a win" };
 
@@ -100,10 +110,10 @@ export const GAME_PAY_RULE: Record<GameId, string> = {
   "kata-pipa": "6 XP in two guesses or fewer, one less per extra guess, 2 XP on the sixth.",
   "sambung-pipa": "6 XP at par, 5 up to 2 turns over, 4 up to 5, 3 up to 10, then 2.",
   "group-up": "6 XP with no mistakes, 5 with one, 4 with two, 2 or 3 with three.",
-  "spec-match": "6 XP in two tries or fewer, one less per extra try, 2 XP on the sixth.",
+  "spec-match": `6 XP with ${SPEC_SLIPS[0]} slip at most, 5 up to ${SPEC_SLIPS[1]}, 4 up to ${SPEC_SLIPS[2]}, 3 up to ${SPEC_SLIPS[3]}, then 2. Opening the lookup card is one slip, a bonus round without a mistake takes one back.`,
   "fitting-fit": `6 XP with no mistakes in ${FITTING_FIT_QUICK_S} seconds, 5 if slower, 3 or 4 with one mistake, 2 with two.`,
   "rack-run":
-    "6 XP with no mistakes at or under par, 5 if slower, 3 or 4 with one mistake, 2 with two. A knock adds 5 seconds.",
+    "6 XP with no mistakes at or under par, one less for each of the first two mistakes and one less if slower, else 2.",
   "whats-that-part": "6 XP from 18 points of 20, one less for every 2 points, 2 XP at 10.",
   "pipe-sort": `6 XP with no mistakes in ${PIPE_SORT_QUICK_S} seconds, 5 if slower, 3 or 4 with one mistake, 2 with two.`,
 };

@@ -1,4 +1,4 @@
-import { LOBBY_ROOMS, type LobbyRoomId } from "@plaza/contracts";
+import { LOBBY_ROOMS } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import { createPanStore, createZoomStore } from "./camera";
@@ -53,7 +53,6 @@ async function render(overrides: Partial<HudProps> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const picked: LobbyRoomId[] = [];
   let toggled = 0;
   const zoom = createZoomStore(1, () => {});
 
@@ -72,12 +71,9 @@ async function render(overrides: Partial<HudProps> = {}) {
         fullscreen={{ on: false, toggle: () => (toggled += 1) }}
         rooms={{
           open,
-          onOpenChange: setOpen,
-          counts: { hallway: 3, lounge: 1 },
-          onPick: (next) => {
-            picked.push(next);
-            setOpen(false);
-          },
+          onToggle: () => setOpen(!open),
+          minimap: <i data-testid="minimap" />,
+          startFolded: false,
         }}
         toast={null}
         todayBlocks={null}
@@ -97,33 +93,38 @@ async function render(overrides: Partial<HudProps> = {}) {
     host,
     act,
     button,
-    picked,
     zoom,
     toggled: () => toggled,
     unmount: () => act(async () => root.unmount()),
   };
 }
 
-test("the room chip is a button that opens the room picker, with each room's occupancy", async () => {
-  const { act, button, picked, unmount } = await render();
-  const chip = button(/^Lobby, 3 of \d+ here\. Switch room$/)!;
-  expect(chip).toBeDefined();
-  expect(chip.getAttribute("aria-keyshortcuts")).toBe("R");
-  expect(chip.getAttribute("aria-expanded")).toBe("false");
-  await act(async () => chip.click());
-  expect(chip.getAttribute("aria-expanded")).toBe("true");
+test("one control: the room's name opens the rooms and the map, the minimap folds in under it", async () => {
+  const { act, button, unmount } = await render();
+  const control = button(/^Lobby, 3 of \d+ here\. Rooms and map$/)!;
+  expect(control.getAttribute("aria-keyshortcuts")).toBe("M R");
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => control.click());
+  expect(control.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => control.click());
 
-  const rows = [...document.querySelectorAll('section[aria-label="Rooms"] li button')];
-  expect(rows).toHaveLength(LOBBY_ROOMS.length);
-  const here = rows.find((row) => row.getAttribute("aria-current") === "location")!;
-  expect(here.textContent).toContain("You're here");
-  expect(here.hasAttribute("disabled")).toBe(true);
-  const lounge = rows.find((row) => row.textContent?.includes("Lounge"))!;
-  expect(lounge.textContent).toMatch(/1\/\d+/);
+  expect(document.querySelector("[data-testid=minimap]")).not.toBeNull();
+  await act(async () => button("Hide the minimap")!.click());
+  expect(document.querySelector("[data-testid=minimap]")).toBeNull();
+  await unmount();
+  // This browser remembers it.
+  const again = await render();
+  expect(document.querySelector("[data-testid=minimap]")).toBeNull();
+  await again.act(async () => again.button("Show the minimap")!.click());
+  expect(document.querySelector("[data-testid=minimap]")).not.toBeNull();
+  await again.unmount();
+});
 
-  await act(async () => (lounge as unknown as HTMLButtonElement).click());
-  expect(picked).toEqual(["lounge"]);
-  expect(chip.getAttribute("aria-expanded")).toBe("false");
+test("without a minimap to show there is nothing to fold", async () => {
+  const { button, unmount } = await render({
+    rooms: { open: true, onToggle: () => {}, minimap: null, startFolded: false },
+  });
+  expect(button(/the minimap$/)).toBeUndefined();
   await unmount();
 });
 

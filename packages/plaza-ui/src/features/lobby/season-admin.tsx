@@ -8,7 +8,7 @@ export function SeasonAdminPanel() {
   const settings = useSeasonSettings(true);
   const save = useSaveSeasonMode();
   const data = settings.data;
-  const calendar = data?.calendar ? `${data.calendar.emoji} ${data.calendar.name}` : "nothing";
+  const calendar = data?.calendar ? data.calendar.name : "nothing";
 
   return (
     <section aria-labelledby="season-heading" className="flex flex-col gap-3 pt-4">
@@ -36,7 +36,7 @@ export function SeasonAdminPanel() {
                 <SelectItem value="off">Off</SelectItem>
                 {SEASON_IDS.map((id) => (
                   <SelectItem key={id} value={id}>
-                    {SEASONS[id].emoji} {SEASONS[id].name}
+                    {SEASONS[id].name}
                   </SelectItem>
                 ))}
               </SelectContent>

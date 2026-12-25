@@ -283,6 +283,11 @@
   font-size: 14px;
   font-weight: 600;
 }
+.wr-chip > svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
 .wr-chip > i {
   width: 10px;
   height: 10px;

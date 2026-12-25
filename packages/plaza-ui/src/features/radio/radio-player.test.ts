@@ -772,3 +772,116 @@ describe("pause", () => {
     expect(isJoinedState({ ...base, status: "paused" })).toBe(false);
   });
 });
+
+describe("several tabs", () => {
+  /** Tabs of one browser: a shared storage and one turn for the sound. */
+  function browser() {
+    const storage = new MemoryStorage();
+    let owner: { lost: () => void } | null = null;
+    const takeTurn = (steal: boolean, answer: (got: boolean) => void, lost: () => void) => {
+      const me = { lost };
+      let released = false;
+      queueMicrotask(() => {
+        if (released) return;
+        if (owner && !steal) return answer(false);
+        const was = owner;
+        owner = me;
+        was?.lost();
+        answer(true);
+      });
+      return () => {
+        released = true;
+        if (owner === me) owner = null;
+      };
+    };
+    const tab = (playError: Error | null = null) => {
+      const audio = new FakeAudio();
+      audio.playError = playError;
+      let gesture: (() => void) | null = null;
+      let hide = () => {};
+      const player = createRadioPlayer({
+        createAudio: () => audio,
+        fetchGrant: async () => ({ url: "/stream?token=a", expires_at: future() }),
+        storage: () => storage,
+        setTimer: (run, ms) => setTimeout(run, ms),
+        clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+        onGesture: (run) => {
+          gesture = run;
+          return () => void (gesture = null);
+        },
+        onPageHide: (run) => void (hide = run),
+        takeTurn,
+      });
+      return { audio, player, click: () => gesture?.(), hide: () => hide() };
+    };
+    return { storage, tab };
+  }
+  const blocked = () => Object.assign(new Error("no"), { name: "NotAllowedError" });
+
+  test("a new tab does not join a room another tab plays", async () => {
+    const { tab, storage } = browser();
+    const [a, b] = [tab(), tab()];
+    a.player.use("ana");
+    a.player.play("main");
+    await settle();
+    b.player.use("ana");
+    await settle();
+    expect(b.audio.play).not.toHaveBeenCalled();
+    expect(b.player.snapshot()).toMatchObject({ status: "paused", station: "main", note: "other_tab", held: false });
+    expect(a.audio.src).not.toBe("");
+    b.hide();
+    expect(parseLastListen(storage.getItem(lastListenKey("ana")), Date.now())).not.toHaveProperty("paused");
+  });
+
+  test("playing in one tab moves the sound there, and back again", async () => {
+    const { tab } = browser();
+    const [a, b] = [tab(), tab()];
+    a.player.use("ana");
+    a.player.play("main");
+    await settle();
+    b.player.use("ana");
+    await settle();
+    b.player.toggle();
+    await settle();
+    expect(b.audio.src).not.toBe("");
+    expect(a.audio.src).toBe("");
+    expect(a.player.snapshot()).toMatchObject({ status: "paused", note: "other_tab" });
+    a.player.resume();
+    await settle();
+    expect(a.audio.src).not.toBe("");
+    expect(a.player.snapshot().note).toBeNull();
+    expect(b.player.snapshot()).toMatchObject({ status: "paused", note: "other_tab" });
+  });
+
+  test("a paused, left or closed tab lets a new one play", async () => {
+    const { tab, storage } = browser();
+    const [a, b] = [tab(), tab()];
+    a.player.use("ana");
+    a.player.play("main");
+    await settle();
+    a.player.stop();
+    storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: Date.now() }));
+    b.player.use("ana");
+    await settle();
+    expect(b.audio.play).toHaveBeenCalled();
+  });
+
+  test("tabs restored together: only the first one clicked plays, a click in the other changes nothing", async () => {
+    const { tab, storage } = browser();
+    storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: Date.now() }));
+    const [a, b] = [tab(blocked()), tab(blocked())];
+    a.player.use("ana");
+    await settle();
+    b.player.use("ana");
+    await settle();
+    expect([a.player.snapshot().resume, b.player.snapshot().resume]).toEqual(["main", "main"]);
+    a.audio.playError = b.audio.playError = null;
+    a.click();
+    await settle();
+    b.click();
+    await settle();
+    expect(a.audio.src).not.toBe("");
+    expect(b.audio.src).toBe("");
+    expect(b.player.snapshot().note).toBe("other_tab");
+  });
+});

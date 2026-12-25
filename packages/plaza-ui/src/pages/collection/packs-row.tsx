@@ -1,4 +1,4 @@
-import { ACTIVE_CARDS, type CollectionMe } from "@plaza/contracts";
+import { ACTIVE_CARDS, ITEM_PACK_KINDS, ITEM_PACK_SPECS, type CollectionMe } from "@plaza/contracts";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -50,7 +50,8 @@ export function PacksWaitingCard({ packsByKind }: { packsByKind?: CollectionMe["
           <p className="truncate text-13">Claim the daily pack or level up to get more.</p>
         )}
         <p className="truncate text-12 text-secondary">
-          Paradise TCG, {ACTIVE_CARDS.length} cards. Every level-up drops a pack of five.
+          Paradise TCG, {ACTIVE_CARDS.length} cards. Every level-up brings packs, better ones at each 5th and 10th
+          level.
         </p>
       </div>
       {waiting > 0 && (
@@ -67,6 +68,10 @@ export function ItemPacksCard() {
   const { href } = usePlazaLocation();
   const packs = useItemPacks();
   const waiting = packs.data?.packs.length ?? 0;
+  const kinds = ITEM_PACK_KINDS.flatMap((kind) => {
+    const count = packs.data?.packs.filter((pack) => pack.kind === kind).length ?? 0;
+    return count > 0 ? [`${ITEM_PACK_SPECS[kind].name} x${count}`] : [];
+  });
   return (
     <Card className="cb-item-packs flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="item-packs-card">
       <div className="flex shrink-0 gap-1">
@@ -76,8 +81,10 @@ export function ItemPacksCard() {
       </div>
       <div className="flex min-w-40 flex-1 flex-col gap-0.5">
         <h2 className="truncate text-14 font-semibold">Item packs{waiting > 0 ? `: ${waiting} waiting` : ""}</h2>
-        <p className="truncate text-13">
-          {packs.data ? `${packs.data.coins.balance} coins` : "Coins from work and games"} · Wardrobe, Gadget and Style
+        <p className="truncate text-13" data-testid="item-pack-kinds">
+          {kinds.length > 0
+            ? kinds.join(" · ")
+            : `${packs.data ? `${packs.data.coins.balance} coins` : "Coins from work and games"} · Wardrobe, Gadget and Style`}
         </p>
         <p className="truncate text-12 text-secondary">Open packs, or buy the look, gadget or style you want.</p>
       </div>
@@ -93,7 +100,7 @@ export function ItemPacksCard() {
 /** The hub's packs row, over every bookmark: the daily pack and the packs waiting, side by side (stacked on a phone). */
 export function PacksRow({ packsByKind }: { packsByKind?: CollectionMe["cards"]["packs_by_kind"] }) {
   return (
-    <section className="cb-packs" aria-label="Packs" data-testid="packs-row">
+    <section className="cb-packs tcg-nosel" aria-label="Packs" data-testid="packs-row">
       <DailyPackCard />
       <PacksWaitingCard packsByKind={packsByKind} />
       <ItemPacksCard />

@@ -49,7 +49,7 @@ export const NotificationsSidebarRoot = observer(function NotificationsSidebarRo
       <div className="relative flex h-full w-full flex-col">
         {/* items-center + gap: tombol buka sidebar (ExtendedAppHeader) dulu menempel
             di atas karena Row tidak memusatkan isinya. Sama dengan AppHeader. */}
-        <Row className="flex h-header flex-shrink-0 items-center gap-2 border-b border-subtle">
+        <Row className="flex h-header flex-shrink-0 items-center gap-2 border-b border-subtle max-md:h-auto max-md:min-h-(--height-header) max-md:py-1">
           <ExtendedAppHeader header={<NotificationSidebarHeader workspaceSlug={workspaceSlug.toString()} />} />
         </Row>
 

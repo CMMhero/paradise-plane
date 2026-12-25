@@ -12,7 +12,7 @@ describe("chip strip", () => {
     expect(stripEdges(299.6, 300, 600).end).toBe(false);
   });
 
-  test("the active chip is centred, clamped to the row's ends", () => {
+  test("the active chip is centered, clamped to the row's ends", () => {
     expect(centredScroll(400, 80, 300, 900)).toBe(290);
     expect(centredScroll(10, 80, 300, 900)).toBe(0);
     expect(centredScroll(850, 50, 300, 900)).toBe(600);

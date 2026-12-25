@@ -41,6 +41,8 @@ JALUR_DASAR = "/api/collection/admin"
 BATAS_BACA_DETIK = 5
 BATAS_KIRIM_DETIK = 30
 JENIS_PAKET = ("mini", "standard", "premium", "deluxe", "elite", "god")
+# Paket item (sejak 2.48) hanya bisa dihadiahkan, bukan jadi paket harian, dan tidak punya kategori.
+JENIS_PAKET_ITEM = ("wardrobe", "gadget", "style")
 MAKS_PANJANG_KATEGORI = 64
 POLA_KATEGORI = re.compile(r"[a-z0-9_-]+")
 LEVEL = (
@@ -230,8 +232,10 @@ def _badan_hadiah(data) -> dict:
     except ValueError:
         raise ValueError("The gift ID must be a UUID.")
     jenis = data.get("kind")
-    if jenis not in JENIS_PAKET:
-        raise ValueError("Unknown pack size.")
+    if jenis not in JENIS_PAKET + JENIS_PAKET_ITEM:
+        raise ValueError("Unknown pack.")
+    if jenis in JENIS_PAKET_ITEM and data.get("category") is not None:
+        raise ValueError("An item pack has no category.")
     jumlah = data.get("count")
     if isinstance(jumlah, bool) or not isinstance(jumlah, int) or not 1 <= jumlah <= MAKS_JUMLAH:
         raise ValueError(f"Packs per member must be a whole number from 1 to {MAKS_JUMLAH}.")

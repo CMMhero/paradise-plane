@@ -1,4 +1,4 @@
-import type { LobbyFloorId, LobbyRoomId } from "@plaza/contracts";
+import type { LobbyFloorId } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 
@@ -67,22 +67,11 @@ test("the lift panel lists all four floors top first, your own floor lit and dis
   const here = buttons[1]!;
   expect(here.disabled).toBe(true);
   expect(here.getAttribute("aria-current")).toBe("location");
-  expect(here.textContent).toContain("Cafe");
   expect(here.textContent).toContain("Pantry");
-  expect(buttons[0]!.textContent).toContain("3 up there");
+  expect(buttons[0]!.textContent).toContain("Cafe");
+  expect(buttons[0]!.textContent).toContain("3 there");
   await view.click(buttons[0]!);
   await view.click(buttons[3]!);
   expect(picked).toEqual(["l3", "ground"]);
-  await view.unmount();
-});
-
-test("the room picker groups the sixteen rooms by floor, your floor first, then bottom up", async () => {
-  const { RoomPicker } = await import("./room-picker");
-  const picked: LobbyRoomId[] = [];
-  const view = await mount(() => <RoomPicker current="library" counts={{}} onPick={(room) => picked.push(room)} />);
-  const headings = [...view.host.querySelectorAll("h2")].map((h) => h.textContent);
-  expect(headings).toEqual(["Level 1 · this floor", "Ground floor", "Level 2", "Level 3"]);
-  const groups = [...view.host.querySelectorAll("ul")].map((list) => list.querySelectorAll("li").length);
-  expect(groups).toEqual([5, 4, 3, 4]);
   await view.unmount();
 });

@@ -216,7 +216,7 @@ function PlazaTab() {
       )}
       {status === "ok" && alarms.length > 0 && (
         <p className="rounded-md bg-danger-primary/15 px-2 py-1.5 text-13 font-medium text-danger-primary" role="alert">
-          🚨 {alarms.map((a) => METRIC_NAME[a]).join(", ")} over the alarm line.
+          {alarms.map((a) => METRIC_NAME[a]).join(", ")} over the alarm line.
         </p>
       )}
       <PlazaStats stats={latest} history={history} unavailable={status === "unavailable"} />

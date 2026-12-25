@@ -183,7 +183,8 @@ export function lampCast(lamps: readonly Lamp[], x: number, y: number, ceiling: 
   sx /= sum;
   sy /= sum;
   // A soft limit, so far from every lamp a shadow stays short.
-  const soft = 1 / (1 + Math.hypot(sx, sy) / LEAN);
+  // It also grows from nothing as the first faint light arrives, so the edge of the lamps' reach is no line.
+  const soft = sum / (sum + 2e-3) / (1 + Math.hypot(sx, sy) / LEAN);
   out.x = sx * soft;
   out.y = sy * soft;
   out.strength = sum / (sum + 0.12);
@@ -202,6 +203,11 @@ const HEIGHTS: Readonly<Record<string, number>> = {
   filter: 74,
   facescan: 58,
   fingerprint: 0,
+  // Whole bays: their posts and cars throw their own.
+  evcharger: 0,
+  carwash: 0,
+  carlift: 0,
+  vacuum: 0,
   espresso: 18,
   coffee: 18,
   microwave: 16,
@@ -219,6 +225,7 @@ const HEIGHTS: Readonly<Record<string, number>> = {
   clock: 0,
   camera: 0,
   toggle: 0,
+  umbrella: 70,
   lift: 0,
   // By bind, where it stands out from its kind.
   "cctv-wall": 40,
@@ -255,16 +262,23 @@ const HEIGHTS: Readonly<Record<string, number>> = {
   wudhu: 34,
   // Flat on the floor, or drawn live over a big plan of floor: no block of shade.
   compactor: 0,
+  sink: 0,
+  stalldoor: 0,
+  urinal: 0,
+  bathduck: 0,
   minigolf: 0,
   rccar: 0,
   reception: 0,
+  cashier: 0,
+  gokiosk: 44,
+  "mascot-pipo": 0,
   yoga: 0,
 };
 
 /** Things on a pole: only the pole's foot is on the floor. */
-const POLES: ReadonlySet<string> = new Set(["feeder", "vane", "sanitizerstand", "punchbag", "pondfeed"]);
+const POLES: ReadonlySet<string> = new Set(["feeder", "vane", "sanitizerstand", "punchbag", "pondfeed", "gokiosk"]);
 export const onPole = (o: Pick<RoomObject, "kind" | "bind">): boolean =>
-  o.kind === "facescan" || (o.bind !== undefined && POLES.has(o.bind));
+  o.kind === "facescan" || o.kind === "umbrella" || (o.bind !== undefined && POLES.has(o.bind));
 
 const SEAT_HEIGHTS: Readonly<Record<Seat["kind"], number>> = {
   desk: 22,
@@ -275,6 +289,8 @@ const SEAT_HEIGHTS: Readonly<Record<Seat["kind"], number>> = {
   bed: 14,
   hammock: 16,
   podium: 34,
+  stall: 0,
+  urinal: 0,
 };
 
 /** How tall a thing with no height of its own stands: most of what is drawn of it is its front. */

@@ -24,6 +24,7 @@ const CoverEnum = z.enum(COVER_IDS);
 export type CoverId = z.infer<typeof CoverEnum>;
 
 export const CardsMe = z.object({
+  rules_since: z.string().nullish(),
   packs: z.array(
     z.object({
       id: z.string(),
@@ -90,6 +91,8 @@ export const OpenedPack = z.object({
 });
 export type OpenedPack = z.infer<typeof OpenedPack>;
 
+/** The toaster and the page ask within a moment of each other: one answer serves both. An invalidation still asks anew. */
+export const FRESH_MS = 10_000;
 export const CARDS_ME_KEY = ["cards", "me"] as const;
 
 export async function fetchCardsMe(): Promise<CardsMe> {
@@ -128,6 +131,7 @@ export function useCardsMe(options: { poll?: boolean } = {}) {
     queryKey: CARDS_ME_KEY,
     queryFn: fetchCardsMe,
     refetchInterval: options.poll === false ? false : 60_000,
+    staleTime: FRESH_MS,
     refetchOnWindowFocus: true,
   });
 }

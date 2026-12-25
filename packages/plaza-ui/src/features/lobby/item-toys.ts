@@ -82,82 +82,182 @@ const ball = (
 ) => stamp(ctx, key, paint, x, y, r * 2.4, rot, sx, sy);
 
 // ---------------------------------------------------------------------------------------------
-// Juggling: a true cascade. One throw a beat, hands taking turns; a throw of height h lands h beats
-// later, so with odd heights it crosses and with even ones it comes back to the same hand. Three
-// balls run on height 3; going up to four or five makes every throw that much higher, which leaves
-// a gap one beat long, and the new ball goes into it.
+// Juggling: a true cascade, three balls from the first press. Two wait in one hand and one in the
+// other; the hand with two throws first, then the hands take turns, one throw a beat. A throw of
+// height h lands h beats later, so odd heights cross to the other hand and even ones come back.
+// A press in time makes every throw a beat higher, which leaves one beat with nothing to catch:
+// the fourth ball, then the fifth, goes in there.
 // ---------------------------------------------------------------------------------------------
 
-const BEAT = 0.3;
+const BEAT = 0.4;
 /** How long a hand holds a ball between catching and throwing it. */
-const DWELL = 0.4;
-/** How high a throw of 3, 4 and 5 beats goes, in units. */
-const ARC = [0, 0, 0, 15, 25, 37] as const;
+const DWELL = 0.44;
+/** How high a throw of 3, 4 and 5 beats goes, in units: over the head, so the face stays clear. */
+const ARC = [0, 0, 0, 33, 42, 52] as const;
+const CASCADE = 3;
 const MAX_BALLS = 5;
-type JBall = { from: number; h: number; x: number; y: number; vx: number; vy: number; home: number };
-type Juggle = { balls: JBall[]; count: number; beat: number; dropped: number };
+/** Where a ball sits over the middle of the hand that holds it. */
+const PALM = 3.2;
+type Side = 0 | 1;
+type JBall = {
+  /** The beat it was thrown on and how many beats it flies; `h` 0 while it waits in a hand. */
+  from: number;
+  h: number;
+  /** The hand it waits in, or was caught by: 0 right, 1 left. */
+  side: Side;
+  /** In play or in a hand; the spares are not until their beat comes. */
+  out: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** How far the hand that threw it was from where the pattern has it, so it leaves the fingers themselves. */
+  ox: number;
+  oy: number;
+  /** 0 where it was .. 1 in the hand. */
+  home: number;
+  /** Two in one hand sit apart: -1 and 1, eased; 0 alone in the middle. */
+  apart: number;
+  /** Where it was turned to when it was last caught. */
+  turn: number;
+};
+type Juggle = { balls: JBall[]; beat: number; dropped: number };
 
-/** The hand on `side` (0 right, 1 left) at `t` seconds: scooping under with a ball, back over the top without. */
-function juggleHand(side: 0 | 1, t: number): [number, number] {
+const sideOf = (beat: number): Side => (beat % 2 === 0 ? 0 : 1);
+/** The balls a run of this level keeps up: three, then one more per press in time. */
+const ballsAt = (level: number): number => Math.min(MAX_BALLS, level + CASCADE - 1);
+
+/** The hand on `side` at `t` seconds: scooping under and in with a ball, out over the top without. It never skips. */
+export function juggleHand(side: Side, t: number): [number, number] {
   let p = t / (BEAT * 2) - side / 2;
   p -= Math.floor(p);
   const empty = 1 - DWELL / (BEAT * 2);
   const sign = side === 0 ? 1 : -1;
-  if (p < empty) {
-    const k = ramp(p, 0, empty);
-    return [sign * mix(5.4, 10.6, k), 0.4 - Math.sin(Math.PI * (p / empty)) * 1.1];
-  }
+  if (p < empty) return [sign * mix(5.4, 10.6, ramp(p, 0, empty)), 0.4 - Math.sin(Math.PI * (p / empty)) * 1.5];
   const k = (p - empty) / (1 - empty);
-  return [sign * mix(10.6, 5.4, k * k * (3 - 2 * k)), 0.4 + Math.sin(Math.PI * k) * 3.4 - ramp(k, 0.7, 1) * 0.6];
+  return [sign * mix(10.6, 5.4, ramp(k, 0, 1)), 0.4 + Math.sin(Math.PI * k) * 3.6];
+}
+
+/** Two balls in the left hand and one in the right, the spares away. */
+function pocket(balls: JBall[]) {
+  for (let i = 0; i < MAX_BALLS; i++) {
+    const b = balls[i]!;
+    b.h = 0;
+    b.out = i < CASCADE;
+    b.side = i === 1 ? 0 : 1;
+    b.apart = i === 1 ? 0 : i === 0 ? 1 : -1;
+  }
+}
+/** The next beat with nothing to catch: where a waiting ball is thrown. */
+function gapAfter(s: Juggle): number {
+  let beat = s.beat + 1;
+  while (s.balls.some((b) => b.h > 0 && b.from + b.h === beat)) beat++;
+  return beat;
+}
+/** The ball a gap at `beat` takes: one waiting in that hand, else any waiting one, else a spare. */
+const waiting = (s: Juggle, beat: number): JBall | undefined =>
+  s.balls.find((b) => b.out && b.h === 0 && b.side === sideOf(beat)) ??
+  s.balls.find((b) => b.out && b.h === 0) ??
+  s.balls.find((b) => !b.out);
+const flightTurn = (b: JBall): number => (b.side === 0 ? 1 : -1) * b.h * 0.9;
+
+/** Puts every ball where the hands, as just drawn, throw, hold and catch it. */
+function placeBalls(rig: Rig, s: Juggle) {
+  if (s.dropped > 0) return;
+  const next = rig.playing ? gapAfter(s) : 0;
+  const nextBall = next > 0 ? waiting(s, next) : undefined;
+  const inHand = [0, 0];
+  for (const b of s.balls) {
+    const hand = b.side === 0 ? rig.R : rig.L;
+    const t = rig.time - b.from * BEAT;
+    const air = b.h * BEAT - DWELL;
+    if (!rig.reduced && b.h > 0 && t < air) {
+      const u = Math.max(0, t / air);
+      const a = juggleHand(sideOf(b.from), b.from * BEAT);
+      const c = juggleHand(b.side, (b.from + b.h) * BEAT - DWELL);
+      const at = juggleHand(b.side, rig.time);
+      b.x = rig.px(mix(a[0], c[0], u)) + mix(b.ox, hand.x - rig.px(at[0]), u);
+      b.y = mix(a[1], c[1], u) - PALM + mix(b.oy, hand.y - at[1], u) - 4 * ARC[Math.min(MAX_BALLS, b.h)]! * u * (1 - u);
+      b.home = 0;
+      b.apart = 0;
+      continue;
+    }
+    if (!b.out) continue;
+    // Caught, or still waiting. Two in one hand sit side by side; the one about to go rolls to the middle.
+    let hx = hand.x;
+    let hy = hand.y - PALM;
+    if (b.h === 0) {
+      const n = inHand[b.side]!++;
+      const pair = s.balls.some((o) => o !== b && o.out && o.h === 0 && o.side === b.side);
+      const going = b === nextBall && rig.time > (next - 1) * BEAT;
+      const spot = !pair || going ? 0 : n === 0 ? 1 : -1;
+      b.apart += (spot - b.apart) * Math.min(1, rig.dt * 12);
+      hx += 1.9 * b.apart * rig.dir;
+      hy -= Math.max(0, -b.apart);
+      const m = ramp(b.home, 0, 1);
+      if (b.home < 1) {
+        hx = mix(b.x, hx, m);
+        hy = mix(b.y, hy, m);
+      }
+    }
+    b.x = hx;
+    b.y = hy;
+  }
 }
 
 const juggle = toy<Juggle>({
   ms: 5_600,
   still: false,
-  make: () => ({
-    balls: Array.from({ length: MAX_BALLS }, () => ({ from: -99, h: 0, x: 0, y: 0, vx: 0, vy: 0, home: 1 })),
-    count: 0,
-    beat: 0,
-    dropped: 0,
-  }),
+  make: () => {
+    const balls = Array.from({ length: MAX_BALLS }, (): JBall => {
+      return { from: 0, h: 0, side: 0, out: false, x: 0, y: 0, vx: 0, vy: 0, ox: 0, oy: 0, home: 1, apart: 0, turn: 0 };
+    });
+    pocket(balls);
+    return { balls, beat: 0, dropped: 0 };
+  },
   due: (rig, _, now) => rig.since > 0.45 && offBeat((now - rig.start) / 1000, BEAT * 2) < 0.12,
   next: (rig, s, now) => {
     const { combo } = rig;
     if (s.dropped > 0) return { step: 1, level: 1, grade: 1 };
     // In time is as a ball leaves the right hand: the knees dip on it.
     const good = offBeat((now - rig.start) / 1000, BEAT * 2) < 0.34;
-    if (good) return { step: combo.step + 1, level: Math.min(MAX_BALLS, combo.level + 1), grade: 1 };
+    if (good) return { step: combo.step + 1, level: Math.min(MAX_BALLS - CASCADE + 1, combo.level + 1), grade: 1 };
     return { step: combo.step + 1, level: combo.level, grade: combo.grade === 0 ? 9 : 0 };
   },
   onPress: (rig, s) => {
     const { step, level, grade } = rig.combo;
     if (step === 1) {
-      s.count = 0;
-      s.beat = 0;
+      // Whatever is still up comes to the hands first.
+      const loose = s.dropped > 0 || s.balls.some((b) => b.h > 0);
+      if (loose) {
+        pocket(s.balls);
+        for (const b of s.balls) b.home = 0;
+      }
       s.dropped = 0;
-      for (const b of s.balls) b.from = -99;
-      return say(rig, "🤹 Here we go", 0.1, 900);
+      // The hand with two starts.
+      s.beat = s.balls.filter((b) => b.out && b.side === 1).length >= 2 ? 0 : 1;
+      return say(rig, "Here we go", 0.1, 900);
     }
     if (grade === 9) {
       // Twice off the beat: they all come down.
       s.dropped = 1.7;
-      for (let i = 0; i < s.count; i++) {
+      for (let i = 0; i < MAX_BALLS; i++) {
         const b = s.balls[i]!;
         b.vx = (chance(`${rig.press!.key}${i}`) - 0.5) * 60;
         b.vy = -10 - i * 6;
       }
-      return say(rig, "🤹 Whoops!", 0, 1_300);
+      return say(rig, "Whoops!", 0, 1_300);
     }
-    if (grade === 0) return say(rig, "🤹 Off the beat...", 0, 900);
-    say(rig, step > MAX_BALLS ? `🤹 x${step}` : `🤹 ${level} balls!`, 0, 900);
-    tone(rig.loud, noteOf(level + 2), 0.18, { type: "triangle", vol: 0.06 });
+    if (grade === 0) return say(rig, "Off the beat...", 0, 900);
+    say(rig, step > MAX_BALLS - CASCADE + 1 ? `x${step}` : `${ballsAt(level)} balls!`, 0, 900);
+    tone(rig.loud, noteOf(level + 4), 0.18, { type: "triangle", vol: 0.06 });
   },
   step: (rig, s) => {
     if (rig.reduced) return;
     if (s.dropped > 0) {
       s.dropped -= rig.dt;
-      for (let i = 0; i < s.count; i++) {
-        const b = s.balls[i]!;
+      for (const b of s.balls) {
+        if (!b.out) continue;
         b.vy += 420 * rig.dt;
         b.x += b.vx * rig.dt;
         b.y += b.vy * rig.dt;
@@ -171,51 +271,45 @@ const juggle = toy<Juggle>({
         b.home = 0;
       }
       if (s.dropped <= 0) {
-        s.count = 0;
         rig.until = Math.min(rig.until, rig.now);
-        for (const b of s.balls) b.from = -99;
+        pocket(s.balls);
       }
       return;
     }
     const beatNow = Math.floor(rig.time / BEAT);
-    const level = rig.playing ? rig.combo.level : 0;
-    const h = Math.max(3, level);
     // A tab that slept picks the pattern up where it is instead of throwing everything it missed.
     if (beatNow - s.beat > 12) {
-      s.beat = beatNow;
-      s.count = 0;
-      for (const b of s.balls) b.from = -99;
+      pocket(s.balls);
+      s.beat = beatNow - (beatNow % 2);
     }
+    const want = rig.playing ? ballsAt(rig.combo.level) : 0;
     while (s.beat < beatNow) {
-      const beat = ++s.beat;
-      let landing: JBall | null = null;
-      for (let i = 0; i < s.count; i++) if (s.balls[i]!.from + s.balls[i]!.h === beat) landing = s.balls[i]!;
-      if (!landing && s.count < level) landing = s.balls[s.count++]!;
-      if (!landing || level === 0) continue;
-      landing.from = beat;
-      landing.h = h;
+      const beat = s.beat + 1;
+      let b = s.balls.find((o) => o.h > 0 && o.from + o.h === beat);
+      if (b) b.turn += flightTurn(b);
+      if (want === 0) {
+        s.beat = beat;
+        if (!b) continue;
+        // The end: the first three stay in the hands they came down in, two and one; the rest go away.
+        b.out = s.balls.filter((o) => o.out && o.h === 0).length < CASCADE;
+        b.h = 0;
+        continue;
+      }
+      if (!b && s.balls.filter((o) => o.h > 0).length < want) b = waiting(s, beat);
+      s.beat = beat;
+      if (!b) continue;
+      const side = sideOf(beat);
+      const hand = side === 0 ? rig.R : rig.L;
+      const at = juggleHand(side, rig.time);
+      b.ox = hand.x - rig.px(at[0]);
+      b.oy = hand.y - at[1];
+      b.out = true;
+      b.from = beat;
+      b.h = Math.max(CASCADE, want);
+      b.side = sideOf(beat + b.h);
       burst(rig.loud, 520, 0.03, 0.05, { q: 0.7 });
     }
-    for (let i = 0; i < MAX_BALLS; i++) {
-      const b = s.balls[i]!;
-      const t = rig.time - b.from * BEAT;
-      const air = b.h * BEAT - DWELL;
-      const flying = b.from > 0 && t < air;
-      const held = b.from > 0 && !flying && t < b.h * BEAT + 0.05;
-      if (flying) {
-        const u = t / air;
-        const a = juggleHand((b.from % 2) as 0 | 1, b.from * BEAT);
-        const c = juggleHand(((b.from + b.h) % 2) as 0 | 1, (b.from + b.h) * BEAT - DWELL);
-        b.x = rig.px(mix(a[0], c[0], u));
-        b.y = mix(a[1], c[1], u) - 3.2 + rig.bob - 4 * ARC[Math.min(5, b.h)]! * u * (1 - u);
-        b.home = 0;
-      } else if (held) {
-        const side = ((b.from + b.h) % 2) as 0 | 1;
-        const hand = side === 0 ? rig.R : rig.L;
-        b.x = hand.x;
-        b.y = hand.y - 3.2;
-      } else b.home = Math.min(1, b.home + rig.dt * 5);
-    }
+    for (const b of s.balls) if (b.h === 0) b.home = Math.min(1, b.home + rig.dt * 5);
   },
   pose: (rig, s) => {
     const on = rig.on.x;
@@ -235,26 +329,28 @@ const juggle = toy<Juggle>({
     rig.put(0, lx, ly, on);
     const dip = Math.cos((rig.time / (BEAT * 2)) * TAU);
     rig.crouch = (0.7 + 0.6 * dip) * on;
-    // Eyes on the highest ball.
-    let top = s.balls[0]!;
-    for (let i = 1; i < s.count; i++) if (s.balls[i]!.y < top.y) top = s.balls[i]!;
-    if (s.count > 0) rig.look(top.x, -14 - rig.combo.level * 3, on * 0.8);
+    // Eyes on the top of the pattern, following the balls across.
+    let sum = 0;
+    let up = 0;
+    for (const b of s.balls) {
+      if (b.h === 0) continue;
+      const w = Math.max(0, -6 - b.y);
+      sum += b.x * w;
+      up += w;
+    }
+    if (up > 0) rig.look(sum / up, -14 - rig.combo.level * 3, on * 0.8);
   },
   draw: (ctx, rig, s) => {
+    placeBalls(rig, s);
     for (let i = 0; i < MAX_BALLS; i++) {
       const b = s.balls[i]!;
-      // Not in the air: three wait in the hands, the fourth and fifth come out when they are due.
-      const spare = i > 2;
-      const hand = i % 2 ? rig.L : rig.R;
-      const hx = hand.x + (i === 2 ? -1.6 * rig.dir : i === 0 ? 1.4 * rig.dir : 0);
-      const hy = hand.y - 3.2 - (i === 2 ? 0.8 : 0);
-      const k = ramp(b.home, 0, 1);
-      if (spare && k > 0.6 && i >= s.count) continue;
-      const x = mix(b.x, hx, k);
-      const y = mix(b.y, hy, k);
-      if (k < 0.5 && y < -10) floorShadow(ctx, x, rig.floor, 2.4, rig.floor - y);
-      const paint = JUGGLE_PAINT[i]!;
-      ball(ctx, `beanbag${i}`, paint, x, y, spare ? 2.7 * (1 - k * 0.6) : 2.7, rig.time * (i % 2 ? 2 : -2) * (1 - k));
+      if (!b.out) continue;
+      const t = rig.time - b.from * BEAT;
+      const air = b.h * BEAT - DWELL;
+      const flying = b.h > 0 && t < air && s.dropped <= 0;
+      if (flying || s.dropped > 0) floorShadow(ctx, b.x, rig.floor, 2.4, rig.floor - b.y);
+      const rot = b.turn + (b.h > 0 ? flightTurn(b) * Math.min(1, Math.max(0, t / air)) : 0);
+      ball(ctx, `beanbag${i}`, JUGGLE_PAINT[i]!, b.x, b.y, 2.7, rot);
     }
   },
 });
@@ -451,7 +547,7 @@ const wrap = toy<Wrap>({
       late++;
     }
     s.mask = mask;
-    if (mask === WRAP_FULL) say(rig, rig.item.id === "pop-it" ? "🌈 Flip it!" : "🫧 All popped!", 0.25, 1_300);
+    if (mask === WRAP_FULL) say(rig, rig.item.id === "pop-it" ? "Flip it!" : "All popped!", 0.25, 1_300);
   },
   step: (rig, s) => {
     s.flip = Math.max(0, s.flip - rig.dt / 0.32);
@@ -548,9 +644,9 @@ const kendama = toy<Kendama>({
     const { step, grade } = rig.combo;
     s.sat = s.heard = false;
     s.from = [s.x.x, s.y.x];
-    if (grade === 0) return say(rig, "🏮 Too soon!", 0.4, 1_000);
+    if (grade === 0) return say(rig, "Too soon!", 0.4, 1_000);
     const word = CATCHES[(step - 1) % 3]!.word;
-    say(rig, `🏮 ${word}${step > 3 ? ` x${step}` : ""}`, PULL + FLIGHT, 1_100);
+    say(rig, `${word}${step > 3 ? ` x${step}` : ""}`, PULL + FLIGHT, 1_100);
   },
   step: (rig, s) => {
     const { step, grade } = rig.combo;
@@ -666,11 +762,11 @@ const diabolo = toy<Diabolo>({
     if (grade === 0) {
       s.tilt.v += 9;
       s.sag.v += 60;
-      return say(rig, "⏳ Steady...", 0, 900);
+      return say(rig, "Steady...", 0, 900);
     }
-    if (level === 1) return say(rig, "⏳ Spin it up", 0, 800);
+    if (level === 1) return say(rig, "Spin it up", 0, 800);
     whoosh(rig.loud, 0.4, 0.1);
-    say(rig, `⏳ ${level > 5 ? "To the ceiling!" : "Hup!"}${step > 3 ? ` x${step - 1}` : ""}`, TOSS, 900);
+    say(rig, `${level > 5 ? "To the ceiling!" : "Hup!"}${step > 3 ? ` x${step - 1}` : ""}`, TOSS, 900);
   },
   step: (rig, s) => {
     const go = rig.playing && !rig.reduced;
@@ -788,8 +884,8 @@ const bekel = toy<Bekel>({
     const { level, grade } = rig.combo;
     s.heard = 0;
     s.got = grade === 0 ? 0 : level;
-    if (grade === 0) return say(rig, "🔴 Dropped it!", 0.2, 1_000);
-    say(rig, level === 5 ? "🔴 All five!" : `🔴 ${level}`, BEKEL.catch, 1_000);
+    if (grade === 0) return say(rig, "Dropped it!", 0.2, 1_000);
+    say(rig, level === 5 ? "All five!" : `${level}`, BEKEL.catch, 1_000);
     for (let i = 0; i < 4; i++) click(rig.loud, 0.2 + i * 0.05);
   },
   step: (rig, s) => {
@@ -918,14 +1014,14 @@ const takraw = toy<Takraw>({
       s.vx = (chance(rig.press!.key) < 0.5 ? -1 : 1) * 46;
       s.vy = -70;
       thud(rig.loud, 0.8);
-      return say(rig, "⚽ Too early!", 0, 900);
+      return say(rig, "Too early!", 0, 900);
     }
     // Aimed at the next contact, from wherever the ball is now: one clean parabola.
     s.vx = (rig.dir * next.x - s.x) / KICK_AIR;
     s.vy = (next.y - s.y) / KICK_AIR - (KICK_G * KICK_AIR) / 2;
     burst(rig.loud, 900, 0.05, 0.2, { q: 0.8 });
     tone(rig.loud, 260, 0.07, { to: 150, vol: 0.16 });
-    if (step > 1) say(rig, `⚽ x${step}`, 0, 800);
+    if (step > 1) say(rig, `x${step}`, 0, 800);
   },
   step: (rig, s) => {
     if (!s.out) return;
@@ -1152,7 +1248,7 @@ const slime = toy<Slime>({
     const { level } = rig.combo;
     s.snapped = level === 5;
     if (level === 5) {
-      say(rig, "🟢 SLAP!", 0.36, 1_000);
+      say(rig, "SLAP!", 0.36, 1_000);
       burst(rig.loud, 700, 0.12, 0.32, { delay: 0.36, q: 0.6 });
       pop(rig.loud, 0.6);
     } else tone(rig.loud, 150 + level * 30, 0.4, { to: 320 + level * 60, vol: 0.08 });
@@ -1262,7 +1358,7 @@ const popper = toy<Popper>({
   onPress: (rig, s) => {
     s.fired = rig.reduced;
     burst(rig.loud, 2300, 0.12, 0.06, { q: 3 });
-    say(rig, rig.combo.level === 3 ? "🎉 HOORAY!" : "🎉 Pop!", BANG, rig.combo.level === 3 ? 1_800 : 900);
+    say(rig, rig.combo.level === 3 ? "HOORAY!" : "Pop!", BANG, rig.combo.level === 3 ? 1_800 : 900);
   },
   step: (rig, s) => {
     stepSpring(s.kick, 0, 170, 9, rig.dt);
@@ -1436,7 +1532,7 @@ const poi = toy<Poi>({
   make: () => ({ a: [0, 0], w: [0, 0], way: 1 }),
   next: (rig) => ({ step: rig.combo.step + 1, level: (rig.combo.level % 4) + 1, grade: 1 }),
   onPress: (rig) => {
-    say(rig, `🎆 ${POI_WORDS[(rig.combo.level - 1) % 4]!}`, 0, 1_000);
+    say(rig, `${POI_WORDS[(rig.combo.level - 1) % 4]!}`, 0, 1_000);
     whoosh(rig.loud, 0.6, 0.07);
     pluck(rig.loud, noteOf(rig.combo.level * 2, 262), 0.9, 0.05);
   },

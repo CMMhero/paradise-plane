@@ -264,14 +264,3 @@ describe("the pack stage", () => {
     await unmount();
   });
 });
-
-test("a pack shows a card of its own collection, never one above legendary", async () => {
-  const { packArt } = await import("./pack-opening");
-  const { PACK_CATEGORIES } = await import("@plaza/contracts");
-  for (const { id } of PACK_CATEGORIES) {
-    const art = packArt(id)!;
-    expect(art.collection).toBe(id);
-    expect(["mythic", "exotic", "class2500"]).not.toContain(art.rarity);
-  }
-  expect(packArt()?.collection).toBe("valves");
-});

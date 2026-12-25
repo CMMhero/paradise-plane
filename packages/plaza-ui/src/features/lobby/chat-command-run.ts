@@ -25,7 +25,7 @@ export type CommandDeps = {
   rememberPlace: () => void;
   /** /back: goes to where you were before your last jump; false when there is nowhere to go back to. */
   goBack: () => boolean;
-  open: (panel: "collection" | "pack" | "showcase" | "look" | "changelog") => void;
+  open: (panel: "map" | "collection" | "pack" | "showcase" | "look" | "settings" | "changelog") => void;
   /** Plays an emote where you stand (the room's own emote event). */
   emote: (emote: LobbyEmote) => void;
   /** Starts following them, or (null) stops; false when nothing was being followed to stop. */
@@ -89,6 +89,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
       }
       const found = deps.online.find((one) => one.sub === command.person!.sub);
       if (!found) return say(`${command.person.name} is not in the lobby right now.`);
+      if (found.moment) return say(`${found.name} is away for a moment.`);
       if (found.room !== deps.room)
         return say(
           `${found.name} is in ${roomById(found.room).name}. The camera only follows people in your room; /follow walks you there.`,
@@ -137,6 +138,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
     case "where": {
       const found = deps.online.find((one) => one.sub === command.person.sub);
       if (!found) return say(`${command.person.name} is not in the lobby right now.`);
+      if (found.moment) return say(`${found.name} is away for a moment.`);
       const place = found.room === deps.room ? "here with you" : `in ${roomById(found.room).name}`;
       const extra = [found.seated ? "seated" : null, found.away || found.idle ? "away" : null].filter(Boolean);
       return say(`${found.name} is ${place}${extra.length > 0 ? ` (${extra.join(", ")})` : ""}.`);
@@ -146,10 +148,12 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
       return;
     case "stand":
       return publish({ kind: "stand" });
+    case "map":
     case "collection":
     case "pack":
     case "showcase":
     case "look":
+    case "settings":
     case "changelog":
       return deps.open(command.name);
     case "tp":

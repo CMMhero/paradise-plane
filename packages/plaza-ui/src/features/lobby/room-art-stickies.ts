@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 import { shade, type Paint } from "./room-art-kit";
 import { padKey, padLook } from "./stickies";
 
@@ -65,8 +66,8 @@ const stickyPad: Painter = (p, o) => {
     }
   // The sheet under the top one, a shade darker (seen when the top sheet curls up).
   p.box(x + px, y + py, w, h, shade(look.paper, -0.06), 0.8);
-  // The glue strip along its top edge.
-  if (p.rich) p.rect(x + px + 0.4, y + py + 0.3, w - 0.8, 1.6, shade(look.paper, -0.1));
+  // The glue strip along its top edge: the near one, on a desk whose sitter faces us.
+  if (p.rich) p.rect(x + px + 0.4, y + py + (facesAway(o) ? h - 1.9 : 0.3), w - 0.8, 1.6, shade(look.paper, -0.1));
 };
 
 /** The pads' painters by `bind`, spread into room-art-props.ts's table. */

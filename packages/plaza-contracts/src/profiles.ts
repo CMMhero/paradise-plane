@@ -4,6 +4,7 @@ import { BENTO_ROWS_MAX } from "./profile-bento.ts";
 import { DEFAULT_PROFILE_THEME, hueColours, ProfileTheme } from "./profile-theme.ts";
 import { FlangeClass, PinnedBadge } from "./public.ts";
 import { OrgLevel } from "./space-api.ts";
+import { ProfileWrapped } from "./wrapped.ts";
 
 /**
  * Profiles (module M9). Every active member has a profile page, public by default at
@@ -287,7 +288,6 @@ export const ProfileBlockKey = z.enum([
   "cards_owned",
   "achievements",
   "collection",
-  "cards",
   "trophies",
   "recent",
   "seasons",
@@ -302,6 +302,18 @@ export type ProfileBlockKey = z.infer<typeof ProfileBlockKey>;
 /** Block keys that were renamed, old to new. Applied wherever blocks are read. */
 export const RENAMED_BLOCKS: Readonly<Record<string, ProfileBlockKey>> = { badges: "achievements" };
 
+/**
+ * Block keys that are gone: `cards`, the card showcase (2.48; the showcase of rare things has the cards). Stored pages,
+ * older browsers and older servers still hold or send them, so they are dropped wherever blocks are read, never refused.
+ */
+export const REMOVED_BLOCKS: readonly string[] = ["cards"];
+
+const isRemoved = (block: unknown) =>
+  typeof block === "object" && block !== null && REMOVED_BLOCKS.includes((block as { key?: string }).key ?? "");
+/** A list of blocks read without the removed ones; the others keep their order and sizes. */
+const withoutRemoved = <T extends z.ZodType>(list: T) =>
+  z.preprocess((blocks) => (Array.isArray(blocks) ? blocks.filter((block) => !isRemoved(block)) : blocks), list);
+
 export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   avatar: "Profile picture",
   streak: "Work-day streak",
@@ -310,7 +322,6 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   cards_owned: "Cards owned",
   achievements: "Achievements",
   collection: "Collection progress",
-  cards: "Card showcase",
   trophies: "Trophy shelf",
   recent: "Recent unlocks",
   seasons: "Season history",
@@ -332,7 +343,6 @@ export const CARD_BLOCKS = [
   "cards_owned",
   "achievements",
   "collection",
-  "cards",
   "trophies",
   "recent",
   "seasons",
@@ -369,7 +379,6 @@ export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
   { key: "cards_owned", on: true },
   { key: "achievements", on: true },
   { key: "collection", on: true },
-  { key: "cards", on: true },
   { key: "trophies", on: true },
   { key: "recent", on: true },
   { key: "seasons", on: true },
@@ -386,12 +395,14 @@ const LEGACY_ORDER = ["avatar", "achievements", "streak", "xp", "heatmap", "link
 const LEGACY_KEYS = new Set<string>([...LEGACY_ORDER, "badges"]);
 
 /** Each block at most once, in the order the owner chose. Missing ones are added back with their defaults. */
-export const ProfileBlocks = z
-  .array(ProfileBlock)
-  .max(ProfileBlockKey.options.length)
-  .refine((blocks) => new Set(blocks.map((block) => block.key)).size === blocks.length, {
-    message: "Each block must appear once.",
-  });
+export const ProfileBlocks = withoutRemoved(
+  z
+    .array(ProfileBlock)
+    .max(ProfileBlockKey.options.length)
+    .refine((blocks) => new Set(blocks.map((block) => block.key)).size === blocks.length, {
+      message: "Each block must appear once.",
+    }),
+);
 
 /**
  * Blocks as stored, made whole: renamed keys read as their new name, unknown keys dropped, missing
@@ -529,23 +540,6 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     /** The lobby pet they walk with, as words (`Cat`); null without one. */
     pet: z.string().nullable(),
   }),
-  /** Showcase cards with their art: their rarest cards. At most `PROFILE_CARDS_MAX`. */
-  z.object({
-    key: z.literal("cards"),
-    cards: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        rarity: z.string(),
-        finish: z.string(),
-        /** The art file under `/api/public/cards/art/`. */
-        art: z.string(),
-      }),
-    ),
-    /** Different cards they own and the cards in the book, for "12 of 585 cards". Missing from older servers. */
-    owned: z.int().nonnegative().optional(),
-    total: z.int().nonnegative().optional(),
-  }),
   /** Season trophies (podium places), newest season first. */
   z.object({
     key: z.literal("trophies"),
@@ -589,8 +583,6 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
 ]);
 export type ProfileBlockData = z.infer<typeof ProfileBlockData>;
 
-/** At most this many cards in the card showcase block. */
-export const PROFILE_CARDS_MAX = 6;
 /** At most this many entries in the recent unlocks and season history blocks. */
 export const PROFILE_RECENT_MAX = 5;
 
@@ -617,6 +609,11 @@ const ProfileFace = z.object({
    * the server has cached. A host missing here shows the generic link icon.
    */
   link_icons: z.record(z.string(), z.string()),
+  /**
+   * The Wrapped roles this viewer may see. Missing: none, hidden by the owner, or an older server. A role this
+   * build does not know drops the roles, never the profile.
+   */
+  wrapped: ProfileWrapped.optional().catch(undefined),
 });
 
 /**
@@ -629,7 +626,9 @@ export const PublicProfile = ProfileFace.extend({
   url: z.url(),
   indexable: z.boolean(),
   /** The switched-on blocks in the owner's order, each card with the owner's bento width and height. */
-  blocks: z.array(z.intersection(ProfileBlockData, z.object({ w: z.int().optional(), h: z.int().optional() }))),
+  blocks: withoutRemoved(
+    z.array(z.intersection(ProfileBlockData, z.object({ w: z.int().optional(), h: z.int().optional() }))),
+  ),
   /** The Space photo, only while the owner switched it on (and only from Space's own origin). */
   avatar_url: z.string().optional(),
   /** The owner's Space look, so every visitor sees the page as the owner's Space looks. */
@@ -660,8 +659,10 @@ export const ProfileView = ProfileFace.extend({
   is_public: z.boolean(),
   /** The public address while published, else null. */
   public_url: z.url().nullable(),
-  blocks: z.array(
-    z.intersection(ProfileBlockData, z.object({ on: z.boolean(), w: z.int().optional(), h: z.int().optional() })),
+  blocks: withoutRemoved(
+    z.array(
+      z.intersection(ProfileBlockData, z.object({ on: z.boolean(), w: z.int().optional(), h: z.int().optional() })),
+    ),
   ),
   /** Shown to the owner and to admins only. */
   hold: ProfileHold.nullable(),

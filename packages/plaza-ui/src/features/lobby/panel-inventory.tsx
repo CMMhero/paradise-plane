@@ -2,25 +2,27 @@ import {
   type Finish,
   INVENTORY_ITEMS,
   inventoryItem,
-  itemSource,
-  type ItemSource,
   PAPER_BIND,
   type InventoryItemDef,
   type InventoryItemId,
   type LobbyRoomDef,
-  type OwnedItem,
   type RoomObject,
 } from "@plaza/contracts";
 import { Backpack, Hand, Lock, Megaphone, Undo2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
+import { useCollectionMe } from "../../lib/collection-api";
 import { cn } from "../../lib/utils";
 import { HELD_CARD_ID } from "./held-card-toy";
 import { useCarry, useHoldCard, useInventory } from "./inventory-api";
 import { CardsSection, HeldCardSummary } from "./panel-cards";
+import { gadgetFacts, type ItemFacts } from "./item-facts";
+import { TipArea, tipKey } from "./item-tip";
+import { useGrowing } from "./near-view";
 import { PanelHeader } from "./panel-header";
 import { PanelPaper } from "./panel-paper";
-import { toneColour } from "./showcase-draw";
+import { toneColour } from "./tone-colour";
 import { ItemArt } from "./item-art-view";
 import { popItColour, WRAP_CELLS, wrapRow } from "./item-art-toys";
 import { itemsMuted, setItemsMuted } from "./item-sound";
@@ -32,17 +34,10 @@ import { playFrame } from "./world-play";
  * The Inventory panel (Apps > You > Inventory, or I): every item you own with its picture, name and
  * rarity, a Carry or Put away button each, and for the item in your hand Use and Show. The sketch
  * pad's Use opens a drawing pad here (the paper stacks' panel: the drawing stays in this browser,
- * only you see it); Show holds the pad up for the room. Items still shut are listed with what opens
- * them. Every button is 44px on touch screens; the header's X and Esc close it.
+ * only you see it); Show holds the pad up for the room. Items still shut stand after yours in the same grid,
+ * grey, with what opens them. Every button is 44px on touch screens; the header's X and Esc close it.
  */
 
-const SOURCE_LABEL: Record<ItemSource, string> = {
-  starter: "Starter",
-  level: "Level reward",
-  achievement: "Achievement",
-  season: "Season reward",
-  pack: "Gadget pack",
-};
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The sketch pad's sheet: a pretend paper stack in no room, so paper-store keeps one sheet for it. */
@@ -190,11 +185,6 @@ function RarityTag({ item }: { item: InventoryItemDef }) {
   );
 }
 
-const grantedWords = (owned: OwnedItem) =>
-  owned.source === "starter"
-    ? "Starter item"
-    : `Unlocked ${new Date(owned.granted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
-
 export function InventoryPanel({
   room,
   onClose,
@@ -217,7 +207,14 @@ export function InventoryPanel({
   const [note, setNote] = useState<string | null>(null);
   const data = inventory.data;
   const carried = inventoryItem(data?.carried);
+  const collection = useCollectionMe().data;
   const owned = new Map((data?.items ?? []).map((item) => [item.id, item]));
+
+  const factsOf = (id: string) => {
+    const item = inventoryItem(id);
+    const lock = data?.locked.find((one) => one.id === id)?.requirement;
+    return item && gadgetFacts(collection, item, owned.get(id as InventoryItemId), lock);
+  };
 
   const setCarry = (id: InventoryItemId | null) => {
     setNote(null);
@@ -333,87 +330,127 @@ export function InventoryPanel({
               )}
             </section>
 
-            <section aria-labelledby="inventory-owned">
-              <h3 id="inventory-owned" className="mb-2 text-13 font-semibold">
-                Yours ({owned.size})
-              </h3>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
-                {INVENTORY_ITEMS.filter((item) => owned.has(item.id)).map((item) => {
-                  const holding = carried?.id === item.id;
-                  return (
-                    <li
-                      key={item.id}
-                      data-item={item.id}
-                      className={cn(
-                        "flex flex-col gap-2 rounded-lg bg-layer-transparent-hover p-2",
-                        holding && "bg-accent-subtle ring-2 ring-accent-strong",
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <ItemPreview item={item} size={40} />
-                        <div className="min-w-0">
-                          <p className="truncate text-13 font-medium">{item.name}</p>
-                          <RarityTag item={item} />
-                        </div>
-                      </div>
-                      <p className="text-12 text-tertiary">{grantedWords(owned.get(item.id)!)}</p>
-                      <Button
-                        variant={holding ? "secondary" : "outline"}
-                        className="min-h-11 w-full"
-                        aria-pressed={holding}
-                        aria-label={holding ? `Put away the ${item.name}` : `Carry the ${item.name}`}
-                        disabled={carry.isPending}
-                        onClick={() => setCarry(holding ? null : (item.id as InventoryItemId))}
-                      >
-                        {holding ? "Put away" : "Carry"}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            <ItemGrid
+              carried={carried?.id ?? null}
+              owned={INVENTORY_ITEMS.filter((item) => owned.has(item.id))}
+              locked={data.locked.flatMap(({ id }) => inventoryItem(id) ?? [])}
+              factsOf={factsOf}
+              busy={carry.isPending}
+              onCarry={setCarry}
+            />
 
             <CardsSection held={data.held_card ?? undefined} onHold={holdCard} busy={hold.isPending} />
 
-            {data.locked.length > 0 && (
-              <section aria-labelledby="inventory-locked">
-                <h3 id="inventory-locked" className="mb-2 text-13 font-semibold">
-                  Still to find ({data.locked.length})
-                </h3>
-                <ul className="flex flex-col gap-2">
-                  {data.locked.map(({ id, requirement }) => {
-                    const item = inventoryItem(id);
-                    if (!item) return null;
-                    return (
-                      <li
-                        key={id}
-                        data-locked={id}
-                        className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-2 opacity-80"
-                      >
-                        <span className="grayscale">
-                          <ItemPreview item={item} size={36} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-13 font-medium">{item.name}</p>
-                          <p className="text-12 text-secondary">
-                            <Lock className="mr-1 inline size-3" aria-hidden />
-                            {requirement} · {SOURCE_LABEL[itemSource(item)]}
-                          </p>
-                        </div>
-                        <RarityTag item={item} />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
             <p className="text-12 text-tertiary">
-              Items come free, from levels, achievements and seasons; there is nothing to buy. Your rarest ones show
-              beside your figure in your Showcase.
+              Items come from levels, achievements, seasons, packs and the item shop. Your rarest ones show beside your
+              figure in your Showcase.
             </p>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+const SHOWN = [
+  ["all", "All"],
+  ["owned", "Yours"],
+  ["locked", "Locked"],
+] as const;
+type Shown = (typeof SHOWN)[number][0];
+
+/** Every item there is in one grid, yours first, then what is still shut with how to get it on the tile. */
+function ItemGrid({
+  carried,
+  owned,
+  locked,
+  factsOf,
+  busy,
+  onCarry,
+}: {
+  carried: string | null;
+  owned: readonly InventoryItemDef[];
+  locked: readonly InventoryItemDef[];
+  factsOf: (id: string) => ItemFacts | null;
+  busy: boolean;
+  onCarry: (id: InventoryItemId | null) => void;
+}) {
+  const [shown, setShown] = useState<Shown>("all");
+  const shut = new Set(locked);
+  const items = shown === "owned" ? owned : shown === "locked" ? locked : [...owned, ...locked];
+  const count = useGrowing(items.length);
+  return (
+    <section aria-labelledby="inventory-items" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="inventory-items" className="text-13 font-semibold">
+          Items{" "}
+          <span className="font-regular text-secondary">
+            {owned.length} of {owned.length + locked.length}
+          </span>
+        </h3>
+        <ToggleGroup
+          type="single"
+          value={shown}
+          onValueChange={(next) => next && setShown(next as Shown)}
+          aria-label="Which items"
+        >
+          {SHOWN.map(([id, label]) => (
+            <ToggleGroupItem key={id} value={id} className="min-h-9 pointer-coarse:min-h-11">
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      {items.length === 0 && (
+        <p className="text-13 text-secondary">
+          {shown === "locked" ? "Nothing left to find. You have them all." : "Nothing yet."}
+        </p>
+      )}
+      <TipArea factsOf={factsOf}>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+          {items.slice(0, count).map((item) => {
+            const holding = carried === item.id;
+            const lock = shut.has(item);
+            return (
+              <li
+                key={item.id}
+                {...(lock ? { "data-locked": item.id } : { "data-item": item.id })}
+                {...tipKey(item.id)}
+                className={cn(
+                  "relative flex flex-col gap-2 rounded-lg bg-layer-transparent-hover p-2",
+                  holding && "bg-accent-subtle ring-2 ring-accent-strong",
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <span className={cn("shrink-0", lock && "opacity-50 grayscale")}>
+                    <ItemPreview item={item} size={40} />
+                  </span>
+                  <div className={cn("min-w-0", lock && "pr-5")}>
+                    <p className={cn("text-13 font-medium", lock ? "text-secondary" : "truncate")}>{item.name}</p>
+                    <RarityTag item={item} />
+                  </div>
+                </div>
+                {lock && (
+                  <Lock role="img" aria-label="Locked" className="absolute top-2 right-2 size-4 text-secondary" />
+                )}
+                <p className="text-12 text-secondary">{factsOf(item.id)?.how}</p>
+                {!lock && (
+                  <Button
+                    variant={holding ? "secondary" : "outline"}
+                    className="mt-auto min-h-11 w-full"
+                    aria-pressed={holding}
+                    aria-label={holding ? `Put away the ${item.name}` : `Carry the ${item.name}`}
+                    disabled={busy}
+                    onClick={() => onCarry(holding ? null : (item.id as InventoryItemId))}
+                  >
+                    {holding ? "Put away" : "Carry"}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </TipArea>
+    </section>
   );
 }

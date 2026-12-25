@@ -5,6 +5,7 @@ describe("lobby ?open=", () => {
   test("reads the three panels links may open", () => {
     expect(lobbyOpenFromSearch("?open=look")).toBe("look");
     expect(lobbyOpenFromSearch("?room=lounge&open=status")).toBe("status");
+    expect(lobbyOpenFromSearch("?open=quests")).toBe("quests");
     expect(lobbyOpenFromSearch("open=changelog")).toBe("changelog");
   });
 

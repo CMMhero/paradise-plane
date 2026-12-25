@@ -66,7 +66,9 @@ export function softFill(ctx: Ctx, shapes: readonly (readonly number[])[], rgb: 
   for (let i = 0; i < steps; i++) {
     ctx.beginPath();
     // Every outline runs the same way round, so where two overlap the path is filled once.
-    for (const points of shapes) trace(ctx, hull(grown(points, soft * (0.5 - i / (steps - 1)))));
+    const by = soft * (0.5 - i / (steps - 1));
+    // (`grown` outwards is a hull already.)
+    for (const points of shapes) trace(ctx, by >= 0 ? grown(points, by) : hull(grown(points, by)));
     ctx.fill();
   }
 }
@@ -82,6 +84,21 @@ export type StillLight = {
   shade: number;
   soft: number;
 };
+
+/** Everywhere `caster`'s shadow can fall, its soft edge included; null where there is too little light for one. */
+export function castBox(light: StillLight, c: Caster): Box | null {
+  const v = light.at(c.base.x + c.base.w / 2, c.base.y + c.base.h / 2, { x: 0, y: 0, strength: 0 });
+  if (v.strength <= FAINT) return null;
+  const by = 24;
+  const dx = v.x * c.height;
+  const dy = v.y * c.height;
+  return {
+    x: Math.min(c.box.x, c.base.x) + Math.min(0, dx) - by,
+    y: Math.min(c.box.y, c.base.y) + Math.min(0, dy) - by,
+    w: Math.max(c.box.w, c.base.w) + Math.abs(dx) + by * 2,
+    h: Math.max(c.box.h, c.base.h) + Math.abs(dy) + by * 2,
+  };
+}
 
 /** Paints the furniture's shadows into the room layer. `item` runs a painter whose shadow is already cast from its footprint. */
 export function stillShadows(

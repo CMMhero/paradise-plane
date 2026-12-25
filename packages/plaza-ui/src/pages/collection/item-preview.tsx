@@ -1,33 +1,35 @@
 import {
   COSMETIC_DEFAULTS,
-  DEFAULT_AVATAR,
   DEFAULT_STYLES,
-  titleDef,
   type EquippedStyles,
   type ItemPackKind,
   type PackKind,
   type ShowcaseItem,
 } from "@plaza/contracts";
 import { Lock } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Medal } from "../../components/achievements/medal";
 import { cardOfRef } from "../../components/cards/card-ref";
 import { CardThumb } from "../../components/cards/card-thumb";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TrophyCup, type CupTone } from "../../components/cards/trophy-cup";
 import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
-import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
+import { AnimatedMark } from "../../features/lobby/animated-mark";
 import { withPart } from "../../features/lobby/avatar-parts";
-import { AvatarThumb } from "../../features/lobby/avatar-preview";
+import { isAnimated } from "../../features/lobby/live-moves";
 import type { ThumbZoom } from "../../features/lobby/avatar-thumbs";
-import { ItemArt } from "../../features/lobby/item-art-view";
-import { useLobbyMe } from "../../features/lobby/use-lobby";
 import { cn } from "../../lib/utils";
 import { COVER_COLOR } from "./cover-picker";
 import type { StyleKind } from "./collection-model";
+import "./item-preview.css";
+import { FigureArt, GadgetArt } from "./lazy-art";
+import { LivePart, movesOnTile, usePlayOnTile } from "./live-preview";
 import { ItemPackMini, PackMini } from "./pack-face";
 import { initialsOf } from "./style-labels";
+import { useFigure, usePersona } from "./persona";
 import { StylePreview } from "./style-preview";
+import { TitlePlate } from "./title-plate";
 
 /**
  * What a tile or a detail dialog draws for one collectible. Everything here is cheap: borders, name
@@ -77,7 +79,7 @@ const LOOK_ZOOM: Partial<Record<string, ThumbZoom>> = {
   brows: "face",
   nose: "face",
   beard: "face",
-  outfit: "body",
+  outfit: "wear",
   extra: "body",
   pants: "legs",
   shoes: "legs",
@@ -88,11 +90,15 @@ const LOOK_ZOOM: Partial<Record<string, ThumbZoom>> = {
   face_mask: "face",
 };
 
+const STYLE_KINDS_SHOWN = new Set<string>(["border", "name_style", "card_style", "background"]);
+
 /** The two halves of a look-part id; null when it is not `<field>:<value>`. */
 export function splitLook(id: string): { field: string; value: string } | null {
   const at = id.indexOf(":");
   return at > 0 && at < id.length - 1 ? { field: id.slice(0, at), value: id.slice(at + 1) } : null;
 }
+
+const isTitle = (subject: PreviewSubject) => subject.kind === "look" && subject.id.startsWith("title:");
 
 /** One of three class strings by size (chip, tile, large). */
 const pick = (size: PreviewSize, chip: string, tile: string, large: string) =>
@@ -110,6 +116,7 @@ function Face({ name, size }: { name: string; size: PreviewSize }) {
   const px = FACE[size];
   return (
     <Avatar className="size-full" style={{ width: px, height: px }}>
+      <PersonaImage />
       <AvatarFallback className={pick(size, "text-12", "text-16", "text-32") + " font-semibold"}>
         {initialsOf(name)}
       </AvatarFallback>
@@ -117,22 +124,31 @@ function Face({ name, size }: { name: string; size: PreviewSize }) {
   );
 }
 
-function LookPreview({ id, size }: { id: string; size: PreviewSize }) {
-  const own = useLobbyMe().data;
+/** The picture of whoever the previews are about, when they have one. */
+function PersonaImage() {
+  const picture = usePersona()?.picture;
+  return picture ? <AvatarImage src={picture} alt="" /> : null;
+}
+
+/** How a preview plays now: not at all, under the mouse, or in a detail with its buttons. */
+type Live = false | "tile" | "detail";
+
+function LookPreview(props: { id: string; name: string; size: PreviewSize; live: Live }) {
+  const { live, ...still } = props;
+  const parts = splitLook(still.id);
+  if (!live || !parts || parts.field === "title") return <LookStill {...still} />;
+  return <LivePart {...parts} still={<LookStill {...still} />} controls={live === "detail"} />;
+}
+
+function LookStill({ id, name, size }: { id: string; name: string; size: PreviewSize }) {
+  const figure = useFigure();
   const parts = splitLook(id);
   if (!parts) return <Miss size={size} />;
-  if (parts.field === "gadget") return <ItemArt id={parts.value} size={GADGET_PX[size]} idle={size === "large"} />;
-  if (parts.field === "title")
-    return (
-      <span
-        className={cn("line-clamp-3 text-center font-medium text-balance", pick(size, "text-10", "text-12", "text-20"))}
-      >
-        {titleDef(parts.value)?.name ?? parts.value}
-      </span>
-    );
-  const avatar = withPart(own?.avatar ?? DEFAULT_AVATAR, parts.field, parts.value);
+  if (parts.field === "gadget") return <GadgetArt id={parts.value} size={GADGET_PX[size]} idle={size === "large"} />;
+  if (parts.field === "title") return <TitlePlate id={parts.value} name={name} size={size} />;
+  const avatar = withPart(figure, parts.field, parts.value);
   const zoom = LOOK_ZOOM[parts.field] ?? "body";
-  return <AvatarThumb avatar={avatar} initials="" photo={null} zoom={zoom} size={LOOK_PX[size]} />;
+  return <FigureArt avatar={avatar} photo={null} zoom={zoom} size={LOOK_PX[size]} />;
 }
 
 /** A book cover: its colour, the mark, and a spine. */
@@ -182,12 +198,14 @@ function Subject({
   wearing,
   size,
   locked,
+  live,
 }: {
   subject: PreviewSubject;
   name: string;
   wearing: EquippedStyles;
   size: PreviewSize;
   locked: boolean;
+  live: Live;
 }) {
   switch (subject.kind) {
     case "border":
@@ -213,10 +231,11 @@ function Subject({
         <ProfileFrame
           cardStyle={subject.kind === "card_style" ? subject.id : COSMETIC_DEFAULTS.card_style}
           background={subject.kind === "background" ? subject.id : COSMETIC_DEFAULTS.background}
-          className="w-full rounded-lg p-2"
+          className="w-full p-2 [--pz-rim:0.625rem] [--pz-round:0.75rem]"
         >
-          <div className="flex items-center gap-2 rounded-md bg-surface-1 p-2">
+          <div className="flex items-center gap-2 rounded-xl bg-surface-1 p-2">
             <Avatar className="size-8">
+              <PersonaImage />
               <AvatarFallback className="text-12 font-semibold">{initialsOf(name)}</AvatarFallback>
             </Avatar>
             <span className="min-w-0 flex-1">
@@ -227,7 +246,7 @@ function Subject({
         </ProfileFrame>
       );
     case "look":
-      return <LookPreview id={subject.id} size={size} />;
+      return <LookPreview id={subject.id} name={name} size={size} live={live} />;
     case "cover":
       return <CoverPreview id={subject.id} size={size} />;
     case "medal":
@@ -268,6 +287,7 @@ export function ItemPreview({
   wearing = DEFAULT_STYLES,
   size = "tile",
   locked = false,
+  detail = false,
   className,
 }: {
   subject: PreviewSubject;
@@ -277,16 +297,28 @@ export function ItemPreview({
   wearing?: EquippedStyles;
   size?: PreviewSize;
   locked?: boolean;
+  /** Up close, in a dialog of its own: it plays at once, with buttons to play it again. */
+  detail?: boolean;
   className?: string;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const part = subject.kind === "look" && !isTitle(subject) ? splitLook(subject.id) : null;
+  const moves = part ? movesOnTile(part.field, part.value) : STYLE_KINDS_SHOWN.has(subject.kind);
+  const playing = usePlayOnTile(box, moves && !detail);
+  const live: Live = detail && part ? "detail" : playing ? "tile" : false;
   return (
     <div
+      ref={box}
+      data-still={(moves && !detail && !playing) || undefined}
       data-testid="item-preview"
       data-preview={subject.kind}
       data-locked={locked || undefined}
       className={cn(
-        "relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-layer-1 p-2",
+        // Its own text colour: the book around it writes in the paper's ink, which vanishes on a dark theme's well.
+        "relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-layer-1 p-2 text-primary",
         BOX[size],
+        // Room for its buttons.
+        detail && part && (isAnimated(part.field, part.value) ? "h-80" : "h-64"),
         className,
       )}
     >
@@ -294,12 +326,19 @@ export function ItemPreview({
         className={cn(
           "flex size-full items-center justify-center transition-[filter,opacity]",
           // A medal has a locked look of its own (plain steel), so it stays readable.
-          locked && subject.kind !== "medal" && "opacity-45 grayscale",
+          // A title is words: it only fades a little, so it can still be read.
+          locked &&
+            !(live && part) &&
+            subject.kind !== "medal" &&
+            (isTitle(subject) ? "opacity-75 grayscale" : "opacity-45 grayscale"),
         )}
         style={{ ["--pz-locked" as string]: locked ? 1 : 0 } as CSSProperties}
       >
-        <Subject subject={subject} name={name} wearing={wearing} size={size} locked={locked} />
+        <Subject subject={subject} name={name} wearing={wearing} size={size} locked={locked} live={live} />
       </div>
+      {part && !detail && size === "tile" && isAnimated(part.field, part.value) && (
+        <AnimatedMark className="absolute top-1 left-1" />
+      )}
       {locked && (
         <span className="pointer-events-none absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-surface-1/90 text-secondary">
           <Lock className="size-3.5" aria-label="Locked" />
@@ -308,8 +347,6 @@ export function ItemPreview({
     </div>
   );
 }
-
-const STYLE_KINDS_SHOWN = new Set<string>(["border", "name_style", "card_style", "background"]);
 
 /** How a pinned showcase item is drawn: its kind and `art` decide (cards draw their own art elsewhere). */
 export function showcaseSubject(

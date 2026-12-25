@@ -1,0 +1,19 @@
+/* The studio's pack picker: covers in a grid that fills the width it is given. */
+.studio-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.studio-tile .pk-mini {
+  width: 76px;
+}
+/* Many themes: they scroll in their own box, so the open and send buttons stay near. */
+.studio-themes {
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+.studio-chosen .pk-mini {
+  width: 64px;
+}

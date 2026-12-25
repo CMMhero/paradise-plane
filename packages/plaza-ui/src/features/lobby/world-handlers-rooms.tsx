@@ -1,6 +1,7 @@
 import { floorOf, LOBBY_ROOMS, roomsByFloor, type LobbyRoomId, type RoomObject } from "@plaza/contracts";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
+import { RoomIcon } from "./line-icon";
 import { RECEPTIONIST } from "./reception-draw";
 import { nextDeliveries, yardStatus } from "./vehicles";
 import type { ObjectHandler, ObjectPanelProps, registerObjectHandler } from "./world-objects";
@@ -16,9 +17,9 @@ const FUN_LINES = [
   "Visitors sign in here. Colleagues just wave.",
   "The lift is behind you. It has never once been on time, and never once been late.",
   "Lost a parcel? The garage has had three trucks in since breakfast.",
-  "Coffee is on Level 2. The good coffee is also on Level 2.",
+  "The cafe is on Level 3, next to the garden and the gym. The pantry on Level 2 has coffee too.",
   "The gym is up on the roof, next to the nap beds. Choose wisely.",
-  "Meeting at ten? The meeting room is on Level 1, down the office aisle.",
+  "Meeting at ten? Flange and Pipe are on Level 2, off the lounge. Valve is on Level 1, past the office desks.",
   "If the forklift beeps at you, it means it likes you.",
 ];
 
@@ -63,9 +64,7 @@ function ReceptionPanel({ room, goToRoom, onClose }: ObjectPanelProps) {
             <ul className="flex flex-col gap-1">
               {rooms.map((target) => (
                 <li key={target.id} className="flex items-center gap-2 rounded-md bg-layer-1 px-2 py-1.5">
-                  <span aria-hidden className="w-6 text-center text-16">
-                    {target.emoji}
-                  </span>
+                  <RoomIcon room={target} className="mx-1 size-4 text-secondary" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-13">{target.name}</span>
                     <span className="block truncate text-12 text-secondary">{target.blurb}</span>
@@ -108,7 +107,12 @@ function drawDirectory(ctx: CanvasRenderingContext2D, object: RoomObject) {
   ctx.fillStyle = "#f4efe2";
   ctx.font = "600 4px sans-serif";
   lines.forEach((line, i) => {
-    ctx.fillText(line, object.x + 18, object.y + 18 + i * row + (row - 3) / 2, object.w - 22);
+    // On the sign a room goes by its short name, and a long row is set smaller, never squeezed.
+    const sign = line.replace(/ (Room|Area)\b/g, "").replace(/\b(Focus|Monitor|Meeting:) /g, "");
+    ctx.font = "600 4.4px sans-serif";
+    const over = ctx.measureText(sign).width / (object.w - 23);
+    if (over > 1) ctx.font = `600 ${(4.4 / over).toFixed(2)}px sans-serif`;
+    ctx.fillText(sign, object.x + 18, object.y + 18 + i * row + (row - 3) / 2);
   });
 }
 
@@ -158,7 +162,12 @@ function GymBoardPanel() {
 export function roomHandlers() {
   return {
     "prop:reception": { verb: () => `Talk to the ${RECEPTIONIST.name.toLowerCase()}`, Panel: ReceptionPanel },
-    "prop:directory": { verb: () => "Read the directory", Panel: ReceptionPanel, draw: drawDirectory },
+    // The rooms and every page, in one list (go-to-panel.tsx).
+    "prop:directory": {
+      verb: () => "Find a page or room",
+      run: ({ openTool }) => openTool("goto"),
+      draw: drawDirectory,
+    },
     "screen:garage-board": { verb: () => "Check the deliveries", Panel: DeliveryPanel },
     "screen:gym-board": { verb: () => "Read the gym board", Panel: GymBoardPanel },
   } satisfies Record<string, ObjectHandler>;

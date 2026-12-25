@@ -298,6 +298,26 @@
   font-size: calc(3.6 * var(--u) * (0.7 + 0.3 * var(--ts, 1)));
   line-height: 1;
 }
+/* A game's sign before its name. */
+.sb-list .sb-game {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 0.45em;
+  vertical-align: -0.42em;
+}
+/* Line icons as tall as the words beside them. */
+.sb-weather svg,
+.sb-chrome .charging svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+.sb-weather .hrs svg {
+  width: 1.25em;
+  height: 1.25em;
+}
 .sb-weather .hrs {
   display: flex;
   justify-content: space-between;

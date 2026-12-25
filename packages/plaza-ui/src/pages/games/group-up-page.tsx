@@ -1,10 +1,12 @@
-import type { GroupUpResult } from "@plaza/contracts";
+import type { GroupUpResult, GroupUpToday } from "@plaza/contracts";
 import { Shuffle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { GroupUpGrid, MistakeDots, SolvedGroup } from "../../components/games/group-up";
 import { ResultDialog } from "../../components/games/result-dialog";
+import { useLater } from "../../components/games/use-later";
 import { Button } from "../../components/ui/button";
+import { useReducedMotion } from "../../standby/hooks";
 import { useGame, useGameMove } from "../../hooks/use-games";
 import { refusalText } from "../../lib/games-api";
 
@@ -13,6 +15,9 @@ const RESULT_TEXT: Record<GroupUpResult, string> = {
   one_away: "One away…",
   wrong: "Not a group",
 };
+
+/** How long four right tiles hop before their row takes them in. */
+const HOP_MS = 520;
 
 /** Fisher-Yates with `Math.random`: a local reshuffle of the tiles, which the server never sees. */
 function shuffled<T>(items: readonly T[]): T[] {
@@ -27,11 +32,15 @@ function shuffled<T>(items: readonly T[]): T[] {
 export function GroupUpPage() {
   const { card, error, refetch } = useGame("group-up");
   const move = useGameMove("group-up");
-  const today = card?.today;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<string[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
+  // The board as it was when four tiles were sent: it stays up while they hop, then the row takes their place.
+  const [held, setHeld] = useState<GroupUpToday | null>(null);
+  const today = held ?? card?.today;
+  const reduced = useReducedMotion();
+  const later = useLater();
   const [resultOpen, setResultOpen] = useState(false);
 
   const over = today?.status === "won" || today?.status === "lost";
@@ -58,23 +67,31 @@ export function GroupUpPage() {
 
   function submit() {
     if (!today || selected.size !== 4 || move.isPending) return;
+    setHeld(today);
     move.mutate(
       { date: today.date, move: { words: [...selected] } },
       {
         onSuccess: (next) => {
           const result = next.today.game === "group-up" ? next.today.guesses.at(-1)?.result : undefined;
           if (result) setNotice(RESULT_TEXT[result]);
-          if (result === "correct") setSelected(new Set());
-          else {
+          const ended = next.today.status === "won" || next.today.status === "lost";
+          const settle = reduced ? 0 : result === "correct" ? HOP_MS : 400;
+          if (result !== "correct") {
             setShake(true);
-            setTimeout(() => setShake(false), 400);
+            // The dot goes out at once; only an ended board stays up for the shake.
+            if (!ended) setHeld(null);
           }
-          if (next.today.status === "won" || next.today.status === "lost") {
-            setSelected(new Set());
-            setResultOpen(true);
-          }
+          later(() => {
+            setHeld(null);
+            setShake(false);
+            if (result === "correct" || ended) setSelected(new Set());
+          }, settle);
+          if (ended) later(() => setResultOpen(true), settle + (next.today.status === "won" ? 900 : 1100));
         },
-        onError: (failure) => setNotice(refusalText(failure, "Could not reach Plaza")),
+        onError: (failure) => {
+          setHeld(null);
+          setNotice(refusalText(failure, "Could not reach Plaza"));
+        },
       },
     );
   }
@@ -83,7 +100,7 @@ export function GroupUpPage() {
   const groups = over ? (today?.groups ?? []) : (today?.solved ?? []);
 
   return (
-    <GamePageFrame title="Group Up" number={today?.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame game="group-up" title="Group Up" number={today?.number} error={error} onRetry={() => void refetch()}>
       {today && (
         <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,8 +132,8 @@ export function GroupUpPage() {
                 <GroupUpGrid
                   words={words}
                   selected={selected}
-                  disabled={move.isPending}
-                  shake={shake}
+                  disabled={move.isPending || held !== null}
+                  picked={move.isPending ? "sent" : shake ? "shake" : held ? "hop" : null}
                   onToggle={toggle}
                 />
               )}
@@ -145,7 +162,7 @@ export function GroupUpPage() {
               >
                 Deselect all
               </Button>
-              <Button onClick={submit} disabled={selected.size !== 4 || move.isPending}>
+              <Button onClick={submit} disabled={selected.size !== 4 || move.isPending || held !== null}>
                 Submit {selected.size}/4
               </Button>
             </div>
@@ -153,6 +170,7 @@ export function GroupUpPage() {
           {card && today.share && (
             <ResultDialog
               open={resultOpen}
+              won={today.status === "won"}
               onOpenChange={setResultOpen}
               title={today.status === "won" ? "All four groups found" : "Out of mistakes"}
               summary={

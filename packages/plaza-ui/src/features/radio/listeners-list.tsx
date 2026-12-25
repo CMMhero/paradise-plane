@@ -1,5 +1,6 @@
 import { initialsOf, type RadioPerson } from "@plaza/contracts";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
+import { Section } from "../../components/ui/card";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { OpenProfile } from "../profiles/profile-popup";
@@ -10,10 +11,11 @@ const byYouThenName = (listeners: readonly RadioPerson[], you: string | null) =>
 /** Who is tuned in right now, you first, live from the station's snapshots. */
 export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; you: string }) {
   return (
-    <section aria-labelledby="listeners-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
-      <h2 id="listeners-heading" className="text-16 font-semibold">
-        Listening ({listeners.length})
-      </h2>
+    <Section
+      title={<span id="listeners-heading">Listening ({listeners.length})</span>}
+      aria-labelledby="listeners-heading"
+      className="self-start"
+    >
       {listeners.length === 0 ? (
         <p className="text-14 text-secondary">Nobody is listening yet.</p>
       ) : (
@@ -44,7 +46,7 @@ export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; yo
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -74,7 +76,7 @@ export function ListenerFaces({
     <ul className="flex items-center -space-x-1.5" aria-label={`${label}: ${total}`}>
       {shown.map((person) => (
         <Hint key={person.sub} label={nameOf(person)}>
-          <li className="flex rounded-full ring-2 ring-surface-1">
+          <li className="flex rounded-full ring-2 ring-(--bg-surface-1)">
             <OpenProfile sub={person.sub} name={person.name} variant="face">
               <Avatar size="sm">
                 {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}

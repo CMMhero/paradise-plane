@@ -51,6 +51,8 @@ export type PackFlowEvent =
   | { type: "rip" }
   | { type: "dealt"; cards: readonly Pull[]; now: number }
   | { type: "tap"; now: number }
+  /** The top card turned face up: it stays locked `rest` ms more at most, also when a tap turned it early. */
+  | { type: "turned"; now: number; rest: number }
   | { type: "advance"; now: number }
   /** Skip the animation: straight to the summary. */
   | { type: "skip" }
@@ -87,6 +89,10 @@ export function packFlowReducer(state: PackFlow, event: PackFlowEvent): PackFlow
     }
     case "tap":
       return canAdvance(state, event.now) && state.phase === "reveal" ? { ...state, leaving: true } : state;
+    case "turned":
+      return state.phase === "reveal"
+        ? { ...state, busyUntil: Math.min(state.busyUntil, event.now + event.rest) }
+        : state;
     case "advance": {
       if (state.phase !== "reveal" || !state.leaving) return state;
       const next = state.cards[state.index + 1];
@@ -103,6 +109,23 @@ export function packFlowReducer(state: PackFlow, event: PackFlowEvent): PackFlow
     case "reset":
       return initialFlow;
   }
+}
+
+/**
+ * Runs `turn` a beat after the back has really been on screen. On a slow phone the first picture can hold the page for
+ * longer than the beat itself; a plain timer would then turn the card before anybody saw its back. Returns the cancel.
+ */
+export function afterShown(turn: () => void, beat: number): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      timer = setTimeout(turn, beat);
+    });
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
 }
 
 /** A press that moves less than this many pixels is a tap, not a drag. */

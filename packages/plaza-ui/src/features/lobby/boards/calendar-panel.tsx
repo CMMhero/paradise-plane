@@ -218,7 +218,6 @@ export function CalendarPanel({ tools }: { tools: HostLobbyTools | null }) {
           <ul className="flex flex-col gap-1">
             {holidays.map((day) => (
               <li key={day.name} className="flex items-center gap-2 text-14">
-                <span aria-hidden>{day.emoji}</span>
                 <span className="min-w-0 flex-1 truncate">{day.name}</span>
                 <Badge variant={day.kind === "holiday" ? "destructive" : "secondary"}>
                   {day.kind === "holiday" ? "Public holiday" : "Special day"}

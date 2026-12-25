@@ -32,7 +32,7 @@ describe("greenery", () => {
 
   test("the live leaves stand where the room's decor put the plants", () => {
     const garden = greensOf(roomById("garden"));
-    expect(garden.filter((mark) => mark.kind === "tree")).toHaveLength(5);
+    expect(garden.filter((mark) => mark.kind === "tree")).toHaveLength(2); // the other three are palms
     expect(garden.filter((mark) => mark.kind === "reeds").length).toBeGreaterThan(0);
     expect(greensOf(roomById("garden"))).toBe(garden);
     expect(greensOf(roomById("lounge")).length).toBeGreaterThan(3);

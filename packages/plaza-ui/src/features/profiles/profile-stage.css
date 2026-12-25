@@ -1,0 +1,55 @@
+/*
+ * The profile card on a worn background (2.48). The background is one layer behind the whole card (ProfileFrame), so
+ * the body paints nothing: every gap between the header, the sections and the showcase shows it. The plates are solid
+ * and carry their own edge, whatever the background and whatever card surface the owner picked, so text on them reads
+ * as it does without a background. `data-stage` is doubled to win over the body's own tray.
+ */
+.pz-profile-stage {
+  --pz-round: 0.875rem;
+  --pz-gap: 0.75rem;
+  --pz-rim: 0.625rem;
+}
+@media (min-width: 40rem) {
+  .pz-profile-stage {
+    --pz-round: 1rem;
+    --pz-gap: 0.875rem;
+    --pz-rim: 0.75rem;
+  }
+}
+/* No frame: the rim is one more gap. */
+.pz-profile-stage:not(:has(> .pz-card)) {
+  --pz-rim: var(--pz-gap);
+}
+
+/* With a frame and no background the body fills the frame to its edge, so its corners are the plates' own. */
+[data-framed]:not([data-stage]) {
+  padding: 0;
+}
+
+[data-stage][data-stage] {
+  gap: var(--pz-gap);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-stage][data-stage] [data-plate] {
+  border-radius: var(--pz-inner);
+  background-color: var(--bg-layer-1);
+  border-color: transparent;
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--txt-primary) 12%, transparent),
+    0 1px 2px oklch(0 0 0 / 12%),
+    0 8px 20px -10px oklch(0 0 0 / 35%);
+}
+:where([data-theme*="dark"]) [data-stage][data-stage] [data-plate] {
+  background-color: color-mix(in oklch, var(--bg-layer-1), var(--txt-primary) 3%);
+  box-shadow:
+    0 0 0 1px oklch(1 0 0 / 10%),
+    0 1px 2px oklch(0 0 0 / 45%),
+    0 10px 24px -10px oklch(0 0 0 / 60%);
+}
+@media (forced-colors: active) {
+  [data-stage][data-stage] [data-plate] {
+    border: 1px solid CanvasText;
+  }
+}

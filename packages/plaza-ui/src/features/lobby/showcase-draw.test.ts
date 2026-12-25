@@ -1,7 +1,8 @@
 import { roomById, type ShowcaseItem } from "@plaza/contracts";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import type { DrawPerson, Scene } from "./lobby-draw";
-import { chipRadius, chipSpot, drawShowcase, resetShowcaseDraw, toneColour } from "./showcase-draw";
+import { chipRadius, chipSpot, drawShowcase, resetShowcaseDraw } from "./showcase-draw";
+import { toneColour } from "./tone-colour";
 
 function fakeContext() {
   const calls = { arcs: 0, texts: [] as string[], rects: 0 };
@@ -84,7 +85,7 @@ describe("chipSpot", () => {
     expect(chipRadius(1)).toBe(8);
     expect(chipRadius(0.1)).toBeCloseTo(8 / 0.78);
   });
-  test("tones fall back to grey", () => {
+  test("tones fall back to gray", () => {
     expect(toneColour("gold")).toBe("#f2c14e");
     expect(toneColour("???")).toBe("#8f98a6");
   });

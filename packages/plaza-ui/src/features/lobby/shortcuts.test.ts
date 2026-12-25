@@ -47,15 +47,15 @@ describe("lobby shortcuts", () => {
     expect(press("Tab", { shiftKey: true })).toEqual({ kind: "shortcut", id: "cycle" });
   });
 
-  test("the chat panel's tabs, the room picker, full screen and the cheat sheet keep their keys", () => {
+  test("the chat panel's tabs, the rooms and map (M or R), full screen and the cheat sheet keep their keys", () => {
     expect(press("g")).toEqual({ kind: "shortcut", id: "messages" });
     expect(press("m")).toEqual({ kind: "shortcut", id: "map" });
     expect(press("p")).toEqual({ kind: "shortcut", id: "people" });
-    expect(press("r")).toEqual({ kind: "shortcut", id: "rooms" });
+    expect(press("r")).toEqual({ kind: "shortcut", id: "map" });
     expect(press("f")).toEqual({ kind: "shortcut", id: "fullscreen" });
     for (const id of ["chat", "messages", "people"] as const)
       expect(SHORTCUTS.find((entry) => entry.id === id)?.action).toMatch(/chat panel/);
-    expect(SHORTCUTS.find((entry) => entry.id === "rooms")?.action).toBe("Switch room");
+    expect(SHORTCUTS.find((entry) => entry.id === "map")?.action).toMatch(/^Rooms and map/);
   });
 
   test("zoom keys: + (with or without Shift, or =), − and 0, all in the cheat sheet", () => {

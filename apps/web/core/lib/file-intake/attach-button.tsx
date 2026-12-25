@@ -18,22 +18,35 @@ type Props = {
   disabled?: boolean;
   size?: IconButtonProps["size"];
   className?: string;
+  /** Hanya untuk pemilihnya (kamera HP); tipe yang sah tetap urusan server. */
+  accept?: string;
+  icon?: IconButtonProps["icon"];
+  label?: string;
 };
 
-export function AttachButton({ onFiles, multiple = true, disabled = false, size = "base", className }: Props) {
+export function AttachButton({
+  onFiles,
+  multiple = true,
+  disabled = false,
+  size = "base",
+  className,
+  accept,
+  icon = Paperclip,
+  label: namaTombol,
+}: Props) {
   const { t } = useTranslation();
   const { open, inputProps } = useFileIntake({ onFiles, multiple, disabled });
-  const label = t("chat_ui.attach_file");
+  const label = namaTombol ?? t("chat_ui.attach_file");
 
   return (
     <>
-      <input {...inputProps} aria-label={label} />
+      <input {...inputProps} accept={accept} aria-label={label} />
       <Tooltip tooltipContent={label}>
         <IconButton
           type="button"
           variant="ghost"
           size={size}
-          icon={Paperclip}
+          icon={icon}
           onClick={open}
           disabled={disabled}
           aria-label={label}

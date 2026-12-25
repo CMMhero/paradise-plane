@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vite-plus/test";
+import { shortUnlock } from "./collection-items";
 import { CollectionHub, equipErrorMessage } from "./collection-page";
 import { packCounts, overallCompletion } from "./collection-model";
 import { CollectionApiError } from "../../lib/collection-api";
@@ -66,6 +67,14 @@ describe("collection hub", () => {
     expect(out).toMatch(/Avatar borders.*1\/3/);
     expect(out).toContain("Worn");
     expect(out).toContain("Locked");
+    // Every tile says its state in words, on screen and not only to a screen reader; a locked one says how to get it.
+    const states = [...out.matchAll(/data-testid="tile-state">(.*?)<\/span><\/span>/g)].map((m) => m[1]);
+    expect(states.length).toBe(out.match(/data-testid="collection-item"/g)!.length);
+    for (const state of states) expect(state).toMatch(/(Worn|Owned|Locked)$/);
+    expect(out).toContain('data-testid="tile-unlock"');
+    // What is worn says so on its picture, and only that one.
+    expect(out.match(/data-testid="wearing-mark"/g)).toHaveLength(1);
+    expect(out.match(/data-worn="true"/g)).toHaveLength(1);
     // Requirements, season labels and the kept-from-before mark belong to the detail dialog, not the tile.
     expect(out).not.toContain("Locked: Level 12");
     expect(out).not.toContain("Kept from before");
@@ -131,4 +140,9 @@ describe("equip errors", () => {
     expect(equipErrorMessage(new CollectionApiError(403, "locked", null))).toBe("That one is still locked.");
     expect(equipErrorMessage(new Error("x"))).toBe("Could not change that. Try again.");
   });
+});
+
+test("a tile gives the first way to an item, whole", () => {
+  expect(shortUnlock("Level 30, or level 20 (done earlier)")).toBe("Level 30");
+  expect(shortUnlock("Reach level 11")).toBe("Reach level 11");
 });

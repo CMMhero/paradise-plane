@@ -115,10 +115,21 @@ const bentuk = (b: TBarisTampil[]) =>
   assert.equal(permintaan.dariSaya, false);
   assert.equal(hasil.dariSaya, true);
   assert.equal(hasil.ringkas, true);
-  assert.equal(permintaan.putusan.get("a0"), "disetujui");
-  assert.equal(permintaan.putusan.get("a9"), "ditolak");
+  assert.equal(permintaan.putusan.get("a0")?.status, "disetujui");
+  assert.equal(permintaan.putusan.get("a9")?.status, "ditolak");
   assert.equal(permintaan.putusan.get("a11"), undefined);
   assert.deepEqual(ringkasRentetan("hasil", hasil.pesan), { golongan: "hasil", jumlah: 11, disetujui: 9, ditolak: 2 });
+}
+
+// Permintaan tunggal membawa siapa yang memutuskan dan kapan, dari kartu hasilnya.
+{
+  const b = susun([minta(0), teks("ok", BUDI, 2), putus(0, 3, "rejected")]);
+  const satu = b.find((x) => x.jenis === "pesan" && x.pesan.id === "m0");
+  assert.deepEqual(satu?.jenis === "pesan" ? satu.pemutus : null, {
+    status: "ditolak",
+    oleh: BUDI,
+    pada: putus(0, 3).created_at,
+  });
 }
 
 // Hasil tanpa permintaan yang tampak (sudah lama, atau ada obrolan di antaranya) dijabarkan penuh.

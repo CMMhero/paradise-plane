@@ -48,7 +48,7 @@ describe("HeatmapGrid", () => {
     expect(html).toMatch(/data-today="true" data-date="2026-12-17"/);
   });
 
-  test("each day is labelled with its date and count; the grid with the total", () => {
+  test("each day is labeled with its date and count; the grid with the total", () => {
     const html = render(streakCells(data({ "2026-12-16": 2 })));
     expect(html).toContain('aria-label="Wed 16 Dec 2026: 2 items finished"');
     expect(html).toContain('aria-label="Sat 12 Dec 2026 (weekend): 0 items finished"');

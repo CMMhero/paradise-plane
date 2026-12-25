@@ -216,6 +216,10 @@ export type WidgetDef = {
   surfaces: readonly Surface[];
   /** The admin switch the widget needs; null when it is always on. Off hides it everywhere. */
   feature: PlazaFeature | null;
+  /** A second switch that also turns it on. */
+  or?: PlazaFeature;
+  /** No longer offered; a board that has it keeps it. */
+  retired?: true;
   /** Shown on room boards. A room has no owner, so nothing personal may appear. */
   roomSafe: boolean;
 };
@@ -454,16 +458,19 @@ export const WIDGETS = {
   games: {
     ...session,
     name: "Daily games",
-    description: "Today's daily games, and whether you've played.",
+    description: "Today's daily games and the Daily SAP, and whether you've played.",
     minSize: "1x1",
     maxSize: "4x4",
     defaultSize: "2x1",
     feature: "games",
+    or: "sap-lab",
   },
   sap: {
     ...session,
     name: "Daily SAP",
-    description: "Today's SAP Lab card.",
+    description: "Today's Daily SAP.",
+    // On the daily games widget since 2.48. Tiles people already have stay.
+    retired: true,
     minSize: "1x1",
     maxSize: "4x4",
     defaultSize: "2x1",
@@ -591,14 +598,14 @@ export const HOME_PHONE_COLS = 2;
 export const HOME_MAX_TILES = 24;
 
 /** Whether a widget shows for a caller with these enabled features (`null`: no claim, all on). */
-export const widgetOn = (def: Pick<WidgetDef, "feature">, isOn: (feature: string) => boolean): boolean =>
-  def.feature === null || isOn(def.feature);
+export const widgetOn = (def: Pick<WidgetDef, "feature" | "or">, isOn: (feature: string) => boolean): boolean =>
+  def.feature === null || isOn(def.feature) || (def.or !== undefined && isOn(def.or));
 
 /** The widgets a surface offers, in registry order. */
 export const catalogFor = (surface: Surface, isOn: (feature: string) => boolean = () => true): WidgetKey[] =>
   WIDGET_KEYS.filter((key) => {
     const def: WidgetDef = WIDGETS[key];
-    return def.surfaces.includes(surface) && widgetOn(def, isOn);
+    return !def.retired && def.surfaces.includes(surface) && widgetOn(def, isOn);
   });
 
 export type CellSize = { w: number; h: number };
@@ -900,8 +907,7 @@ export const DEFAULT_HOME: HomeBoard = {
     homeTile("xp", 3, 0, 1, 1),
     homeTile("focus", 2, 1, 2, 1),
     homeTile("radio", 0, 2, 2, 2),
-    homeTile("games", 2, 2, 1, 1),
-    homeTile("sap", 3, 2, 1, 1),
+    homeTile("games", 2, 2, 2, 1),
     homeTile("leaderboard", 2, 3, 2, 1),
     homeTile("kanban", 0, 4, 4, 2),
     homeTile("weather", 0, 6, 2, 1),

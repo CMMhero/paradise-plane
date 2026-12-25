@@ -5,16 +5,23 @@ import "./coins.css";
 const coinsText = (n: number) => `${n} ${n === 1 ? "coin" : "coins"}`;
 
 /** "2 coins in 3 more visit days". */
-export function nextVisitText(stamp: number): string {
-  const { visits, coins } = nextLoginCoins(stamp);
+export function nextVisitText({ stamp, rules }: Pick<VisitState, "stamp" | "rules">): string {
+  const { visits, coins } = nextLoginCoins(stamp, rules?.card);
   return visits === 1 ? `Next visit day: ${coinsText(coins)}` : `${coinsText(coins)} in ${visits} more visit days`;
 }
 
 /** The seven stamps of a visit card. Paying days show their coins; filled ones are done, today's pops in when `fresh`. */
-export function VisitDots({ stamp, fresh = false }: { stamp: VisitState["stamp"]; fresh?: boolean }) {
+export function VisitDots({
+  visit: { stamp, rules },
+  fresh = false,
+}: {
+  visit: Pick<VisitState, "stamp" | "rules">;
+  fresh?: boolean;
+}) {
+  const card = rules?.card ?? LOGIN_COINS;
   return (
-    <ol className="flex items-center gap-1.5" aria-label={`Visit ${stamp} of ${LOGIN_COINS.length}`}>
-      {LOGIN_COINS.map((coins, i) => {
+    <ol className="flex items-center gap-1.5" aria-label={`Visit ${stamp} of ${card.length}`}>
+      {card.map((coins, i) => {
         const done = i < stamp;
         return (
           <li

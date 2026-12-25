@@ -449,7 +449,7 @@ export type Gait = { phase: number; amount: Spring };
 export const gait = (phase = 0): Gait => ({ phase, amount: spring(0) });
 
 /** The slowest and quickest stride, radians per second (a stroll to a hurry). */
-export const GAIT_MIN = 7;
+export const GAIT_MIN = 4;
 export const GAIT_MAX = 16;
 
 export function stepGait(g: Gait, speed: number, moving: boolean, dt: number, unitsPerRadian = 26): Gait {

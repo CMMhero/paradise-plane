@@ -1,16 +1,18 @@
 {
   "name": "@plaza/ui",
-  "version": "2.47.0",
+  "version": "2.48.0",
   "private": true,
   "description": "Plaza's pages for Space. Space copies this source in with `pnpm plaza:sync` and compiles it; see README.",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/lobby/act-eggs.ts"
   ],
   "exports": {
     ".": "./src/index.ts",
     "./dev": "./src/dev.ts",
     "./screensaver": "./src/screensaver/index.ts",
+    "./studio": "./src/studio/index.ts",
     "./theme/*": "./src/theme/*"
   },
   "dependencies": {

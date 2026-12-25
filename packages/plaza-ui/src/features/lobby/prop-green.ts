@@ -1,5 +1,8 @@
 import { celShade } from "./cel";
 import { onCanvasReset } from "./canvas-reset";
+import { drawSoft } from "./prop-sway";
+import { sharpScale } from "./sharp-scale";
+import { BUNCH, FLOWER_GAP } from "./flower-row";
 import { EDGE, SEAM, slab, under } from "./prop-kit";
 import { hash, mix, rgba, richPaint, shade, stamp, type Box, type Paint, type PathPen } from "./room-art-kit";
 
@@ -567,12 +570,20 @@ export function tree(p: Paint, trunkX: number, trunkY: number) {
 export function shrub(p: Paint, x: number, y: number) {
   p.shadow(x - 24, y - 12, 48, 26, 5);
   p.contact(x, y + 14, 28, 6, 0.3);
-  const seed = seedAt(x, y);
+  // Five of them, however many shrubs: each is one sprite.
+  const seed = seedAt(x, y) % 5;
   const base = ["#4a9c62", "#5ea64f", "#3f8f68"][seed % 3]!;
   clump(p, x - 13, y + 2, 14, 11.5, mix(base, "#1f5a3c", 0.4), seed, 2.2);
   clump(p, x + 13, y + 3, 14, 11, mix(base, "#1f5a3c", 0.4), seed + 2, 2.2);
+  if (p.rich) p.mark?.(`shrub:${seed % 5}`, x, y);
+  else clump(p, x, y - 3, 17, 14, base, seed + 4, 2.3);
+}
+
+/** The shrub's near mass and its blossom: the part that sways (prop-sway.ts). */
+export function shrubTop(p: Paint, x: number, y: number, seed: number) {
+  const base = ["#4a9c62", "#5ea64f", "#3f8f68"][seed % 3]!;
   clump(p, x, y - 3, 17, 14, base, seed + 4, 2.3);
-  const bloom = ["#f2a0c4", "#ffffff", "#f6c453"][(seed >> 2) % 3]!;
+  const bloom = ["#f2a0c4", "#ffffff", "#f6c453"][(seed * 2) % 3]!;
   for (let i = 0; i < 7; i++) {
     const bx = x - 20 + hash(i, seed) * 40;
     const by = y - 10 + hash(seed, i) * 17;
@@ -643,6 +654,10 @@ export function hedge(p: Paint, x: number, y: number, w: number, h: number, colo
     });
   sprinkle(x, y, topW, topH - 4, shade(colour, 0.08), many, seed + 1);
   sprinkle(x, y, topW, topH - 4, celShade(colour, 0.16), many, seed + 2);
+  // Loose sprigs along the edge that faces us, for the wind.
+  if (p.rich && w > 120 && y > 100)
+    for (let sx = x + 30, i = 0; sx < x + w - 20; sx += 58 + hash(i, seed) * 26, i++)
+      p.mark?.(`sprig:${i % 4}`, sx, y + 3 + hash(seed, i) * 3);
   if (!tall && h - topH > 6)
     sprinkle(x, y + topH + 2, w, h - topH - 2, shade(dark, 0.05), Math.round(many * 0.5), seed + 4);
 }
@@ -651,10 +666,10 @@ export function hedge(p: Paint, x: number, y: number, w: number, h: number, colo
 // Flower beds and stones
 // ---------------------------------------------------------------------------------------------
 
-type Bloom = "tulip" | "daisy" | "lavender";
+export type Bloom = "tulip" | "daisy" | "lavender";
 
 /** One flower in a 14 by 22 box, its stem's foot at (7, 21). */
-function flower(p: Paint, ox: number, oy: number, kind: Bloom, colour: string) {
+export function flower(p: Paint, ox: number, oy: number, kind: Bloom, colour: string) {
   const x = ox + 7;
   const foot = oy + 21;
   const head = oy + (kind === "daisy" ? 8 : 7);
@@ -714,11 +729,19 @@ export function flowerBed(p: Paint, x: number, y: number, w: number, colours: re
   const kinds: readonly Bloom[] = ["tulip", "daisy", "lavender"];
   for (const row of [0, 1, 2]) {
     let i = row * 5;
-    for (let fx = x + 3 + (row % 2) * 6.5; fx + 14 <= x + w - 2; fx += 13, i++) {
+    let bunch: string[] = [];
+    for (let fx = x + 3 + (row % 2) * 6.5; fx + 14 <= x + w - 2; fx += FLOWER_GAP, i++) {
       const colour = colours[(i + row) % colours.length]!;
       const kind = kinds[Math.floor((fx - x) / (w / 3)) % 3]!;
-      const fy = y - 11 + row * 10.5 + hash(i, row) * 2;
-      stamp(p, `flower-${kind}-${colour}`, fx, fy, 14, 22, (q, ox, oy) => flower(q, ox, oy, kind, colour));
+      const top = y - 11 + row * 10.5;
+      const fy = top + Math.round(hash(i, row) * 2);
+      // The back row stands in the lee of the others; those two move, a bunch at a time (prop-sway.ts).
+      if (row > 0 && p.rich) {
+        bunch.push(`${kind},${colour},${fy - top}`);
+        if (bunch.length < BUNCH && fx + FLOWER_GAP + 14 <= x + w - 2) continue;
+        p.mark?.(`flowers:${bunch.join(";")}`, fx - (bunch.length - 1) * FLOWER_GAP, top);
+        bunch = [];
+      } else stamp(p, `flower-${kind}-${colour}`, fx, fy, 14, 22, (q, ox, oy) => flower(q, ox, oy, kind, colour));
     }
   }
 }
@@ -1036,7 +1059,22 @@ type LeafSprite = Box & { image: HTMLCanvasElement };
 const sprites = new Map<string, LeafSprite>();
 onCanvasReset(() => sprites.clear());
 
+/** Finding the leaves' edges reads the canvas back, which is slow for a big one: up close a small one tells. */
+const TRIM_SCALE = 6;
+
 function leafSprite(kind: Swaying, mark: GreenMark, scale: number): LeafSprite | null {
+  if (scale > TRIM_SCALE) {
+    const small = leafSprite(kind, mark, TRIM_SCALE / 2);
+    const image = document.createElement("canvas");
+    const g = small && image.getContext("2d");
+    if (!small || !g) return null;
+    const pad = 1;
+    image.width = Math.ceil((small.w + pad * 2) * scale);
+    image.height = Math.ceil((small.h + pad * 2) * scale);
+    g.setTransform(scale, 0, 0, scale, (pad - small.x) * scale, (pad - small.y) * scale);
+    kind.paint(richPaint(g, { scale }).p, 0, 0, mark);
+    return { image, x: small.x - pad, y: small.y - pad, w: image.width / scale, h: image.height / scale };
+  }
   const { side, up, down } = kind.reach;
   const w = side * 2 * scale;
   const h = (up + down) * scale;
@@ -1074,15 +1112,17 @@ function leafSprite(kind: Swaying, mark: GreenMark, scale: number): LeafSprite |
  * the root stays put and the tips travel). `k`: device pixels per unit on screen.
  */
 export function drawFoliage(ctx: CanvasRenderingContext2D, mark: GreenMark, angle: number, k: number): void {
+  if (drawSoft(ctx, mark, angle, k)) return;
   const kind = SWAYING[mark.kind];
   if (!kind || typeof document === "undefined") return;
-  const scale = Math.min(6, Math.max(1, Math.ceil(k * 2) / 2));
+  const reach = (kind.reach.up + kind.reach.down) * kind.reach.side * 2;
+  const scale = sharpScale(k, reach, 1, 6_500_000);
   const key = `${kind.key(mark.x, mark.y)}@${scale}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     const made = leafSprite(kind, mark, scale);
     if (!made) return;
-    if (sprites.size > 40) sprites.clear();
+    if (sprites.size > (scale > TRIM_SCALE ? 10 : 40)) sprites.clear();
     sprites.set(key, (sprite = made));
   }
   const { x, y } = kind.root(mark.x, mark.y);

@@ -1,5 +1,5 @@
 import {
-  CUSTOM_TINT_LEVEL,
+  QUESTS_LABEL,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
   contextFrom,
@@ -11,11 +11,11 @@ import {
   LOBBY_BEARDS,
   LOBBY_BROWS,
   LOBBY_CHAT_BUBBLES,
+  LOBBY_COMINGS,
   LOBBY_CHEEKS,
   LOBBY_COLORS,
   LOBBY_EARS,
   LOBBY_FACE_MASKS,
-  LOBBY_FACES,
   LOBBY_EXTRAS,
   LOBBY_EYE_COLORS,
   LOBBY_EYES,
@@ -66,6 +66,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogPortal, DialogTitle } from "../../components/ui/dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -75,6 +76,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
 import { Slider } from "../../components/ui/slider";
+import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { Hint } from "../../components/ui/tooltip";
 import { useMe } from "../../hooks/use-me";
 import { COLLECTION_ME_KEY, PRESETS_KEY, putEquip, useCollectionMe } from "../../lib/collection-api";
@@ -91,12 +93,20 @@ import {
   SKIN_NAMES,
 } from "./avatar-parts";
 import { AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import type { Coming } from "./arrival-fx";
 import { BubbleSwatch } from "./chat-preview";
 import { filterCount, LOOK_RARITIES, NO_FILTER, passesFilter, rarityOfPart, type LookFilter } from "./look-filter";
 import { LookFrame } from "./look-frame";
 import { guardLook } from "./look-guard";
+import { openQuests } from "./quests-api";
+import { factsLine, partFacts, thingFacts, type ItemFacts } from "./item-facts";
+import { TipArea, tipKey } from "./item-tip";
+import { useGrowing } from "./near-view";
+import { useHoverPreview, useShown, type HoverHandlers, type HoverPreview } from "./hover-preview";
+import { isAnimated, triggersOf } from "./live-moves";
+import { AnimatedMark } from "./animated-mark";
 import { edit, redo, startHistory, undo } from "./look-history";
-import { LookStage, type StageFocus } from "./look-stage";
+import { LookStage, StageNote, type StageFocus, type StagePlay } from "./look-stage";
 import { PanelChromeContext, PanelHeader } from "./panel-header";
 import { TOUCH_PANEL } from "./touch-panel";
 import { maskInSlot, maskTakesColour } from "./figure-masks";
@@ -117,7 +127,7 @@ import { lobbySession } from "./use-lobby-session";
 
 type PartField = keyof typeof PARTS;
 
-/** The categories, in order: value and label. "Settings" only shows with something to put in it. */
+/** The categories, in order: value and label. */
 const TABS = [
   ["looks", "Looks"],
   ["body", "Body"],
@@ -128,7 +138,6 @@ const TABS = [
   ["fun", "Pet"],
   ["talk", "Talk"],
   ["styles", "Styles"],
-  ["more", "Settings"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 /** What the preview comes close to on each page. */
@@ -140,17 +149,15 @@ const CHOOSERS: readonly {
   legend: string;
   options: readonly string[];
   zoom: ThumbZoom;
-  /** Part of the drawn face: picking one takes the initials off. */
-  drawn?: boolean;
 }[] = [
   { field: "shape", legend: "Head", options: LobbyShape.options, zoom: "head" },
   { field: "ears", legend: "Ears", options: LOBBY_EARS, zoom: "head" },
-  { field: "eyes", legend: "Eyes", options: LOBBY_EYES, zoom: "face", drawn: true },
-  { field: "brows", legend: "Eyebrows", options: LOBBY_BROWS, zoom: "face", drawn: true },
-  { field: "nose", legend: "Nose", options: LOBBY_NOSES, zoom: "face", drawn: true },
-  { field: "mouth", legend: "Mouth", options: LOBBY_MOUTHS, zoom: "face", drawn: true },
-  { field: "cheeks", legend: "Face extras", options: LOBBY_CHEEKS, zoom: "face", drawn: true },
-  { field: "beard", legend: "Facial hair", options: LOBBY_BEARDS, zoom: "face", drawn: true },
+  { field: "eyes", legend: "Eyes", options: LOBBY_EYES, zoom: "face" },
+  { field: "brows", legend: "Eyebrows", options: LOBBY_BROWS, zoom: "face" },
+  { field: "nose", legend: "Nose", options: LOBBY_NOSES, zoom: "face" },
+  { field: "mouth", legend: "Mouth", options: LOBBY_MOUTHS, zoom: "face" },
+  { field: "cheeks", legend: "Face extras", options: LOBBY_CHEEKS, zoom: "face" },
+  { field: "beard", legend: "Facial hair", options: LOBBY_BEARDS, zoom: "face" },
   { field: "hair", legend: "Style", options: LOBBY_HAIR_STYLES, zoom: "head" },
   { field: "outfit", legend: "Top", options: LOBBY_OUTFITS, zoom: "body" },
   { field: "pants", legend: "Pants", options: LOBBY_PANTS, zoom: "legs" },
@@ -233,7 +240,24 @@ const legendClass = "mb-1 text-12 font-medium text-secondary";
 /** A locked tile: still focusable and previewable, but picking it only explains why it is shut. */
 const lockedClass = "text-secondary";
 
-type Peek = { field: UnlockField; value: string } | null;
+/** A choice being tried on with the mouse or the keyboard: exactly the look picking it would give. */
+type Peek = {
+  look: LobbyAvatar;
+  label: string;
+  locked: LockedPart | null;
+  /** What to play on the stage while it is tried on: a bubble's line, or an effect over and over. */
+  play: StagePlay | null;
+};
+
+/** The three moments an arrival effect plays, and where each is kept in the look. */
+const COMING_SLOTS = [
+  ["arrival", "Arrive", "What the room sees when you come in."],
+  ["leaving", "Leave", "When you go to another room or offline. It plays backwards."],
+  ["teleport", "Teleport", "For the lift, the room list and being brought over: out at one end, in at the other."],
+] as const satisfies readonly (readonly [keyof LobbyAvatar, string, string])[];
+type ComingSlot = (typeof COMING_SLOTS)[number][0];
+const COMING_WORDS = { follow: "Same as arriving", none: "Nothing" };
+const COMING_OF = { arrival: "in", leaving: "exit", teleport: "tp" } as const satisfies Record<ComingSlot, Coming>;
 
 /**
  * What every chooser needs to know about locks. `lockOf` is null for an open value and for one the
@@ -244,13 +268,13 @@ type Gate = {
   kept: (field: UnlockField, value: string) => boolean;
   /** Whether the filter lets a value show (the one worn always does). */
   shows: (field: UnlockField, value: string, worn: boolean) => boolean;
-  peek: (next: Peek) => void;
-  refuse: (field: UnlockField, value: string, part: LockedPart) => void;
+  hover: HoverPreview<Peek>;
+  /** What trying on `value` of `field` shows, given the look picking it gives. */
+  peek: (field: UnlockField, value: string, look: LobbyAvatar) => Peek;
+  refuse: (field: UnlockField, value: string, part: LockedPart, look: LobbyAvatar) => void;
 };
 
-const OPEN_GATE: Gate = { lockOf: () => null, kept: () => false, shows: () => true, peek: () => {}, refuse: () => {} };
-
-/** The lock chip in a tile's corner, and the reason for screen readers and the tooltip. */
+/** The lock chip in a tile's corner, and the reason for screen readers. The tip (item-tip.tsx) says it too. */
 function LockChip({ part }: { part: LockedPart }) {
   return (
     <>
@@ -266,45 +290,42 @@ function LockChip({ part }: { part: LockedPart }) {
   );
 }
 
-/** Props a gated radio tile spreads: preview on hover and focus, explain instead of pick. */
-function gatedTile(gate: Gate, field: UnlockField, value: string, onPick: () => void) {
+/** Props a gated radio tile spreads: try on under the mouse, explain a locked one instead of picking it. */
+function gatedTile(gate: Gate, field: UnlockField, value: string, look: () => LobbyAvatar, onPick: () => void) {
   const part = gate.lockOf(field, value);
   const kept = !part && gate.kept(field, value);
+  const peek = () => gate.peek(field, value, look());
   return {
     part,
     kept,
-    hint: part
-      ? `${partLabel(field, value)}: ${lockReason(part)}`
-      : kept
-        ? "Kept from before. Locked again once you switch away."
-        : undefined,
-    label: part ? { onMouseEnter: () => gate.peek({ field, value }), onMouseLeave: () => gate.peek(null) } : {},
+    label: { ...tipKey(`${field}:${value}`), ...gate.hover.on(peek) },
     input: {
       "aria-disabled": part ? true : undefined,
-      onChange: () => (part ? gate.refuse(field, value, part) : onPick()),
-      onFocus: part ? () => gate.peek({ field, value }) : undefined,
-      onBlur: part ? () => gate.peek(null) : undefined,
+      onChange: () => (part ? gate.refuse(field, value, part, look()) : onPick()),
+      // An open one is picked as the arrow keys reach it; a locked one can only be looked at.
+      onFocus: part ? () => !gate.hover.touched() && gate.hover.show(peek()) : undefined,
+      onBlur: part ? gate.hover.clear : undefined,
     },
   };
 }
 
-/** Plain text chips, for the face type and emoji. */
+/** Plain text chips, for a pet's size. */
 function Choices<T extends string>({
   legend,
   name,
   value,
   options,
   onPick,
+  hover,
   render,
-  className,
 }: {
   legend: string;
   name: string;
   value: T;
   options: readonly T[];
   onPick: (value: T) => void;
-  render: (value: T) => ReactNode;
-  className?: (value: T) => string;
+  hover: (value: T) => HoverHandlers;
+  render: (value: T) => string;
 }) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
@@ -312,7 +333,7 @@ function Choices<T extends string>({
       <div className="flex flex-wrap gap-2">
         {options.map((choice) => (
           // oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour
-          <label key={choice} className={cn(option, className?.(choice))}>
+          <label key={choice} className={option} {...hover(choice)}>
             {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
             <input
               type="radio"
@@ -338,72 +359,79 @@ function PartChoices<K extends PartField>({
   legend,
   options,
   draft,
-  initials,
   photo,
   zoom,
   onPick,
-  gate = OPEN_GATE,
+  lookOf,
+  gate,
   names,
 }: {
   field: K;
   legend: string;
   options: readonly LobbyAvatar[K][];
   draft: LobbyAvatar;
-  initials: string;
   photo: string | null;
   zoom: ThumbZoom;
   onPick: (value: LobbyAvatar[K]) => void;
-  gate?: Gate;
+  /** The look picking `value` gives. */
+  lookOf: (value: LobbyAvatar[K]) => LobbyAvatar;
+  gate: Gate;
   /** Words for the choices when they depend on the rest of the look (a coat on this species). */
   names?: Record<string, string>;
 }) {
   const labels: Record<string, string> = names ?? PARTS[field];
   const shown = options.filter((choice) => gate.shows(field, String(choice), draft[field] === choice));
+  const count = useGrowing(shown.length);
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={legendClass}>{legend}</legend>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2 @xl/parts:grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))]">
-        {shown.map((choice) => {
+        {shown.slice(0, count).map((choice) => {
           const value = String(choice);
-          const tile = gatedTile(gate, field, value, () => onPick(choice));
+          const tile = gatedTile(
+            gate,
+            field,
+            value,
+            () => lookOf(choice),
+            () => onPick(choice),
+          );
           return (
-            <Hint key={value} label={tile.hint}>
-              {/* oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour */}
-              <label
-                data-locked={tile.part ? "" : undefined}
-                className={cn(
-                  option,
-                  "flex min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-12 leading-tight",
-                  tile.part && lockedClass,
+            // oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour
+            <label
+              key={value}
+              data-locked={tile.part ? "" : undefined}
+              className={cn(
+                option,
+                "flex min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-12 leading-tight",
+                tile.part && lockedClass,
+              )}
+              {...tile.label}
+            >
+              {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
+              <input
+                type="radio"
+                name={`lobby-${field}`}
+                className="sr-only"
+                checked={draft[field] === choice}
+                {...tile.input}
+              />
+              <span className={cn("contents", tile.part && "[&>*]:opacity-60")}>
+                {field === "chat_bubble" ? (
+                  <BubbleSwatch avatar={draft} value={choice as LobbyAvatar["chat_bubble"]} />
+                ) : (
+                  <AvatarThumb
+                    avatar={{ ...draft, [field]: choice } as LobbyAvatar}
+                    photo={photo}
+                    zoom={zoom}
+                    size={zoom === "arrival" ? 56 : undefined}
+                  />
                 )}
-                {...tile.label}
-              >
-                {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
-                <input
-                  type="radio"
-                  name={`lobby-${field}`}
-                  className="sr-only"
-                  checked={draft[field] === choice}
-                  {...tile.input}
-                />
-                <span className={cn("contents", tile.part && "[&>*]:opacity-60")}>
-                  {field === "chat_bubble" ? (
-                    <BubbleSwatch avatar={draft} value={choice as LobbyAvatar["chat_bubble"]} />
-                  ) : (
-                    <AvatarThumb
-                      avatar={{ ...draft, [field]: choice } as LobbyAvatar}
-                      initials={initials}
-                      photo={photo}
-                      zoom={zoom}
-                      size={zoom === "arrival" ? 56 : undefined}
-                    />
-                  )}
-                </span>
-                <span className="max-w-full text-center wrap-break-word">{labels[value]}</span>
-                {tile.part && <LockChip part={tile.part} />}
-                {tile.kept && <span className="sr-only">. Kept from before; locked again once you switch away.</span>}
-              </label>
-            </Hint>
+              </span>
+              <span className="max-w-full text-center wrap-break-word">{labels[value]}</span>
+              {isAnimated(field, value) && <AnimatedMark className="absolute top-0.5 left-0.5" />}
+              {tile.part && <LockChip part={tile.part} />}
+              {tile.kept && <span className="sr-only">. Kept from before; locked again once you switch away.</span>}
+            </label>
           );
         })}
       </div>
@@ -412,9 +440,78 @@ function PartChoices<K extends PartField>({
 }
 
 /**
+ * Coming and going: one grid of effects for three moments, picked with the switch above it. Leaving and
+ * teleporting borrow the arrivals, so an effect opens for all three at once.
+ */
+function ComingAndGoing({
+  draft,
+  saved,
+  photo,
+  gate,
+  lookOf,
+  onPick,
+}: {
+  draft: LobbyAvatar;
+  saved: LobbyAvatar;
+  photo: string | null;
+  gate: Gate;
+  lookOf: (slot: ComingSlot, value: LobbyAvatar[ComingSlot]) => LobbyAvatar;
+  onPick: (slot: ComingSlot, value: LobbyAvatar[ComingSlot]) => void;
+}) {
+  const [slot, setSlot] = useState<ComingSlot>("arrival");
+  const [, label, hint] = COMING_SLOTS.find(([id]) => id === slot)!;
+  // The slot's pick stands in for the arrival, whose tiles and locks these are.
+  const kept = (value: string) => String(saved[slot]) === value;
+  const slotGate: Gate = {
+    ...gate,
+    lockOf: (field, value) => (value === "follow" || kept(value) ? null : gate.lockOf(field, value)),
+    shows: (field, value, worn) => value === "follow" || value === "none" || gate.shows(field, value, worn),
+    peek: (field, value, look) => {
+      const words = value === "follow" || value === "none" ? COMING_WORDS[value] : partLabel(field, value);
+      return {
+        ...gate.peek(field, value, look),
+        label: words,
+        play: { what: COMING_OF[slot], id: `${slot}:${value}` },
+      };
+    },
+  };
+  return (
+    <section aria-label="Coming and going" className="flex min-w-0 flex-col gap-2">
+      <h3 className={legendClass}>Coming and going</h3>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={slot}
+        onValueChange={(next) => next && setSlot(next as ComingSlot)}
+        aria-label="When it plays"
+        className="w-full"
+      >
+        {COMING_SLOTS.map(([id, name]) => (
+          <ToggleGroupItem key={id} value={id} className="min-h-10 pointer-coarse:min-h-11">
+            {name}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <p className="text-12 text-secondary">{hint}</p>
+      <PartChoices
+        field="arrival"
+        legend={label}
+        options={(slot === "arrival" ? LOBBY_ARRIVALS : LOBBY_COMINGS) as readonly LobbyAvatar["arrival"][]}
+        names={{ ...PARTS.arrival, ...COMING_WORDS }}
+        draft={{ ...draft, arrival: draft[slot] as LobbyAvatar["arrival"] }}
+        photo={photo}
+        zoom="arrival"
+        gate={slotGate}
+        lookOf={(value) => lookOf(slot, value)}
+        onPick={(value) => onPick(slot, value)}
+      />
+    </section>
+  );
+}
+
+/**
  * Round colour swatches. `none` adds a first chip that picks null (the style's own colour). With
- * `custom`, a hue slider below picks any colour off the palette at that saturation and lightness,
- * shut below `custom.level`.
+ * `custom`, a hue slider below picks any colour off the palette at that saturation and lightness.
  */
 function Swatches({
   legend,
@@ -424,8 +521,9 @@ function Swatches({
   options,
   names,
   onPick,
+  lookOf,
   none,
-  gate = OPEN_GATE,
+  gate,
   custom,
 }: {
   legend: string;
@@ -435,9 +533,11 @@ function Swatches({
   options: readonly string[];
   names: Record<string, string>;
   onPick: (value: string | null) => void;
+  /** The look picking `value` gives; null is the style's own colour. */
+  lookOf: (value: string | null) => LobbyAvatar;
   none?: string;
-  gate?: Gate;
-  custom?: { sat: number; light: number; locked: string | null };
+  gate: Gate;
+  custom?: { sat: number; light: number };
 }) {
   const off = value !== null && !options.includes(value);
   return (
@@ -446,7 +546,13 @@ function Swatches({
       <div className="flex flex-wrap gap-2">
         {none && (
           // oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour
-          <label className={cn(option, "px-2.5")}>
+          <label
+            className={cn(option, "px-2.5")}
+            {...gate.hover.on(() => ({
+              ...gate.peek(field, "", lookOf(null)),
+              label: `${none}, ${legend.toLowerCase()}`,
+            }))}
+          >
             {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
             <input
               type="radio"
@@ -459,31 +565,36 @@ function Swatches({
           </label>
         )}
         {options.map((color) => {
-          const tile = gatedTile(gate, field, color, () => onPick(color));
+          const tile = gatedTile(
+            gate,
+            field,
+            color,
+            () => lookOf(color),
+            () => onPick(color),
+          );
           if (!gate.shows(field, color, value === color)) return null;
           return (
-            <Hint key={color} label={tile.hint ?? names[color]}>
-              {/* oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour */}
-              <label
-                data-locked={tile.part ? "" : undefined}
-                className={cn(option, "size-10 p-0 pointer-coarse:size-11", tile.part && lockedClass)}
-                {...tile.label}
-              >
-                {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
-                <input type="radio" name={name} className="sr-only" checked={value === color} {...tile.input} />
-                <span
-                  className={cn("size-6 rounded-full ring-1 ring-black/20", tile.part && "opacity-60")}
-                  style={{ backgroundColor: color }}
-                />
-                <span className="sr-only">{names[color]}</span>
-                {tile.part && (
-                  <>
-                    <Lock aria-hidden className="absolute top-0.5 right-0.5 size-3 text-secondary" />
-                    <span className="sr-only">. Locked. {lockReason(tile.part)}.</span>
-                  </>
-                )}
-              </label>
-            </Hint>
+            // oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour
+            <label
+              key={color}
+              data-locked={tile.part ? "" : undefined}
+              className={cn(option, "size-10 p-0 pointer-coarse:size-11", tile.part && lockedClass)}
+              {...tile.label}
+            >
+              {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
+              <input type="radio" name={name} className="sr-only" checked={value === color} {...tile.input} />
+              <span
+                className={cn("size-6 rounded-full ring-1 ring-black/20", tile.part && "opacity-60")}
+                style={{ backgroundColor: color }}
+              />
+              <span className="sr-only">{names[color]}</span>
+              {tile.part && (
+                <>
+                  <Lock aria-hidden className="absolute top-0.5 right-0.5 size-3 text-secondary" />
+                  <span className="sr-only">. Locked. {lockReason(tile.part)}.</span>
+                </>
+              )}
+            </label>
           );
         })}
       </div>
@@ -497,7 +608,7 @@ function Swatches({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div
               aria-hidden
-              className={cn("h-2 rounded-full", custom.locked !== null && "opacity-50")}
+              className="h-2 rounded-full"
               style={{
                 background: `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 359].map((h) => hueHex(h, custom.sat, custom.light)).join(",")})`,
               }}
@@ -507,12 +618,11 @@ function Swatches({
               min={0}
               max={359}
               step={1}
-              disabled={custom.locked !== null}
               value={[off ? hexHue(value!) : 0]}
               onValueChange={([hue]) => onPick(hueHex(hue ?? 0, custom.sat, custom.light))}
             />
           </div>
-          <span className="shrink-0 text-12 text-secondary">{custom.locked ?? (off ? "Custom" : "Any hue")}</span>
+          <span className="shrink-0 text-12 text-secondary">{off ? "Custom" : "Any hue"}</span>
         </div>
       )}
     </fieldset>
@@ -588,7 +698,6 @@ function PetCard({
 
 type Props = {
   avatar: LobbyAvatar;
-  initials: string;
   /** The person's checked Space photo, or null when there is none to use. */
   photoUrl: string | null;
   /** Level and still-locked parts from `GET /api/lobby/me`. Missing: nothing is locked. */
@@ -597,8 +706,6 @@ type Props = {
   onClose?: () => void;
   closeTitle?: string;
   compact?: boolean;
-  /** The lobby's own settings, on the last page. */
-  settings?: ReactNode;
 };
 
 const numberFormat = new Intl.NumberFormat("en");
@@ -638,13 +745,11 @@ function writeDraft(draft: (Draft & { base: LobbyAvatar }) | null) {
  */
 export function AvatarCustomiser({
   avatar: current,
-  initials,
   photoUrl,
   unlocks,
   onClose,
   closeTitle = "Close",
   compact = false,
-  settings,
 }: Props) {
   const avatar = useMemo(() => maskInSlot(current), [current]);
   const client = useQueryClient();
@@ -661,7 +766,8 @@ export function AvatarCustomiser({
   const { look: draft, picked } = history.now;
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [peeking, setPeeking] = useState<Peek>(null);
+  /** The choice under the mouse: shown on the stage, never part of the draft. */
+  const hover = useHoverPreview<Peek>();
   const [notice, setNotice] = useState<string | null>(restored ? "Your unsaved changes are still here." : null);
   const [filter, setFilter] = useState<LookFilter>(NO_FILTER);
   const [query, setQuery] = useState("");
@@ -670,6 +776,8 @@ export function AvatarCustomiser({
   const [petMode, setPetMode] = useState<PetMode>("sit");
   const [comparing, setComparing] = useState(false);
   const [studio, setStudio] = useState(false);
+  /** The panel, its stage and its tabs show first; the tiles come right after, without holding them up. */
+  const ready = useGrowing(1, 0) > 0;
   /** What this editing session opened with: the slot "Your look before" keeps. */
   const openLook = useRef(avatar);
   const openStyles = useRef<StyleTriple | null>(null);
@@ -766,7 +874,7 @@ export function AvatarCustomiser({
   const touched = () => {
     setFailure(null);
     setNotice(null);
-    setPeeking(null);
+    hover.clear();
     setComparing(false);
   };
   /** Puts a new look in the draft. `tag`: a slider's steps join into one undo. */
@@ -780,6 +888,11 @@ export function AvatarCustomiser({
       setRecent(list);
       writeRecent(list);
     }
+  };
+  /** A finger opens no tip: what it picked is told under the stage. */
+  const tell = (key: string) => {
+    const facts = hover.touched() ? factsOf(key) : null;
+    if (facts) setNotice(`${factsLine(facts)} Not saved yet.`);
   };
   const step = (move: typeof undo) => {
     setHistory(move);
@@ -802,27 +915,11 @@ export function AvatarCustomiser({
     () => new Map((unlocks?.locked ?? []).map((part) => [`${part.field}:${part.value}`, part])),
     [unlocks],
   );
-  /** Shut and not already saved: what the server would refuse. Custom hues are checked by level here. */
-  const levelNow = unlocks?.level;
+  /** Shut and not already saved: what the server would refuse. */
   const lockOf = (field: UnlockField, value: string): LockedPart | null => {
     if (String(saved[field]) === value) return null;
     const listed = locks.get(`${field}:${value}`);
     if (listed) return listed;
-    const need = CUSTOM_TINT_LEVEL[field];
-    if (unlocks && levelNow !== undefined && need !== undefined && /^#[0-9a-f]{6}$/.test(value) && levelNow < need) {
-      const palette = field === "hair_color" ? LOBBY_HAIR_COLORS : field === "eye_color" ? LOBBY_EYE_COLORS : [];
-      if (!(palette as readonly string[]).includes(value))
-        return {
-          field,
-          value,
-          level: need,
-          seasons: [],
-          badge: null,
-          pack: null,
-          price: null,
-          requirement: `Level ${need}`,
-        };
-    }
     return null;
   };
   const gate: Gate = {
@@ -830,27 +927,40 @@ export function AvatarCustomiser({
     kept: (field, value) => String(saved[field]) === value && locks.has(`${field}:${value}`),
     shows: (field, value, isWorn) =>
       passesFilter(
-        { locked: lockOf(field, value) !== null, worn: isWorn, rarity: () => rarityOfPart(field, value) },
+        {
+          locked: lockOf(field, value) !== null,
+          worn: isWorn,
+          rarity: () => rarityOfPart(field, value),
+          animated: isAnimated(field, value),
+        },
         filter,
       ),
-    peek: setPeeking,
-    refuse: (field, value, part) => {
-      setPeeking({ field, value });
+    hover,
+    peek: (field, value, look) => ({
+      look,
+      label: partLabel(field, value),
+      locked: lockOf(field, value),
+      play:
+        field === "chat_bubble"
+          ? { what: "talk", id: `${field}:${value}` }
+          : isAnimated(field, value)
+            ? { what: "moves", id: `${field}:${value}`, moves: triggersOf(field, value) }
+            : null,
+    }),
+    refuse: (field, value, part, look) => {
+      hover.show(gate.peek(field, value, look));
       setNotice(`${partLabel(field, value)} is locked. ${lockReason(part)}.`);
     },
   };
-  const customLock = (field: UnlockField) => {
-    const need = CUSTOM_TINT_LEVEL[field];
-    return unlocks && levelNow !== undefined && need !== undefined && levelNow < need
-      ? `Custom from level ${need}`
-      : null;
-  };
-  const peeked = peeking ? ({ ...draft, [peeking.field]: peeking.value } as LobbyAvatar) : draft;
-  const onStage = comparing ? saved : peeked;
+  /** The draft with one part changed, as picking it makes it: what a hover shows and a click keeps. */
+  const withField = (key: keyof LobbyAvatar) => (value: unknown) =>
+    maskInSlot({ ...draft, [key]: value } as LobbyAvatar);
   const set =
     <K extends keyof LobbyAvatar>(key: K) =>
-    (value: LobbyAvatar[K]) =>
+    (value: LobbyAvatar[K]) => {
       change({ ...draft, [key]: value }, key in PARTS ? { field: key as PartField, value: String(value) } : undefined);
+      tell(`${key}:${String(value)}`);
+    };
   const setTint =
     (
       key: "hair_color" | "eye_color" | "outfit_color" | "pants_color" | "shoes_color" | "pet_tint" | "face_mask_color",
@@ -859,18 +969,13 @@ export function AvatarCustomiser({
       if (key === "hair_color" && value === null) return;
       if (value !== null) {
         const part = lockOf(key, value);
-        if (part) return gate.refuse(key, value, part);
+        if (part) return gate.refuse(key, value, part, withField(key)(value));
       }
       change({ ...draft, [key]: value } as LobbyAvatar, undefined, key);
+      if (value !== null) tell(`${key}:${value}`);
     };
-  /** Picks a part; one of the face's own (eyes, a mouth) also puts the drawn face on. */
-  const pickPart = (c: (typeof CHOOSERS)[number]) => (value: LobbyAvatar[PartField]) =>
-    change({ ...draft, ...(c.drawn ? { face: "drawn" } : {}), [c.field]: value } as LobbyAvatar, {
-      field: c.field,
-      value: String(value),
-    });
   /** Props every thumbnail grid shares. */
-  const grid = { draft, initials, photo: photoUrl, gate };
+  const grid = { draft, photo: photoUrl, gate };
   const parts = (field: PartField, legend?: string) => {
     const c = chooser(field);
     return (
@@ -880,8 +985,9 @@ export function AvatarCustomiser({
         legend={legend ?? c.legend}
         options={c.options as readonly LobbyAvatar[typeof field][]}
         zoom={c.zoom}
-        onPick={pickPart(c)}
-        {...(c.drawn ? { ...grid, draft: { ...draft, face: "drawn" as const } } : grid)}
+        onPick={set(field)}
+        lookOf={withField(field)}
+        {...grid}
       />
     );
   };
@@ -905,12 +1011,8 @@ export function AvatarCustomiser({
     event.preventDefault();
     step(event.shiftKey ? redo : undo);
   };
-  const status =
-    failure ??
-    (saving ? "Saving…" : null) ??
-    notice ??
-    (peeking ? `Previewing ${partLabel(peeking.field, peeking.value)}.` : null) ??
-    (dirty ? "Not saved yet." : null);
+  /** What the status line says over a preview; without either it says whether you saved. */
+  const status = failure ?? (saving ? "Saving…" : null) ?? notice ?? null;
 
   /** Border and name style picks: what the person may wear. */
   const styleOption =
@@ -935,6 +1037,28 @@ export function AvatarCustomiser({
     touched();
   };
 
+  /** What a tile's tip says, from its key. A function: the tip asks for the one under the mouse alone. */
+  function factsOf(key: string): ItemFacts | null {
+    const cut = key.indexOf(":");
+    const value = key.slice(cut + 1);
+    const field = key.slice(0, cut) as UnlockField | "border" | "name_style" | "title";
+    if (field === "border" || field === "name_style" || field === "title") {
+      const { def, locked, requirement } =
+        field === "title" ? titleOption(TITLES.find((title) => title.id === value)!) : styleOption(field)(value);
+      return thingFacts(collection.data, key, def, locked ? `To unlock: ${requirement}` : null);
+    }
+    const coming = field === "arrival";
+    if (coming && (value === "follow" || value === "none"))
+      return { name: COMING_WORDS[value], rarity: null, how: "Yours from the start." };
+    const worn = coming ? COMING_SLOTS.some(([slot]) => saved[slot] === value) : String(saved[field]) === value;
+    const part = worn ? null : lockOf(field, value);
+    return partFacts(collection.data, field, value, part && lockReason(part), worn && locks.has(key));
+  }
+
+  /** A whole look under the mouse: an outfit, a saved look, something worn before. */
+  const tryOn = (look: () => LobbyAvatar, label: string) =>
+    hover.on(() => ({ look: maskInSlot(look()), label, locked: null, play: null }));
+
   const pages: Record<Tab, () => ReactNode> = {
     looks: () => (
       <>
@@ -947,30 +1071,32 @@ export function AvatarCustomiser({
                 // How they talk and arrive is not part of the character: it stays.
                 chat_bubble: draft.chat_bubble,
                 arrival: draft.arrival,
+                leaving: draft.leaving,
+                teleport: draft.teleport,
               })
             }
           >
             <Dices aria-hidden />
             Randomise
           </Button>
-          <Button variant="ghost" onClick={() => change(DEFAULT_AVATAR)}>
+          <Button variant="ghost" onClick={() => change(DEFAULT_AVATAR)} {...tryOn(() => DEFAULT_AVATAR, "Plain look")}>
             <RotateCcw aria-hidden />
             Plain look
           </Button>
         </div>
         <AutosaveSlot
-          initials={initials}
           photo={photoUrl}
           onUndo={(slot) => {
             markStashed();
             wear(slot, "Your earlier look is on. Save to keep it.");
           }}
+          hover={(slot) => tryOn(() => slot.look, "Your look before")}
         />
         <PresetList
           current={{ look: draft, ...worn }}
-          initials={initials}
           photo={photoUrl}
           onApply={(preset) => wear(preset, `Trying on ${preset.name}. Save to keep it.`)}
+          hover={(preset) => tryOn(() => preset.look, preset.name)}
         />
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className={legendClass}>Outfits</legend>
@@ -982,6 +1108,7 @@ export function AvatarCustomiser({
                   key={preset.id}
                   variant="outline"
                   className="flex h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-12"
+                  {...tryOn(() => applied.look, preset.label)}
                   onClick={() => {
                     change(applied.look);
                     if (applied.skipped.length > 0)
@@ -990,7 +1117,7 @@ export function AvatarCustomiser({
                       );
                   }}
                 >
-                  <AvatarThumb avatar={applied.look} initials={initials} photo={photoUrl} zoom="body" />
+                  <AvatarThumb avatar={applied.look} photo={photoUrl} zoom="body" />
                   {preset.label}
                 </Button>
               );
@@ -1009,6 +1136,7 @@ export function AvatarCustomiser({
                   variant="outline"
                   className="h-9 text-12"
                   disabled={lockOf(r.field, r.value) !== null}
+                  {...tryOn(() => withField(r.field)(r.value), partLabel(r.field, r.value))}
                   onClick={() => set(r.field)(r.value as never)}
                 >
                   {partLabel(r.field, r.value)}
@@ -1022,13 +1150,14 @@ export function AvatarCustomiser({
     body: () => (
       <>
         <Swatches
-          legend="Colour"
+          legend="Color"
           name="lobby-color"
           field="color"
           gate={gate}
           value={draft.color}
           options={LOBBY_COLORS}
           names={COLOR_NAMES}
+          lookOf={withField("color")}
           onPick={(color) => color && set("color")(color as LobbyAvatar["color"])}
         />
         <Swatches
@@ -1039,6 +1168,7 @@ export function AvatarCustomiser({
           value={draft.skin}
           options={skinOrder}
           names={SKIN_NAMES}
+          lookOf={withField("skin")}
           onPick={(skin) => set("skin")(skin as LobbyAvatar["skin"])}
           none="Same as body"
         />
@@ -1048,48 +1178,42 @@ export function AvatarCustomiser({
     ),
     face: () => (
       <>
-        <Choices
-          legend="Face"
-          name="lobby-face"
-          value={draft.face}
-          options={LOBBY_FACES}
-          onPick={set("face")}
-          render={(face) => (face === "drawn" ? "Drawn" : "Initials")}
-        />
         {parts("eyes")}
         <Swatches
-          legend="Eye colour"
+          legend="Eye color"
           name="lobby-eye-color"
           field="eye_color"
           gate={gate}
           value={draft.eye_color}
           options={LOBBY_EYE_COLORS}
           names={EYE_COLOR_NAMES}
+          lookOf={withField("eye_color")}
           onPick={setTint("eye_color")}
           none="Classic"
-          custom={{ sat: 0.55, light: 0.42, locked: customLock("eye_color") }}
+          custom={{ sat: 0.55, light: 0.42 }}
         />
         {parts("brows")}
         {parts("nose")}
         {parts("mouth")}
         {parts("cheeks")}
         {parts("beard")}
-        <p className="text-12 text-secondary">Facial hair and brows use your hair colour.</p>
+        <p className="text-12 text-secondary">Facial hair and brows use your hair color.</p>
       </>
     ),
     hair: () => (
       <>
         {parts("hair")}
         <Swatches
-          legend="Hair colour"
+          legend="Hair color"
           name="lobby-hair-color"
           field="hair_color"
           gate={gate}
           value={draft.hair_color}
           options={LOBBY_HAIR_COLORS}
           names={HAIR_COLOR_NAMES}
+          lookOf={withField("hair_color")}
           onPick={setTint("hair_color")}
-          custom={{ sat: 0.5, light: 0.45, locked: customLock("hair_color") }}
+          custom={{ sat: 0.5, light: 0.45 }}
         />
       </>
     ),
@@ -1097,42 +1221,45 @@ export function AvatarCustomiser({
       <>
         {parts("outfit")}
         <Swatches
-          legend="Top colour"
+          legend="Top color"
           name="lobby-outfit-color"
           field="outfit_color"
           gate={gate}
           value={draft.outfit_color}
           options={LOBBY_COLORS}
           names={COLOR_NAMES}
+          lookOf={withField("outfit_color")}
           onPick={setTint("outfit_color")}
           none="Same as body"
-          custom={{ sat: 0.6, light: 0.5, locked: null }}
+          custom={{ sat: 0.6, light: 0.5 }}
         />
         {parts("pants")}
         <Swatches
-          legend="Pants colour"
+          legend="Pants color"
           name="lobby-pants-color"
           field="pants_color"
           gate={gate}
           value={draft.pants_color}
           options={LOBBY_COLORS}
           names={COLOR_NAMES}
+          lookOf={withField("pants_color")}
           onPick={setTint("pants_color")}
           none="Style default"
-          custom={{ sat: 0.45, light: 0.4, locked: null }}
+          custom={{ sat: 0.45, light: 0.4 }}
         />
         {parts("shoes")}
         <Swatches
-          legend="Shoe colour"
+          legend="Shoe color"
           name="lobby-shoes-color"
           field="shoes_color"
           gate={gate}
           value={draft.shoes_color}
           options={LOBBY_COLORS}
           names={COLOR_NAMES}
+          lookOf={withField("shoes_color")}
           onPick={setTint("shoes_color")}
           none="Style default"
-          custom={{ sat: 0.6, light: 0.45, locked: null }}
+          custom={{ sat: 0.6, light: 0.45 }}
         />
       </>
     ),
@@ -1143,16 +1270,17 @@ export function AvatarCustomiser({
         {parts("face_mask")}
         {maskTakesColour(draft.face_mask) && (
           <Swatches
-            legend="Mask colour"
+            legend="Mask color"
             name="lobby-face-mask-color"
             field="face_mask_color"
             gate={gate}
             value={draft.face_mask_color}
             options={LOBBY_COLORS}
             names={COLOR_NAMES}
+            lookOf={withField("face_mask_color")}
             onPick={setTint("face_mask_color")}
             none="Style default"
-            custom={{ sat: 0.6, light: 0.5, locked: null }}
+            custom={{ sat: 0.6, light: 0.5 }}
           />
         )}
         {parts("extra")}
@@ -1178,6 +1306,7 @@ export function AvatarCustomiser({
                 LOBBY_PET_COATS.map((coat) => [coat, coatName(draft.pet as Exclude<typeof draft.pet, "none">, coat)]),
               )}
               onPick={set("pet_coat")}
+              lookOf={withField("pet_coat")}
               {...grid}
             />
             <Swatches
@@ -1188,9 +1317,10 @@ export function AvatarCustomiser({
               value={draft.pet_tint}
               options={LOBBY_COLORS}
               names={COLOR_NAMES}
+              lookOf={withField("pet_tint")}
               onPick={setTint("pet_tint")}
               none="Coat's own"
-              custom={{ sat: 0.6, light: 0.62, locked: null }}
+              custom={{ sat: 0.6, light: 0.62 }}
             />
             {parts("pet_extra", "Accessory")}
             <Choices
@@ -1199,6 +1329,14 @@ export function AvatarCustomiser({
               value={draft.pet_size}
               options={LOBBY_PET_SIZES}
               onPick={set("pet_size")}
+              hover={(size) =>
+                hover.on(() => ({
+                  look: withField("pet_size")(size),
+                  label: `${PARTS.pet_size[size]} pet`,
+                  locked: null,
+                  play: null,
+                }))
+              }
               render={(size) => PARTS.pet_size[size]}
             />
           </>
@@ -1209,7 +1347,18 @@ export function AvatarCustomiser({
     talk: () => (
       <>
         {parts("chat_bubble")}
-        {parts("arrival")}
+        <ComingAndGoing
+          draft={draft}
+          saved={saved}
+          photo={photoUrl}
+          gate={gate}
+          lookOf={(slot, value) => withField(slot)(value)}
+          onPick={(slot, value) =>
+            slot === "arrival"
+              ? set("arrival")(value as LobbyAvatar["arrival"])
+              : change({ ...draft, [slot]: value } as LobbyAvatar)
+          }
+        />
       </>
     ),
     styles: () => (
@@ -1220,15 +1369,15 @@ export function AvatarCustomiser({
             nameStyle={worn.name_style}
             options={{ border: styleOption("border"), name_style: styleOption("name_style") }}
             look={draft}
-            initials={initials}
             photo={photoUrl}
-            name={me?.name ?? initials}
+            name={me?.name ?? "You"}
             onBorder={pickStyle("border")}
             onNameStyle={pickStyle("name_style")}
             onRefuse={(def, requirement) => setNotice(`${def.name} is locked. ${requirement}.`)}
             wornTitle={wornTitle}
             titleOptions={TITLES.map(titleOption)}
             onTitle={pickStyle("title")}
+            onTapped={(key) => setNotice(`${factsLine(factsOf(key)!)} Not saved yet.`)}
           />
         ) : (
           <p className="text-12 text-secondary">Loading your styles…</p>
@@ -1241,10 +1390,8 @@ export function AvatarCustomiser({
         />
       </>
     ),
-    more: () => settings,
   };
 
-  const petStage = tab === "fun" && !q && draft.pet !== "none";
   const header = (
     <PanelHeader
       icon={<Shirt />}
@@ -1284,31 +1431,48 @@ export function AvatarCustomiser({
       header={header}
       onKeyDown={onKeyDown}
       stage={
-        petStage ? (
-          <PetStage avatar={onStage} mode={petMode} />
-        ) : (
-          <LookStage
-            avatar={onStage}
-            initials={initials}
-            photo={photoUrl}
-            focus={(!q && FOCUS[tab]) || "all"}
-            note={comparing ? "Your saved look" : peeking ? "Locked, just a look" : null}
-          />
-        )
+        <LiveStage
+          hover={hover}
+          look={comparing ? saved : draft}
+          resting={comparing ? "Your saved look" : null}
+          photo={photoUrl}
+          focus={(!q && FOCUS[tab]) || "all"}
+          petMode={tab === "fun" && !q ? petMode : null}
+        />
       }
-      tabs={TABS.filter(([id]) => id !== "more" || settings !== undefined)}
+      tabs={TABS}
       tab={tab}
       onTab={(next) => {
         setTab(next as Tab);
         setQuery("");
+        hover.clear();
       }}
       searching={q !== ""}
-      tools={<FindParts query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} locks={locks.size > 0} />}
+      tools={
+        <FindParts
+          query={query}
+          onQuery={(next) => {
+            hover.clear();
+            setQuery(next);
+          }}
+          filter={filter}
+          onFilter={(next) => {
+            hover.clear();
+            setFilter(next);
+          }}
+          locks={locks.size > 0}
+        />
+      }
       bar={
         <div className="flex flex-col gap-1.5 px-2.5 pt-1.5 pb-2.5">
           <p className="min-h-4 text-12 leading-4 text-secondary" role="status">
-            {status}
+            <StatusLine hover={hover} said={status} dirty={dirty} />
           </p>
+          {status?.includes(QUESTS_LABEL) && (
+            <Button size="sm" variant="outline" className="self-start pointer-coarse:h-11" onClick={openQuests}>
+              Open the quest
+            </Button>
+          )}
           <div className="flex items-center gap-1">
             <Hint label="Undo (Ctrl+Z)">
               <Button
@@ -1357,24 +1521,27 @@ export function AvatarCustomiser({
         </div>
       }
     >
-      {q ? (
-        <div className="flex flex-col gap-4" role="region" aria-label="Search results">
-          {results.length === 0 && <p className="text-13 text-secondary">Nothing matches “{query.trim()}”.</p>}
-          {results.map((c) => (
-            <PartChoices
-              key={c.field}
-              field={c.field}
-              legend={c.legend}
-              options={c.options as readonly LobbyAvatar[typeof c.field][]}
-              zoom={c.zoom}
-              onPick={pickPart(c)}
-              {...(c.drawn ? { ...grid, draft: { ...draft, face: "drawn" as const } } : grid)}
-            />
-          ))}
-        </div>
-      ) : (
-        pages[tab]()
-      )}
+      <TipArea factsOf={factsOf}>
+        {q ? (
+          <div className="flex flex-col gap-4" role="region" aria-label="Search results">
+            {results.length === 0 && <p className="text-13 text-secondary">Nothing matches “{query.trim()}”.</p>}
+            {results.map((c) => (
+              <PartChoices
+                key={c.field}
+                field={c.field}
+                legend={c.legend}
+                options={c.options as readonly LobbyAvatar[typeof c.field][]}
+                zoom={c.zoom}
+                onPick={set(c.field)}
+                lookOf={withField(c.field)}
+                {...grid}
+              />
+            ))}
+          </div>
+        ) : (
+          ready && pages[tab]()
+        )}
+      </TipArea>
     </LookFrame>
   );
 
@@ -1413,12 +1580,46 @@ export function AvatarCustomiser({
 }
 
 /** The pet in the preview's place on the Pet page. */
-function PetStage({ avatar, mode }: { avatar: LobbyAvatar; mode: PetMode }) {
+/** The stage: the look you are making, or the choice under the mouse. It alone draws again as the mouse moves. */
+function LiveStage({
+  hover,
+  look,
+  resting,
+  photo,
+  focus,
+  petMode,
+}: {
+  hover: HoverPreview<Peek>;
+  look: LobbyAvatar;
+  /** What the note says while nothing is tried on. */
+  resting: string | null;
+  photo: string | null;
+  focus: StageFocus;
+  /** On the Pet page: what the pet does, on a stage of its own. */
+  petMode: PetMode | null;
+}) {
+  const peeking = useShown(hover);
+  const avatar = peeking?.look ?? look;
+  const note = peeking ? (peeking.locked ? "Preview, still locked" : "Preview") : resting;
+  if (petMode && avatar.pet !== "none") return <PetStage avatar={avatar} mode={petMode} note={note} />;
+  return <LookStage avatar={avatar} photo={photo} focus={focus} play={peeking?.play ?? null} note={note} />;
+}
+
+/** One line under the stage: what just happened, else what is being tried on, else whether it is saved. */
+function StatusLine({ hover, said, dirty }: { hover: HoverPreview<Peek>; said: string | null; dirty: boolean }) {
+  const peeking = useShown(hover);
+  if (said !== null) return said;
+  if (peeking) return `Previewing ${peeking.label}.${peeking.locked ? ` ${lockReason(peeking.locked)}.` : ""}`;
+  return dirty ? "Not saved yet." : null;
+}
+
+function PetStage({ avatar, mode, note }: { avatar: LobbyAvatar; mode: PetMode; note: string | null }) {
   return (
     <div className="absolute inset-0 overflow-hidden">
       <div className="origin-top" style={{ height: "var(--stage-open, 100%)", transform: "scale(var(--stage-k, 1))" }}>
         <PetPreview avatar={avatar} mode={mode} height="100%" />
       </div>
+      <StageNote note={note} />
     </div>
   );
 }
@@ -1467,7 +1668,11 @@ function FindParts({
             {active > 0 && <span className="tabular-nums">{active}</span>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" data-lobby-app className="max-h-[60dvh] min-w-44 overflow-y-auto">
+        <DropdownMenuContent
+          align="end"
+          data-lobby-app
+          className="max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] min-w-44 overflow-y-auto"
+        >
           {locks && (
             <>
               <DropdownMenuLabel>Show</DropdownMenuLabel>
@@ -1484,6 +1689,14 @@ function FindParts({
               <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuCheckboxItem
+            checked={filter.animated === true}
+            onCheckedChange={(on) => onFilter({ ...filter, animated: on === true })}
+            className="min-h-10 pointer-coarse:min-h-11"
+          >
+            Animated
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
           <DropdownMenuLabel>Rarity</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={filter.rarity}

@@ -145,7 +145,7 @@ describe("item filter state", () => {
     expect(itemFilterToSearch(DEFAULT_ITEM_FILTER).toString()).toBe("");
   });
   test("storage read is defensive", () => {
-    expect(itemFilterFromStored(JSON.parse(JSON.stringify(f)))).toEqual(f);
+    expect(itemFilterFromStored(JSON.parse(JSON.stringify(f)))).toEqual({ ...f, owned: "all" });
     expect(itemFilterFromStored(null)).toEqual(DEFAULT_ITEM_FILTER);
     expect(itemFilterFromStored({ sort: "zzz", owned: 9, rarity: ["nope"] })).toEqual(DEFAULT_ITEM_FILTER);
   });
@@ -164,4 +164,8 @@ describe("item filter state", () => {
       "tab=awards&owned=1",
     );
   });
+});
+
+test("the page always opens on everything: a stored owned only choice does not hide the locked items", () => {
+  expect(itemFilterFromStored({ owned: "owned", rarity: ["rare"] })).toMatchObject({ owned: "all", rarity: ["rare"] });
 });

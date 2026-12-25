@@ -8,7 +8,7 @@ import { z } from "zod";
  * | --- | --- |
  * | `arena` | the Arena page (XP, Leaderboard, Badges) and the XP, leaderboard and achievements APIs |
  * | `games` | the Daily games tab and the games API |
- * | `sap-lab` | the SAP Lab tab and its API |
+ * | `sap-lab` | the Daily SAP, its practice and their API |
  * | `focus` | the Focus timer tab and its API |
  * | `lobby` | the Lobby page, its API and its realtime channel |
  * | `radio` | the Radio page, its API, stream and realtime channel |

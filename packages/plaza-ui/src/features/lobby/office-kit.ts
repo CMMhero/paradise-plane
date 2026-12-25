@@ -39,7 +39,7 @@ export const CANDIES: readonly Candy[] = [
   { flavour: "Orange", colour: "#f76b15" },
   { flavour: "Mint", colour: "#4cc9b0" },
   { flavour: "Cola", colour: "#8b5a2b" },
-  { flavour: "Mystery flavour", colour: "#f4f1ea" },
+  { flavour: "Mystery flavor", colour: "#f4f1ea" },
 ];
 
 export const TEST_PAGES = [
@@ -47,7 +47,7 @@ export const TEST_PAGES = [
   "'Hello, World' in 72 pt",
   "a cat, in landscape",
   "the quarterly memes report",
-  "a lovely colour gradient",
+  "a lovely color gradient",
   "someone's lunch order",
   "a smiley face, slightly smudged",
   "page 1 of 1. Phew.",

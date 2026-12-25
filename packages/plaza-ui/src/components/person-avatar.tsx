@@ -72,7 +72,7 @@ export function PersonAvatar({
           <AvatarFallback className="overflow-hidden" style={{ fontSize: Math.max(10, Math.round(face * 0.38)) }}>
             {look ? (
               <Suspense fallback={initialsOf(name)}>
-                <CharacterHead avatar={look} initials={initialsOf(name)} photo={null} zoom="portrait" size={face} />
+                <CharacterHead avatar={look} photo={null} zoom="portrait" size={face} />
               </Suspense>
             ) : (
               initialsOf(name)
@@ -92,7 +92,7 @@ export function StatusDot({ status, size = 12 }: { status: "online" | "away"; si
       role="img"
       aria-label={status === "away" ? "Away" : "Online"}
       className={cn(
-        "absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface-1",
+        "absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-(--bg-surface-1)",
         status === "away" ? "bg-warning-primary" : "bg-success-primary",
       )}
       style={{ width: size, height: size }}

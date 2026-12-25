@@ -1,6 +1,6 @@
 {
   "name": "@plane/propel",
-  "version": "2.47.0",
+  "version": "2.48.0",
   "private": true,
   "license": "AGPL-3.0",
   "type": "module",
@@ -42,6 +42,7 @@
     "./radio-group": "./dist/radio-group/index.js",
     "./scrollarea": "./dist/scrollarea/index.js",
     "./skeleton": "./dist/skeleton/index.js",
+    "./swipe-away": "./dist/swipe-away/index.js",
     "./switch": "./dist/switch/index.js",
     "./tab-navigation": "./dist/tab-navigation/index.js",
     "./table": "./dist/table/index.js",

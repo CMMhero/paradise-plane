@@ -305,9 +305,11 @@ describe("the watch store", () => {
     expect(tvClock(65)).toBe("1:05");
     expect(tvClock(3723)).toBe("1:02:03");
     expect(tvMarquee({ playing: true, current: { title: "Song" }, watchers: ["a", "b"] }, 65)).toBe(
-      "▶ Song · 1:05 · 📺 2",
+      "▶ Song · 1:05 · 2 watching",
     );
-    expect(tvMarquee({ playing: false, current: { title: null }, watchers: [] }, 0)).toBe("❚❚ YouTube · 0:00 · 📺 0");
+    expect(tvMarquee({ playing: false, current: { title: null }, watchers: [] }, 0)).toBe(
+      "❚❚ YouTube · 0:00 · 0 watching",
+    );
   });
 });
 

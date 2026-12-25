@@ -1,0 +1,132 @@
+/*
+ * The back every Plaza card shares, made to be known across a room: one bolted ring, bigger than its own frame, with the
+ * mark in the hub. Red, near-black and one metal; the same turned upside down but for the mark, and the same for every
+ * rarity. The colours are plain CSS; the metal is one tiny shared mask (scripts/gen-card-back.py), so light moves over
+ * the metal and nothing else.
+ */
+.cbk {
+  --cbk-ink: #150c0d;
+  --cbk-panel: #231718;
+  --cbk-a: #df1c27;
+  --cbk-a2: #a30c15;
+  --cbk-b: #e3202a;
+  --cbk-b2: #a90d16;
+  --cbk-metal: linear-gradient(135deg, #b98a3a, #ffe9ae 28%, #c8973f 50%, #fff0c4 74%, #a87a2e);
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: inline-size;
+  background: var(--cbk-ink);
+}
+/* The field: waves running out from the ring, as in struck steel. */
+.cbk-ground {
+  position: absolute;
+  inset: 4.3% 6%;
+  overflow: hidden;
+  border-radius: 3.8cqw;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 47cqw, rgb(0 0 0 / 0.42) 47.4cqw, transparent 56cqw),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      transparent 0 5.4cqw,
+      color-mix(in srgb, var(--cbk-a2) 80%, black) 5.7cqw 10.6cqw,
+      transparent 10.9cqw
+    ),
+    linear-gradient(180deg, var(--cbk-a), var(--cbk-a2));
+}
+/* The ring and its hub, over the frame. */
+.cbk::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 94cqw;
+  aspect-ratio: 1;
+  z-index: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background:
+    radial-gradient(
+      closest-side,
+      transparent 57%,
+      rgb(0 0 0 / 0.6) 58.4%,
+      transparent 70%,
+      transparent 86%,
+      rgb(255 255 255 / 0.13) 95%,
+      transparent 97.6%
+    ),
+    radial-gradient(closest-side, transparent 57.6%, var(--cbk-panel) 58%, var(--cbk-ink) 97.4%, transparent 98%),
+    radial-gradient(circle at 50% 36%, var(--cbk-b), var(--cbk-b2) 62%);
+  -webkit-mask: radial-gradient(closest-side, #000 96%, transparent 96.8%);
+  mask: radial-gradient(closest-side, #000 96%, transparent 96.8%);
+}
+/* The cut edge of the board: a hairline of light, so the dark border does not melt into a dark stage. */
+.cbk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 max(1px, 0.35cqw) rgb(255 255 255 / 0.2);
+}
+.cbk-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(105deg, transparent 40%, rgb(255 253 244 / 0.95) 50%, transparent 60%) calc(var(--px, 0.5) * 100%)
+      0 / 300% 100%,
+    var(--cbk-metal);
+  -webkit-mask: url("./card-back-metal.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("./card-back-metal.svg") 0 0 / 100% 100% no-repeat;
+}
+.cbk-mark {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 49.6%;
+  width: 33cqw;
+  height: auto;
+  translate: -50% -50%;
+  color: #fff;
+  filter: drop-shadow(0 0.9cqw 0 rgb(0 0 0 / 0.32));
+}
+
+/* Item cards: the same ring in steel, each pack kind in its own colour and with its own sign. */
+.cbk[data-kind="wardrobe"],
+.cbk[data-kind="gadget"],
+.cbk[data-kind="style"] {
+  --cbk-metal: linear-gradient(115deg, #b9c2cf, #f4f7fb 34%, #a9b4c3 52%, #e3e9f1 72%, #9aa6b6);
+}
+.cbk[data-kind] .cbk-mark {
+  top: 50%;
+  width: 46cqw;
+  filter: none;
+}
+.cbk[data-kind="wardrobe"] {
+  --cbk-ink: #1a0a14;
+  --cbk-panel: #2b1322;
+  --cbk-a: #d4408a;
+  --cbk-a2: #7a1f55;
+  --cbk-b: #d4408a;
+  --cbk-b2: #7a1f55;
+}
+.cbk[data-kind="gadget"] {
+  --cbk-ink: #06171a;
+  --cbk-panel: #0e2a2f;
+  --cbk-a: #1fa7ae;
+  --cbk-a2: #0b5a61;
+  --cbk-b: #1fa7ae;
+  --cbk-b2: #0b5a61;
+}
+.cbk[data-kind="style"] {
+  --cbk-ink: #1a0f05;
+  --cbk-panel: #2d1c0c;
+  --cbk-a: #f08a1f;
+  --cbk-a2: #8f4a0e;
+  --cbk-b: #f08a1f;
+  --cbk-b2: #8f4a0e;
+}

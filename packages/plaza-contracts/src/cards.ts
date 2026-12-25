@@ -5,6 +5,7 @@ import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 import { SERIES_4_COLLECTIONS } from "./cards-series4.ts";
 import { SERIES_5_COLLECTIONS } from "./cards-series5.ts";
 import { SERIES_6_COLLECTIONS } from "./cards-series6.ts";
+import { SERIES_7_COLLECTIONS } from "./cards-series7.ts";
 
 export { ART_SPECS, SERIES_1 };
 
@@ -34,7 +35,8 @@ export type CollectionId =
   | (typeof SERIES_2_COLLECTIONS)[number]["id"]
   | (typeof SERIES_4_COLLECTIONS)[number]["id"]
   | (typeof SERIES_5_COLLECTIONS)[number]["id"]
-  | (typeof SERIES_6_COLLECTIONS)[number]["id"];
+  | (typeof SERIES_6_COLLECTIONS)[number]["id"]
+  | (typeof SERIES_7_COLLECTIONS)[number]["id"];
 export type CardMove = { icon: string; name: string; text: string; value: number };
 export type CardDef = {
   id: string;
@@ -92,6 +94,7 @@ export const CollectionEnum = z.enum(
     ...SERIES_4_COLLECTIONS,
     ...SERIES_5_COLLECTIONS,
     ...SERIES_6_COLLECTIONS,
+    ...SERIES_7_COLLECTIONS,
   ].map((c) => c.id) as [CollectionId, ...CollectionId[]],
 );
 
@@ -122,6 +125,8 @@ export type CardCover = z.infer<typeof CardCover>;
 
 /** `GET /api/cards/me`. Runs the viewer's pack sweep first. */
 export const CardsMe = z.object({
+  /** When the 2.48 rules were switched on: packs that came with it are told in one message, not in a toast. */
+  rules_since: z.string().nullish(),
   /** Unopened packs, oldest first. */
   packs: z.array(
     z.object({

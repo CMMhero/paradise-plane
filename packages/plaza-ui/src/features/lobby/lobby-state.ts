@@ -1,3 +1,4 @@
+import { edgesOf } from "./room-edges";
 import {
   AVATAR_RADIUS,
   BUBBLE_MS,
@@ -16,14 +17,17 @@ import {
   type Point,
   type Seat,
   type UseRefusal,
+  type RoomFile,
+  type LobbyAvatar,
 } from "@plaza/contracts";
 import { aquariumUsed, setTanks } from "./aquarium-feeds";
 import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
 import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
+import { startAct } from "./act";
 import { replayProp } from "./prop-relay";
 import { trainJump } from "./train";
-import { ARRIVAL_MS } from "./arrival-fx";
+import { ARRIVAL_MS, comingEffect, departurePhase, type Coming } from "./arrival-fx";
 import { startTogether } from "./together";
 import { replayCardShow, replayItem } from "./world-items";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
@@ -46,25 +50,53 @@ export type Entry = {
   /** An emote of theirs, or what someone did to them: drawn as a floating glyph. `emote` is set for emotes. */
   emote: { glyph: string; emote: LobbyEmote | null; until: number } | null;
   /** They just walked in: where, and since when on this browser's clock, for their arrival effect. */
-  arrival: { x: number; y: number; at: number } | null;
+  arrival: { x: number; y: number; at: number; how: Coming } | null;
   /** In a train: how far behind its leader the server walks them (`LobbyMove.b`), else null. */
   back: number | null;
 };
+
+/**
+ * Someone who went, still shown where they stood: they wait there while it is not clear they really went
+ * (`at` null), then their leaving effect runs from `at`. Only a picture: they are in nobody's list, cannot be
+ * tapped, and are gone by `until` whatever happens.
+ */
+export type Leaver = {
+  entry: Entry;
+  how: Coming;
+  at: number | null;
+  until: number;
+  /** Where they were last drawn, kept from the first frame without them: their track has no more to say. */
+  spot: { x: number; y: number } | null;
+};
+/** The longest a leaver waits for the server's answer. */
+const LEAVER_WAIT_MS = 8_000;
+/** More people than this on their way out at once: the first to go vanish. */
+const MAX_LEAVERS = 12;
+
+/** `seat` is what you did, `said` what the server last said about you; after `until` its word stands. */
+export type SeatGuess = { seat: string | null; said: string | null; until: number };
+/** Longer than any round trip worth waiting for. */
+export const GUESS_MS = 2_500;
 
 export type LobbyState = {
   room: LobbyRoomDef;
   you: string | null;
   people: Map<string, Entry>;
+  leavers: Map<string, Leaver>;
   mutedUntil: string | null;
   /** How far behind the server this browser hears it; drives the render time of others. */
   timeline: Timeline;
   /** You, predicted. Created at the first snapshot; kept across a resubscribe to the same room. */
   self: Predictor | null;
+  /** The seat you just took or left, shown at once: the server's word on it is a round trip away (`guessSeat`). */
+  guess: SeatGuess | null;
   /** How many people the server last said are here (`tick.n`); null before it says. */
   headcount: number | null;
   /** Room objects in use (a coffee brewing), by object id, with local `until` times. */
   objects: Map<string, ObjectUse>;
 };
+
+export type ChatFile = RoomFile & { gone?: boolean };
 
 export type ChatLine = {
   id: string;
@@ -78,6 +110,13 @@ export type ChatLine = {
   mentions?: readonly ChatMention[];
   /** The bubble its sender wore when they said it (bubble-palette.ts): the log keeps it after they leave. */
   bubble?: { style: LobbyChatBubble; colour: string };
+  /** Their face when they said it: the log keeps it after they leave. */
+  picture?: string | null;
+  look?: LobbyAvatar;
+  /** Its pictures and documents (contracts `lobby-files.ts`); `gone` once they were removed. */
+  files?: readonly ChatFile[];
+  /** The files are all of it: `text` is filler for the bubble. */
+  noText?: boolean;
   /** A line only you see: a command's answer or /help. Never from the server's chat. */
   system?: boolean;
 };
@@ -90,6 +129,7 @@ export type Change =
   | "motion"
   | "none"
   | { chat: ChatLine }
+  | { filesGone: readonly string[] }
   | { seatTaken: string }
   /** Someone is typing a direct message to you, or stopped. */
   | { dmTyping: { sub: string; on: boolean } }
@@ -101,9 +141,11 @@ export function createLobbyState(room: LobbyRoomDef, self: Predictor | null = nu
     room,
     you: null,
     people: new Map(),
+    leavers: new Map(),
     mutedUntil: null,
     timeline: createTimeline(),
     self,
+    guess: null,
     headcount: null,
     objects: new Map(),
   };
@@ -116,10 +158,10 @@ function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
 }
 
 /** Set only while the effect still runs, so whoever was here before you stays quiet. `t` is the server's clock at `now`. */
-function arrivalOf({ arrived, x, y }: LobbyPerson, now: number, t: number): Entry["arrival"] {
+function arrivalOf({ arrived, arrived_by, x, y }: LobbyPerson, now: number, t: number): Entry["arrival"] {
   if (arrived === undefined) return null;
   const age = Math.max(0, t - arrived);
-  return age < ARRIVAL_MS ? { x, y, at: now - age } : null;
+  return age < ARRIVAL_MS ? { x, y, at: now - age, how: arrived_by ?? "in" } : null;
 }
 
 /** Notes when an event was sent; one without the server's clock counts as sent on arrival. */
@@ -141,6 +183,22 @@ function entryOf(person: LobbyPerson, now: number, t: number): Entry {
   };
 }
 
+/** You sat down on `seat`, or got up (null): shown at once, and kept until the server has had time to agree. */
+export function guessSeat(state: LobbyState, seat: string | null, now: number): void {
+  const entry = state.you ? state.people.get(state.you) : undefined;
+  if (!entry || entry.person.seat === seat) return;
+  state.guess = { seat, said: state.guess ? state.guess.said : entry.person.seat, until: now + GUESS_MS };
+  entry.person = { ...entry.person, seat };
+}
+/** Once a frame: a guess that ran out gives way to what the server says. */
+export function settleSeat(state: LobbyState, now: number): void {
+  const { guess } = state;
+  if (!guess || now < guess.until) return;
+  state.guess = null;
+  const entry = state.you ? state.people.get(state.you) : undefined;
+  if (entry && entry.person.seat !== guess.said) entry.person = { ...entry.person, seat: guess.said };
+}
+
 /** Apply one server event in place. `now` is `Date.now()`; tests pass their own clock. */
 export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: number): Change {
   switch (event.kind) {
@@ -148,8 +206,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       // Everyone's track starts here, so the clock does too: one left behind by a stall would hold them still.
       state.timeline = createTimeline();
       state.headcount = null;
+      state.guess = null;
       const t = heard(state, event.t, now);
       state.you = event.you;
+      state.leavers.clear();
       state.mutedUntil = event.muted_until;
       state.people = new Map(event.people.map((person) => [person.sub, entryOf(person, now, t)]));
       state.objects = new Map(
@@ -177,10 +237,14 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return "roster";
     }
     case "join":
+      state.leavers.delete(event.person.sub);
       state.people.set(event.person.sub, entryOf(event.person, now, heard(state, event.t, now)));
       return "roster";
-    case "leave":
+    case "leave": {
+      const entry = state.people.get(event.sub);
+      seeOut(state, event.sub, entry, event.how, now);
       return state.people.delete(event.sub) ? "roster" : "none";
+    }
     case "update": {
       const entry = state.people.get(event.person.sub);
       // The server sends `join` for anyone new to the room (an update for someone it has not seen
@@ -191,6 +255,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       // Position belongs to ticks and the bubble to chat events, except that sitting down puts a
       // person on the seat at once.
       entry.person = { ...event.person, x: entry.person.x, y: entry.person.y, bubble: entry.person.bubble };
+      if (state.guess && event.person.sub === state.you) {
+        state.guess.said = event.person.seat;
+        entry.person.seat = state.guess.seat;
+      }
       if (sat) {
         entry.person = { ...entry.person, x: event.person.x, y: event.person.y };
         if (event.person.sub !== state.you)
@@ -237,14 +305,18 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
           name: event.name,
           text: event.text,
           at: event.at,
+          ...(entry ? { picture: entry.person.picture ?? null, look: entry.person.avatar } : {}),
           ...(event.me ? { me: true } : {}),
           ...(event.mentions ? { mentions: event.mentions } : {}),
+          ...(event.files?.length ? { files: event.files, ...(event.no_text ? { noText: true } : {}) } : {}),
           ...(look && look.chat_bubble !== "classic"
             ? { bubble: { style: look.chat_bubble, colour: look.color } }
             : {}),
         },
       };
     }
+    case "files_gone":
+      return { filesGone: event.ids };
     case "emote": {
       const entry = state.people.get(event.sub);
       if (entry) entry.emote = { glyph: EMOTE_GLYPH[event.emote], emote: event.emote, until: now + EMOTE_MS };
@@ -273,6 +345,11 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return "none";
     }
     case "seat_taken":
+      // Someone was quicker: up again.
+      if (state.guess?.seat === event.seat) {
+        state.guess.until = 0;
+        settleSeat(state, now);
+      }
       return { seatTaken: event.seat };
     case "command_result":
       // The session shows it in the chat log; nothing in the room changes.
@@ -310,6 +387,11 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       // Someone else's paper plane, squeak or dart: the same effect here (prop-relay.ts).
       if (state.people.has(event.sub)) replayProp(state.room, event, state.you, now);
       return "none";
+    case "act":
+      // They found something: a happy moment, for everyone but the finder, whose own is running (act-eggs.ts).
+      if (event.sub !== state.you && state.people.has(event.sub))
+        startAct(event.sub, event.act, now, { seed: String(event.at) });
+      return "none";
     case "item":
       // Someone else's squeak, lap or show-off with the item in their hand (world-items.ts).
       if (state.people.has(event.sub)) replayItem(state.room, event, state.you, now);
@@ -344,6 +426,46 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "photo_session":
     case "photo_refused":
       return "none";
+  }
+}
+
+/** Someone went (or, already gone, the server now says how): keeps their picture for the effect they picked. */
+function seeOut(
+  state: LobbyState,
+  sub: string,
+  entry: Entry | undefined,
+  how: "exit" | "tp" | "wait" | undefined,
+  now: number,
+) {
+  const { leavers } = state;
+  if (!entry) {
+    const leaver = leavers.get(sub);
+    if (!leaver || leaver.at !== null || !how || how === "wait") return;
+    leaver.how = how;
+    leaver.at = now;
+    return;
+  }
+  // On a back, or with nothing to show: they are simply gone, as before.
+  const { avatar } = entry.person;
+  const shows = (one: Coming) => comingEffect(avatar, one) !== "none";
+  if (!how || sub === state.you || entry.person.riding) return;
+  if (how === "wait" ? !shows("exit") && !shows("tp") : !shows(how)) return;
+  leavers.set(sub, {
+    entry: { ...entry, arrival: null, bubble: null, typing: null, emote: null },
+    how: how === "wait" ? "exit" : how,
+    at: how === "wait" ? null : now,
+    until: now + LEAVER_WAIT_MS,
+    spot: null,
+  });
+  if (leavers.size > MAX_LEAVERS) leavers.delete(leavers.keys().next().value!);
+}
+
+/** Drops the leavers whose effect is over, who show none after all, or who waited too long. */
+export function pruneLeavers(state: Pick<LobbyState, "leavers">, now: number): void {
+  for (const [sub, { entry, how, at, until }] of state.leavers) {
+    const effect = comingEffect(entry.person.avatar, how);
+    if (at === null ? now >= until : effect === "none" || departurePhase(at, effect, now) === null)
+      state.leavers.delete(sub);
   }
 }
 
@@ -405,10 +527,11 @@ export function seatAt(room: LobbyRoomDef, p: Point, radius = 26): Seat | null {
   return best;
 }
 
-/** Seats someone in the room sits on. */
+/** Seats someone in the room sits on, and those of the building's own people. */
 export function takenSeats(state: LobbyState): Set<string> {
   const taken = new Set<string>();
   for (const entry of state.people.values()) if (entry.person.seat) taken.add(entry.person.seat);
+  for (const seat of state.room.seats) if (seat.staff) taken.add(seat.id);
   return taken;
 }
 
@@ -463,7 +586,7 @@ export const DESK_WIDTH = 500;
  * the room point at the view's top-left corner.
  *
  * `zoom` multiplies that scale (the person's own zoom, see camera.ts). Zoomed in, the camera keeps
- * following `focus` inside the room's edges; zoomed out until the room fits, it centres the room.
+ * following `focus` inside the room's edges (and a little over them, where the next room is); zoomed out until the room fits, it centres the room.
  */
 export function cameraFor(
   room: LobbyRoomDef,
@@ -478,13 +601,15 @@ export function cameraFor(
   // A wide stage keeps characters at full size and lets the camera roam the bigger rooms.
   const floor = view.width >= DESK_WIDTH ? 1 : MIN_SCALE;
   const scale = Math.min(MAX_SCALE, Math.max(cover, floor)) * (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
-  const axis = (viewPx: number, size: number, centre: number) => {
+  // Over a wall with a door in it a strip of the next room comes into view (room-around.ts).
+  const { left, right, top } = edgesOf(room);
+  const axis = (viewPx: number, size: number, centre: number, before: number, after: number) => {
     const span = viewPx / scale;
     if (span >= size) return (size - span) / 2;
-    return Math.min(size - span, Math.max(0, centre - span / 2));
+    return Math.min(size + after - span, Math.max(0 - before, centre - span / 2));
   };
   const f = focus ?? { x: width / 2, y: height / 2 };
-  return { scale, x: axis(view.width, width, f.x), y: axis(shown, height, f.y) };
+  return { scale, x: axis(view.width, width, f.x, left, right), y: axis(shown, height, f.y, top, 0) };
 }
 
 export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({

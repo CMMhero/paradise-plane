@@ -1,14 +1,23 @@
-import type { LobbyRoomDef, LobbyRoomId, OfficeWeather, RoomObject } from "@plaza/contracts";
+import type { LobbyRoomDef, LobbyRoomId, ObjectUse, OfficeWeather, RoomObject } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
 import { fanPower } from "./world-gadgets";
 import { celShade } from "./cel";
+import { glassOf } from "./window-sky";
+import { dryUnderUmbrella } from "./umbrella";
 import { drawFoliage, POND_SHAPE } from "./prop-green";
 import { CURTAINS, greensOf, windowsOf } from "./room-art";
 import { FIRE_BED, FIREBOX } from "./room-art-kit";
 import { OUTDOOR } from "./room-art-world";
 import { skyAt, skyHour } from "./sky";
 import { cloudCover, currentWeather, fogAmount, FLASH_PEAK, lightningLevel, rainAmount, windLean } from "./weather";
-import { switched } from "./world-play";
+import { drawAir, drawFireflies } from "./air";
+import { drawCloudShadows, openSky } from "./clouds";
+import { drawLawn, type Foot } from "./grass";
+import { addMote } from "./motes";
+import { clamp01, spring, stepSpring, type Spring } from "./procedural";
+import { brushes } from "./prop-sway";
+import { gustAt, gustsInView, windAt, windForce } from "./wind";
+import { playFrame, switched } from "./world-play";
 import { onCanvasReset } from "./canvas-reset";
 
 /**
@@ -61,7 +70,7 @@ const FIRE: Partial<Record<LobbyRoomId, { x0: number; x1: number; y: number; cli
 /** The lounge's arcade cabinets: screen centres. */
 const ARCADE: Partial<Record<LobbyRoomId, readonly number[]>> = { lounge: [960, 1024, 1088, 1152] };
 
-/** The garden pond's open water, inside its lilies and stones, and the flower beds' grass. */
+/** The garden pond's open water, inside its lilies and stones. */
 const POND = { cx: POND_SHAPE.cx, cy: POND_SHAPE.cy, rx: POND_SHAPE.rx - 20, ry: POND_SHAPE.ry - 22 };
 /** Where slow rings open on still water, as shares of the pond. */
 const RINGS = [
@@ -69,7 +78,6 @@ const RINGS = [
   [0.12, -0.38],
   [0.58, 0.34],
 ] as const;
-const GRASS = { x0: 410, x1: 1030, y: 772, rows: [772, 896] as const };
 
 // ---------------------------------------------------------------------------------------------
 // Sprites, painted once (null without a DOM, as in tests: callers fall back to flat shapes)
@@ -78,7 +86,6 @@ let sprites: {
   dot: HTMLCanvasElement;
   flame: HTMLCanvasElement;
   glow: HTMLCanvasElement;
-  blot: HTMLCanvasElement;
 } | null = null;
 let spritesTried = false;
 // A GPU reset wipes them blank (canvas-reset.ts): make them again on the next frame.
@@ -130,10 +137,6 @@ function getSprites() {
     [0.4, "rgba(255,120,40,0.25)"],
     [0.85, "rgba(255,100,30,0)"],
   ]);
-  const blot = radialSprite(64, [
-    [0, "rgba(0,0,0,0.8)"],
-    [0.7, "rgba(0,0,0,0)"],
-  ]);
   // One flame tongue: an orange teardrop with a hard gold core, no blend.
   const flame = canvas(16, 32, (g) => {
     const tongue = (inset: number, colour: string) => {
@@ -149,7 +152,7 @@ function getSprites() {
     tongue(3.2, "rgba(255,170,60,0.95)");
     tongue(5.4, "rgba(255,236,160,1)");
   });
-  sprites = dot && flame && glow && blot ? { dot, flame, glow, blot } : null;
+  sprites = dot && flame && glow ? { dot, flame, glow } : null;
   return sprites;
 }
 
@@ -166,18 +169,6 @@ export function resetAmbient(): void {
 // Pure motion maths (tested)
 
 const frac = (v: number) => v - Math.floor(v);
-
-/**
- * A plant leaf's sway angle in radians at `t` ms: a slow breeze of its own (seeded), a quick
- * shiver while `rustle` (0..1, someone brushed past), and a steady lean with the wind outdoors, whose
- * gusts come at phase `along` (give neighbours close ones and a gust rolls over them as a wave).
- */
-export function swayAngle(t: number, seed: number, rustle: number, wind: number, along = seed): number {
-  const breeze = Math.sin(t / 1300 + seed) * 0.05 + Math.sin(t / 2900 + seed * 1.7) * 0.03;
-  const shiver = rustle * rustle * 0.22 * Math.sin(t / 75 + seed);
-  const gust = wind * (0.18 + 0.1 * Math.sin(t / 700 + along) + 0.05 * Math.sin(t / 310 + along * 1.6));
-  return breeze + shiver + gust;
-}
 
 /** How many rain streaks to draw for a rain amount (0..1), capped. */
 export const rainCount = (rain: number): number => Math.min(MAX_RAIN, Math.round(rain * MAX_RAIN));
@@ -243,8 +234,8 @@ export function ambientPlan(
 const view: View = { x0: 0, y0: 0, x1: 0, y1: 0 };
 const inView = (x: number, y: number, m: number) =>
   x > view.x0 - m && x < view.x1 + m && y > view.y0 - m && y < view.y1 + m;
-/** Per room, each plant's rustle (0..1), eased. */
-const rustle = new Map<LobbyRoomId, Float32Array>();
+/** Per room, how each plant swings. */
+const rustle = new Map<LobbyRoomId, Swing[]>();
 let lastRustleAt = 0;
 const spark = { x: 0, y: 0, life: 0 };
 
@@ -254,8 +245,14 @@ type AmbientScene = {
   reducedMotion: boolean;
   camera: { x: number; y: number; scale: number };
   view: { width: number; height: number };
-  people: readonly { pos: { x: number; y: number }; walking: boolean }[];
+  people: readonly { pos: { x: number; y: number }; walking: boolean; entry?: { person: { sub: string } } }[];
+  objects?: ReadonlyMap<string, ObjectUse> | undefined;
+  pets?: { items: readonly { x: number; y: number }[] } | undefined;
+  /** The machine cannot keep up (frame-pace.ts). */
+  lite?: boolean;
 };
+/** The cloud shadows cover the whole view: they fade away while the machine cannot keep up, 1 there to 0 gone. */
+const shade = { share: 1, at: 0 };
 
 // ---------------------------------------------------------------------------------------------
 // Pieces
@@ -271,10 +268,7 @@ function drawWindowsWeather(ctx: Ctx, room: LobbyRoomDef, now: number, p: Ambien
   for (let i = 0; i < wins.length; i++) {
     const win = wins[i]!;
     if (!inView(win.x + win.w / 2, win.y + win.h / 2, win.w)) continue;
-    const gx = win.x + 4;
-    const gy = win.y + 4;
-    const gw = win.w - 8;
-    const gh = win.h - 8;
+    const { x: gx, y: gy, w: gw, h: gh } = glassOf(win);
     // The sky behind is greyed by sky.ts; a flash flares the glass white.
     if (flash > 0) {
       ctx.fillStyle = "#eef3ff";
@@ -309,81 +303,112 @@ function drawWindowsWeather(ctx: Ctx, room: LobbyRoomDef, now: number, p: Ambien
   }
 }
 
-/** The front leaves of every plant, tree and clump of reeds, leaning with the air (prop-green.ts). */
-function drawPlants(ctx: Ctx, scene: AmbientScene, fanOn: RoomObject | null, thunder: number, wind: number) {
+/** What each plant of a room does after somebody brushed past: pushed away, then swinging itself quiet. */
+type Swing = { bend: Spring; touched: boolean };
+const LEAF_COLORS = ["#55a967", "#74bf74", "#b9b34a"] as const;
+/** How near somebody has to pass, room units. */
+const BRUSH = 50;
+
+/** Everything that grows, leaning with the air (prop-green.ts, prop-sway.ts), and bent by whoever walks by. */
+function drawPlants(ctx: Ctx, scene: AmbientScene, fanOn: RoomObject | null, thunder: number, force: number) {
   const spots = greensOf(scene.room);
   if (spots.length === 0) return;
-  const { now, reducedMotion: still } = scene;
-  let r = rustle.get(scene.room.id);
-  if (!r || r.length !== spots.length) {
-    r = new Float32Array(spots.length);
-    rustle.set(scene.room.id, r);
+  const { now, reducedMotion: still, room, people } = scene;
+  let swings = rustle.get(room.id);
+  if (!swings || swings.length !== spots.length) {
+    swings = spots.map(() => ({ bend: spring(0), touched: false }));
+    rustle.set(room.id, swings);
   }
   const m = ctx.getTransform?.();
   const k = m ? Math.hypot(m.a, m.b) : scene.camera.scale;
-  const dt = Math.min(250, Math.max(0, now - lastRustleAt));
+  const dt = Math.min(0.05, Math.max(0, now - lastRustleAt) / 1_000);
+  lastRustleAt = now;
+  // Part of a room can be outside: the cafe's terrace.
+  const sky = OUTDOOR.has(room.id) ? null : openSky(room);
+  const outside = sky ? windForce(currentWeather(), true) : force;
   for (let i = 0; i < spots.length; i++) {
     const mark = spots[i]!;
     const { x, y } = mark;
-    let brushed = false;
-    for (let j = 0; j < scene.people.length && !brushed; j++) {
-      const person = scene.people[j]!;
-      if (!person.walking) continue;
-      const dx = person.pos.x - x;
-      const dy = person.pos.y - y;
-      brushed = dx * dx + dy * dy < 46 * 46;
-    }
-    const blown = fanOn !== null && Math.abs(fanOn.x - x) < 140 && Math.abs(fanOn.y - y) < 140;
-    const blow = blown && fanOn ? 0.35 * Math.max(0.2, fanPower(fanOn.id)) : 0;
-    // Pushed aside in a moment, then it swings itself quiet.
-    const least = blow || thunder * 0.4;
-    r[i] = brushed
-      ? Math.min(1, r[i]! + dt / 140)
-      : r[i]! > least
-        ? Math.max(least, r[i]! - dt / 1400)
-        : Math.min(least, r[i]! + dt / 400);
     if (!inView(x, y - 30, 100)) continue;
-    // A gust rolls over the garden from left to right.
-    drawFoliage(ctx, mark, still ? 0 : swayAngle(now, i * 1.9 + 0.7, r[i]!, wind, -x / 120), k);
+    const swing = swings[i]!;
+    let push = 0;
+    if (!still && brushes(mark.kind))
+      for (let j = 0; j < people.length; j++) {
+        const person = people[j]!;
+        if (!person.walking) continue;
+        const dx = x - person.pos.x;
+        const dy = y + 10 - person.pos.y;
+        const near = 1 - (dx * dx + dy * dy) / (BRUSH * BRUSH);
+        if (near > Math.abs(push)) push = (dx >= 0 ? 1 : -1) * near;
+      }
+    const touched = push !== 0;
+    // Now and then a leaf comes off as they go past.
+    if (touched && !swing.touched && rand(SEED, Math.floor(now / 200) + i, 81) < 0.3) shedLeaf(room.id, x, y, now, i);
+    swing.touched = touched;
+    const blown = fanOn !== null && Math.abs(fanOn.x - x) < 140 && Math.abs(fanOn.y - y) < 140;
+    const air = blown && fanOn ? 0.1 * Math.max(0.2, fanPower(fanOn.id)) * (1 + 0.5 * Math.sin(now / 90 + i)) : 0;
+    const { bend } = swing;
+    if (push !== 0 || Math.abs(bend.x) + Math.abs(bend.v) > 0.002) stepSpring(bend, push * 0.75, 120, 6.5, dt);
+    else bend.x = bend.v = 0;
+    const shiver = thunder * 0.05 * Math.sin(now / 75 + i);
+    const angle = still
+      ? 0
+      : Math.sin(now / 1300 + i * 1.9) * 0.05 +
+        windAt(x, y, now, sky && x > sky.x && y > sky.y ? outside : force) +
+        bend.x +
+        air +
+        shiver;
+    drawFoliage(ctx, mark, angle, k);
   }
-  lastRustleAt = now;
 }
 
-function drawGrass(ctx: Ctx, now: number, still: boolean, wind: number, people: AmbientScene["people"]) {
-  ctx.strokeStyle = "rgba(62,128,74,0.85)";
-  ctx.lineWidth = 1.2;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  for (const rowY of GRASS.rows) {
-    for (let x = GRASS.x0; x < GRASS.x1; x += 26) {
-      if (!inView(x, rowY, 20)) continue;
-      const seed = x * 0.37 + rowY;
-      let angle = still ? wind * 0.2 : swayAngle(now, seed, 0, wind, -x / 70);
-      // Blades lean away from whoever stands among them.
-      for (let i = 0; i < people.length; i++) {
-        const dx = x - people[i]!.pos.x;
-        const dy = rowY - people[i]!.pos.y - 8;
-        const d = dx * dx + dy * dy;
-        if (d < 900) angle += (dx >= 0 ? 0.8 : -0.8) * (1 - d / 900) ** 2;
-      }
-      const len = 7 + (x % 3) * 2;
-      ctx.moveTo(x, rowY);
-      ctx.quadraticCurveTo(
-        x + angle * len * 0.4,
-        rowY - len * 0.6,
-        x + Math.sin(angle) * len,
-        rowY - Math.cos(angle) * len,
-      );
-      ctx.moveTo(x + 4, rowY);
-      ctx.quadraticCurveTo(
-        x + 4 + angle * len * 0.3,
-        rowY - len * 0.5,
-        x + 4 + Math.sin(angle * 1.2) * len * 0.8,
-        rowY - len * 0.8,
-      );
-    }
+function shedLeaf(room: LobbyRoomId, x: number, y: number, now: number, i: number) {
+  const luck = rand(SEED, Math.floor(now / 200), 82 + (i % 5));
+  addMote("leaf", room, x + (luck - 0.5) * 24, y - 24 - luck * 12, now, {
+    floor: y + 18,
+    vx: (luck - 0.5) * 40,
+    up: 10,
+    size: 1.9,
+    color: LEAF_COLORS[i % 3]!,
+  });
+}
+
+let ringAt = 0;
+/** Steps along the bank send a ring over the water now and then. */
+function bankRings(scene: AmbientScene) {
+  const { now, people, room } = scene;
+  if (now - ringAt < 620) return;
+  for (let i = 0; i < people.length; i++) {
+    const { pos, walking } = people[i]!;
+    if (!walking) continue;
+    const dx = (pos.x - POND.cx) / (POND_SHAPE.rx + 34);
+    const dy = (pos.y + 14 - POND.cy) / (POND_SHAPE.ry + 34);
+    const d = Math.hypot(dx, dy);
+    if (d > 1 || d < 0.2) continue;
+    ringAt = now;
+    addMote("ring", room.id, POND.cx + (dx / d) * POND.rx * 0.82, POND.cy + (dy / d) * POND.ry * 0.8, now, {
+      color: "#e9f6ff",
+    });
+    return;
   }
-  ctx.stroke();
+}
+
+/** Everything with feet on the lawn: people, the room's cats and dogs. Kept, so a frame makes none. */
+const feet: Foot[] = [];
+function gatherFeet(scene: AmbientScene): readonly Foot[] {
+  let n = 0;
+  const add = (x: number, y: number, walking: boolean, reach: number, sub?: string) => {
+    const foot = (feet[n++] ??= { x: 0, y: 0, walking: false, sub: undefined, reach: 0 });
+    foot.x = x;
+    foot.y = y;
+    foot.walking = walking;
+    foot.sub = sub;
+    foot.reach = reach;
+  };
+  for (const { pos, walking, entry } of scene.people) add(pos.x, pos.y + 15, walking, 19, entry?.person.sub);
+  for (const pet of scene.pets?.items ?? []) add(pet.x, pet.y + 2, false, 12);
+  feet.length = n;
+  return feet;
 }
 
 function puff(ctx: Ctx, x: number, y: number, size: number) {
@@ -612,24 +637,6 @@ function drawPond(ctx: Ctx, now: number, p: AmbientPlan) {
   ctx.globalAlpha = 1;
 }
 
-function drawCloudShadows(ctx: Ctx, room: LobbyRoomDef, now: number, p: AmbientPlan, still: boolean) {
-  // Broken cloud casts drifting shadows; full overcast is one even grey (the tint does that).
-  const strength = 0.05 + p.cover * (1 - p.cover) * 0.5;
-  if (p.cover <= 0.02 || p.cover > 0.92) return;
-  const s = getSprites();
-  if (!s) return;
-  const speed = 6 + windLean(currentWeather()) * 30;
-  const span = room.size.width + 600;
-  ctx.globalAlpha = strength;
-  for (let i = 0; i < 3; i++) {
-    const x = ((rand(SEED, i, 51) * span + (still ? 0 : (now / 1000) * speed)) % span) - 300;
-    const y = room.size.height * (0.2 + i * 0.3) + Math.sin(now / 20_000 + i) * 30;
-    if (!inView(x, y, 300)) continue;
-    ctx.drawImage(s.blot, x - 220, y - 110, 440, 220);
-  }
-  ctx.globalAlpha = 1;
-}
-
 /** A wet sheen on the floor inside the entrance (and the garden door) while it rains. */
 function drawWetFloor(ctx: Ctx, room: LobbyRoomDef, now: number, p: AmbientPlan) {
   if (p.rain <= 0 || p.outdoor) return;
@@ -663,7 +670,7 @@ function drawWetFloor(ctx: Ctx, room: LobbyRoomDef, now: number, p: AmbientPlan)
 }
 
 /** Rain falling across the visible part of the garden, slanting with the wind. */
-function drawRain(ctx: Ctx, now: number, p: AmbientPlan) {
+function drawRain(ctx: Ctx, room: LobbyRoomDef, now: number, p: AmbientPlan) {
   const n = rainCount(p.rain);
   if (n === 0) return;
   const lean = windLean(currentWeather());
@@ -679,6 +686,7 @@ function drawRain(ctx: Ctx, now: number, p: AmbientPlan) {
     const speed = 0.55 + rand(SEED, i, 61) * 0.35;
     const y = view.y0 - 20 + frac(rand(SEED, i, 62) + (t * speed) / 1000 / (h / 500)) * h;
     const x = view.x0 + frac(rand(SEED, i, 63) - (t / 1000) * lean * speed * 0.25) * w;
+    if (dryUnderUmbrella(room, x, y)) continue;
     ctx.moveTo(x, y);
     ctx.lineTo(x - lean * len * 0.6, y + len);
   }
@@ -715,6 +723,9 @@ export function drawAmbientBelow(ctx: Ctx, scene: AmbientScene) {
   view.y0 = Math.max(0, camera.y);
   view.x1 = Math.min(room.size.width, camera.x + scene.view.width / camera.scale);
   view.y1 = Math.min(room.size.height, camera.y + scene.view.height / camera.scale);
+  const step = Math.min(200, Math.max(0, now - shade.at)) / 1_500;
+  shade.at = now;
+  shade.share = clamp01(shade.share + (scene.lite ? -step : step));
   const w = currentWeather();
   const p = ambientPlan(room.id, w, still);
   const thunder = p.lightning ? lightningLevel(now - 1600, w, still) : 0;
@@ -725,14 +736,17 @@ export function drawAmbientBelow(ctx: Ctx, scene: AmbientScene) {
     if (o.bind === "fan" && (fanPower(o.id) > 0.05 || (still && switched(o.id, now)))) fanOn = o;
   }
   if (p.outdoor) {
-    drawCloudShadows(ctx, room, now, p, still);
     drawPond(ctx, now, p);
-    drawGrass(ctx, now, still, windLean(w), scene.people);
+    if (!still && room.id === "garden") bankRings(scene);
   }
+  const force = windForce(w, p.outdoor);
+  if (!still) gustsInView(view, now);
+  if (room.id === "garden") drawLawn(ctx, room, gatherFeet(scene), playFrame()?.you ?? null, now, force, still, view);
   drawWetFloor(ctx, room, now, p);
-  drawPlants(ctx, scene, fanOn, thunder, p.outdoor ? windLean(w) : 0);
+  drawPlants(ctx, scene, fanOn, thunder, force);
   if (fanOn) drawFanWind(ctx, fanOn, now, still);
   drawCups(ctx, room, now, p);
+  drawAir(ctx, room, scene.objects, now, still, view);
   drawFire(ctx, room, now, p);
   drawArcade(ctx, room, now, still);
   drawLeds(ctx, room, now, still);
@@ -774,7 +788,7 @@ function drawCurtains(ctx: Ctx, room: LobbyRoomDef, t: number, wind: number) {
       const x = right ? win.x + win.w - 10 : win.x - 8;
       const { inner, outer } = right ? CLOTH.right : CLOTH.left;
       const seed = win.x * 0.013 + (right ? 1.9 : 0);
-      const push = 1 + wind * 1.6;
+      const push = 1 + wind * 1.6 + (t === 0 ? 0 : gustAt(x, 0, t) * 0.9);
       const mid = t === 0 ? 0 : Math.sin(t / 1_250 + seed) * 0.35 * push;
       const hem = t === 0 ? 0 : (Math.sin(t / 1_250 + seed - 0.9) * 0.9 + Math.sin(t / 610 + seed * 2.3) * 0.35) * push;
       ctx.fillStyle = colour;
@@ -840,8 +854,10 @@ const ROOM_LIT: ReadonlySet<LobbyRoomId> = new Set([
 export function drawAmbientAbove(ctx: Ctx, room: LobbyRoomDef, now: number, still: boolean) {
   const w = currentWeather();
   const p = ambientPlan(room.id, w, still);
+  // Over the floor and everybody on it.
+  drawCloudShadows(ctx, room, w, now, still, view, shade.share);
   if (p.outdoor) {
-    drawRain(ctx, now, p);
+    drawRain(ctx, room, now, p);
     drawFog(ctx, room, now, p);
   }
   const x = view.x0;
@@ -864,4 +880,5 @@ export function drawAmbientAbove(ctx: Ctx, room: LobbyRoomDef, now: number, stil
     ctx.fillRect(x, y, vw, vh);
   }
   ctx.globalAlpha = 1;
+  drawFireflies(ctx, room, now, still, view);
 }

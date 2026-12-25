@@ -35,22 +35,16 @@ async function mount(node: (React: typeof import("react")) => import("react").Re
 }
 
 const SHAPES = ["circle", "cat", "bear", "bunny", "blob"] as const;
-const look = (shape: (typeof SHAPES)[number], face: LobbyAvatar["face"]): LobbyAvatar => ({
-  ...DEFAULT_AVATAR,
-  shape,
-  face,
-});
+const look = (shape: (typeof SHAPES)[number]): LobbyAvatar => ({ ...DEFAULT_AVATAR, shape });
 
 test("an avatar swatch keeps its box in the ratio of its viewBox, whatever the size or look", async () => {
   const { AvatarSwatch } = await import("./avatar-swatch");
   const view = await mount(() => (
     <>
       {[16, 28, 36, 112].flatMap((size) =>
-        SHAPES.map((shape) => (
-          <AvatarSwatch key={`${size}-${shape}`} avatar={look(shape, "drawn")} initials="AB" size={size} />
-        )),
+        SHAPES.map((shape) => <AvatarSwatch key={`${size}-${shape}`} avatar={look(shape)} size={size} />),
       )}
-      <AvatarSwatch avatar={look("circle", "initials")} initials="AB" />
+      <AvatarSwatch avatar={look("circle")} />
     </>
   ));
   const svgs = [...view.host.querySelectorAll("svg")];
@@ -97,8 +91,8 @@ test("avatar images are square, cropped to cover and never shrunk by a flex row"
 
   const canvases = await mount(() => (
     <>
-      <AvatarPreview avatar={DEFAULT_AVATAR} initials="AB" photo={null} size={112} />
-      <AvatarThumb avatar={DEFAULT_AVATAR} initials="AB" photo={null} size={44} />
+      <AvatarPreview avatar={DEFAULT_AVATAR} photo={null} size={112} />
+      <AvatarThumb avatar={DEFAULT_AVATAR} photo={null} size={44} />
     </>
   ));
   for (const canvas of canvases.host.querySelectorAll("canvas")) {

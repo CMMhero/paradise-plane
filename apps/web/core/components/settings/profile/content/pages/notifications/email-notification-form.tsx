@@ -119,7 +119,9 @@ export const NotificationsProfileSettingsForm = observer(function NotificationsP
           </thead>
           <tbody>
             {NOTIFICATION_EVENTS.map((ev) => {
+              const { email } = ev;
               const judul = t(`notif_prefs_ui.event_${ev.key}`);
+              const catatan = catatanKunci(...(email ? [ev.inbox, email] : [ev.inbox]));
               return (
                 <tr key={ev.key} className="border-b border-subtle last:border-b-0">
                   <td className="py-3 pr-3">
@@ -127,9 +129,7 @@ export const NotificationsProfileSettingsForm = observer(function NotificationsP
                     <span className="block text-12 text-tertiary">
                       {t(`notif_prefs_ui.event_${ev.key}_description`)}
                     </span>
-                    {catatanKunci(ev.inbox, ev.email) && (
-                      <span className="block text-12 text-warning-primary">{catatanKunci(ev.inbox, ev.email)}</span>
-                    )}
+                    {catatan && <span className="block text-12 text-warning-primary">{catatan}</span>}
                   </td>
                   <td className="py-3 text-center">
                     <ToggleSwitch
@@ -141,13 +141,17 @@ export const NotificationsProfileSettingsForm = observer(function NotificationsP
                     />
                   </td>
                   <td className="py-3 text-center">
-                    <ToggleSwitch
-                      value={hidup(ev.email)}
-                      label={`${judul}: ${t("notif_prefs_ui.col_email")}`}
-                      onChange={(v) => void ubah(ev.email, v)}
-                      disabled={dikunci.has(ev.email)}
-                      size={ukuranSaklar}
-                    />
+                    {email ? (
+                      <ToggleSwitch
+                        value={hidup(email)}
+                        label={`${judul}: ${t("notif_prefs_ui.col_email")}`}
+                        onChange={(v) => void ubah(email, v)}
+                        disabled={dikunci.has(email)}
+                        size={ukuranSaklar}
+                      />
+                    ) : (
+                      <span className="text-tertiary">-</span>
+                    )}
                   </td>
                 </tr>
               );

@@ -197,7 +197,8 @@ describe("pinning", () => {
     expect(widgetForPage("/collection", "awards", all)).toBe("badges");
     expect(widgetForPage("/collection", null, all)).toBe("daily_pack");
     expect(widgetForPage("/focus", "stickies", all)).toBe("host:my_stickies");
-    expect(widgetForPage("/games", null, (f) => f !== "games")).toBe("sap");
+    expect(widgetForPage("/games", null, (f) => f !== "games")).toBe("games");
+    expect(widgetForPage("/sap-lab/daily", null, all)).toBe("games");
     expect(widgetForPage("/radio", null, (f) => f !== "radio")).toBeNull();
     expect(widgetForPage("/", null, all)).toBeNull();
     expect(widgetForPage("/display", null, all)).toBeNull();

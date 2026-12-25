@@ -45,11 +45,11 @@
 }
 /* The packs row keeps its packs small, so both cards stay compact. */
 .cb-packs .pk-mini {
-  width: 44px;
+  width: 50px;
 }
 @container cb-hub (width > 544px) {
   .cb-packs .pk-mini {
-    width: 60px;
+    width: 64px;
   }
   .cb-packs {
     grid-template-columns: repeat(2, minmax(0, 1fr));

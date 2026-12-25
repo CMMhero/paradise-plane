@@ -80,6 +80,8 @@ const row = (id: string, over: object = {}) => ({
   ...over,
 });
 const data = {
+  context: { level: 3, badges: [], seasons: [], pack_items: [] },
+  achievements: [],
   cosmetics: [
     { ...row("hat:bowler"), field: "hat", value: "bowler" },
     { ...row("hat:crown"), field: "hat", value: "crown" },

@@ -7,32 +7,19 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { Link } from "react-router";
-import type { LucideIcon } from "lucide-react";
-import {
-  Check,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Copy,
-  CornerUpLeft,
-  Lock,
-  MoreHorizontal,
-  Pin,
-  PinOff,
-  X,
-} from "lucide-react";
+import { Check, Copy, CornerUpLeft, Lock, MoreHorizontal, Pin, PinOff, X } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
-import { Button } from "@plane/propel/button";
 import { IconButton } from "@plane/propel/icon-button";
 import { Menu } from "@plane/propel/menu";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { cn, renderFormattedDate } from "@plane/utils";
 import type { TPesan } from "@/services/chat.service";
-import { FormTolak, useKeputusan } from "../kartu/keputusan";
+import { BarisReaksi } from "../bagian-pesan";
+import { JudulTugas, KutipanKartu, StatusKartu, UbahanKartu } from "../kartu/bagian";
+import { FormTolak, TombolKeputusan, useKeputusan } from "../kartu/keputusan";
 import { useLabelSebutan } from "../kartu/label-sebutan";
 import { bacaKartuTugas } from "../kartu/muatan";
-import type { TStatusPersetujuan } from "../kartu/muatan";
+import type { TPemutus, TStatusPersetujuan } from "../kartu/muatan";
 import { REAKSI_CEPAT } from "../gelembung";
 import { alihkanReaksi, buatPenyaringGanda } from "../reaksi";
 import { salinTeks } from "../salin";
@@ -43,12 +30,6 @@ export type TAksiPesan = {
   onSematkan?: ((pesan: TPesan, sematkan: boolean) => void) | undefined;
 };
 
-const RUPA_STATUS: Record<TStatusPersetujuan, { ikon: LucideIcon; warna: string; label: string }> = {
-  menunggu: { ikon: Clock, warna: "text-warning-primary", label: "chatkartu_ui.waiting_label" },
-  disetujui: { ikon: CircleCheck, warna: "text-success-primary", label: "chatkartu_ui.approved_label" },
-  ditolak: { ikon: CircleX, warna: "text-danger-primary", label: "chatkartu_ui.rejected_label" },
-};
-
 type Props = TAksiPesan & {
   id: string;
   pesan: TPesan;
@@ -57,14 +38,15 @@ type Props = TAksiPesan & {
   namaOrang: (id: string) => string;
   /** Status persetujuan terkini; null = kartu tanpa persetujuan. */
   status: TStatusPersetujuan | null;
+  pemutus: TPemutus | undefined;
   /** False = work item sudah dihapus, diarsipkan, atau tidak boleh dilihat pembaca. */
   tersedia: boolean;
   disorot: boolean;
-  onPutus: (persetujuanId: string, status: TStatusPersetujuan) => void;
+  onPutus: (persetujuanId: string, status: TPemutus["status"]) => void;
 };
 
 export const ButirRentetan = observer(function ButirRentetan(props: Props) {
-  const { id, pesan, dariSaya, sayaId, namaOrang, status, tersedia, disorot, onPutus } = props;
+  const { id, pesan, dariSaya, sayaId, namaOrang, status, pemutus, tersedia, disorot, onPutus } = props;
   const { t } = useTranslation();
   const kartu = bacaKartuTugas(pesan.muatan, useLabelSebutan());
   const { tugas, project, persetujuan, detail } = kartu;
@@ -75,25 +57,21 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
   const tautan = tugas && tersedia ? `/${kartu.slug}/projects/${project.id}/issues/${tugas.id}` : "";
   // Syarat yang sama dengan kartu tunggal; server memeriksa ulang kewenangannya.
   const bolehPutuskan = !dariSaya && tersedia && detail.verb === "submitted" && !!persetujuan && status === "menunggu";
-  const rupa = status ? RUPA_STATUS[status] : null;
-  const keterangan = tersedia
-    ? [
-        rupa ? "" : tugas?.state,
-        pesan.jenis === "tugas" && tugas?.tenggat
-          ? t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })
-          : "",
-      ]
-    : [t("chatkartu_ui.unavailable")];
-  const alasan = detail.verb === "rejected" ? (persetujuan?.alasan ?? "") : "";
-  const isi = detail.batal
-    ? t("chatkartu_ui.reverted")
-    : [
-        detail.perubahan.join(", "),
-        detail.jumlahKomentar > 1 ? t("chatkartu_ui.merged_comments", { count: detail.jumlahKomentar }) : "",
-        detail.komentar,
-      ]
-        .filter(Boolean)
-        .join("\n");
+  const departemen = project.nama !== judul ? project.nama : "";
+  const berstatus = status && tersedia ? status : null;
+  const keterangan = [
+    berstatus ? "" : departemen,
+    status ? "" : tugas?.state,
+    pesan.jenis === "tugas" && tugas?.tenggat
+      ? t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })
+      : "",
+    detail.jumlahKomentar > 1 && !detail.batal
+      ? t("chatkartu_ui.merged_comments", { count: detail.jumlahKomentar })
+      : "",
+    detail.batal ? t("chatkartu_ui.reverted") : "",
+    tersedia ? "" : t("chatkartu_ui.unavailable"),
+  ].filter(Boolean);
+  const kutipan = detail.batal ? "" : detail.verb === "rejected" ? (persetujuan?.alasan ?? "") : detail.komentar;
 
   const jalankan = (kunci: string, aksi: () => void) => {
     if (bolehJalan(kunci)) aksi();
@@ -115,59 +93,53 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
     <li
       id={id}
       className={cn(
-        "flex scroll-my-16 flex-col gap-1.5 px-2.5 py-2 transition-colors duration-700",
-        disorot && "bg-accent-subtle"
+        "flex scroll-my-16 flex-col gap-1.5 py-2 transition-colors duration-700",
+        disorot && "rounded-item bg-accent-subtle"
       )}
     >
       <div className="flex items-start gap-2">
-        {rupa ? (
-          <rupa.ikon className={cn("mt-0.5 size-4 shrink-0", rupa.warna)} aria-hidden />
-        ) : tersedia ? null : (
-          <Lock className="mt-0.5 size-4 shrink-0 text-tertiary" aria-hidden />
-        )}
+        {tersedia ? null : <Lock className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-13 font-medium [overflow-wrap:anywhere]" title={judul}>
-            {tautan ? (
-              <Link to={tautan} className="text-primary hover:underline">
-                {judul}
-              </Link>
-            ) : (
-              <span className="text-tertiary">{judul}</span>
-            )}
-          </p>
-          <p className="text-12 [overflow-wrap:anywhere] text-tertiary">
-            {pesan.baru ? (
-              <span className="font-medium text-accent-primary">{`${t("chatkartu_ui.new_label")} · `}</span>
-            ) : null}
-            {[tugas?.nomor, project.nama !== judul ? project.nama : "", ...keterangan].filter(Boolean).join(" · ")}
-            {rupa && tersedia ? <span className={rupa.warna}>{` · ${t(rupa.label)}`}</span> : null}
-            {pesan.disematkan ? <Pin className="ml-1 inline size-3" aria-label={t("chat_ui.pinned")} /> : null}
-          </p>
+          <JudulTugas nomor={tugas?.nomor ?? ""} judul={judul} tautan={tautan} redup={!tersedia} />
+          {pesan.baru || pesan.disematkan || keterangan.length > 0 ? (
+            <p className="text-12 [overflow-wrap:anywhere] text-tertiary">
+              {pesan.baru ? (
+                <span className="font-medium text-accent-primary">
+                  {t("chatkartu_ui.new_label")}
+                  {keterangan.length > 0 ? " · " : ""}
+                </span>
+              ) : null}
+              {keterangan.join(" · ")}
+              {pesan.disematkan ? <Pin className="ml-1 inline size-3" aria-label={t("chat_ui.pinned")} /> : null}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
           {bolehPutuskan && !keputusan.menolak ? (
-            <span className="hidden items-center gap-1 @sm:flex">
-              <IconButton
-                variant="secondary"
-                size="base"
-                icon={Check}
-                iconClassName="text-success-primary"
-                onClick={() => void keputusan.putuskan("setujui")}
-                disabled={keputusan.sibuk}
-                title={t("chatkartu_ui.approve")}
-                aria-label={`${t("chatkartu_ui.approve")}: ${judul}`}
-              />
-              <IconButton
-                variant="secondary"
-                size="base"
-                icon={X}
-                iconClassName="text-danger-primary"
-                onClick={() => keputusan.setMenolak(true)}
-                disabled={keputusan.sibuk}
-                title={t("chatkartu_ui.reject")}
-                aria-label={`${t("chatkartu_ui.reject")}: ${judul}`}
-              />
+            <span className="hidden items-center gap-1 @xs:flex">
+              <span className="kartu-chat__utama contents">
+                <IconButton
+                  variant="primary"
+                  size="base"
+                  icon={Check}
+                  onClick={() => void keputusan.putuskan("setujui")}
+                  disabled={keputusan.sibuk}
+                  title={t("chatkartu_ui.approve")}
+                  aria-label={`${t("chatkartu_ui.approve")}: ${judul}`}
+                />
+              </span>
+              <span className="kartu-chat__tolak contents">
+                <IconButton
+                  variant="error-outline"
+                  size="base"
+                  icon={X}
+                  onClick={() => keputusan.setMenolak(true)}
+                  disabled={keputusan.sibuk}
+                  title={t("chatkartu_ui.reject")}
+                  aria-label={`${t("chatkartu_ui.reject")}: ${judul}`}
+                />
+              </span>
             </span>
           ) : null}
           <Menu
@@ -221,64 +193,20 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
         </div>
       </div>
 
-      {alasan || isi ? (
-        <p
-          className={cn(
-            "line-clamp-3 border-l-2 pl-2 text-12 [overflow-wrap:anywhere] whitespace-pre-line text-secondary",
-            alasan ? "border-danger-strong" : "border-subtle",
-            rupa && "ml-6"
-          )}
-        >
-          {alasan || isi}
-        </p>
+      {detail.batal ? null : <UbahanKartu perubahan={detail.perubahan} />}
+      {kutipan ? <KutipanKartu>{kutipan}</KutipanKartu> : null}
+      {berstatus ? (
+        <StatusKartu status={berstatus} pemutus={pemutus} namaOrang={namaOrang} awalan={departemen} />
       ) : null}
       {/* Daftar sempit (HP, panel lobby): tombol bernama di baris sendiri, supaya
           judulnya memakai seluruh lebar dan jari tidak salah pilih. */}
       {bolehPutuskan && !keputusan.menolak ? (
-        <div className="ml-6 flex gap-1.5 @sm:hidden">
-          <Button
-            variant="primary"
-            size="base"
-            onClick={() => void keputusan.putuskan("setujui")}
-            disabled={keputusan.sibuk}
-          >
-            {t("chatkartu_ui.approve")}
-          </Button>
-          <Button
-            variant="error-outline"
-            size="base"
-            onClick={() => keputusan.setMenolak(true)}
-            disabled={keputusan.sibuk}
-          >
-            {t("chatkartu_ui.reject")}
-          </Button>
+        <div className="flex flex-wrap gap-1.5 @xs:hidden">
+          <TombolKeputusan keputusan={keputusan} judul={judul} />
         </div>
       ) : null}
       {keputusan.menolak ? <FormTolak keputusan={keputusan} /> : null}
-      {pesan.reaksi.length > 0 ? (
-        <div className={cn("flex flex-wrap gap-1", rupa && "ml-6")}>
-          {pesan.reaksi.map((r) => {
-            const punyaSaya = !!sayaId && r.orang.includes(sayaId);
-            return (
-              <button
-                key={r.emoji}
-                type="button"
-                onClick={() => beriReaksi(r.emoji)}
-                title={r.orang.map(namaOrang).join(", ")}
-                aria-pressed={punyaSaya}
-                data-sentuh-lega
-                className={cn(
-                  "flex items-center gap-1 rounded-control border bg-layer-1 px-1.5 py-px text-12 hover:bg-layer-2",
-                  punyaSaya ? "border-accent-strong text-accent-primary" : "border-subtle text-secondary"
-                )}
-              >
-                <span>{r.emoji}</span>
-                <span>{r.orang.length}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <BarisReaksi reaksi={pesan.reaksi} sayaId={sayaId} namaOrang={namaOrang} onReaksi={beriReaksi} />
     </li>
   );
 });

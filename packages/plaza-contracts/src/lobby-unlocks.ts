@@ -33,7 +33,15 @@ import {
   type LockedPart,
   type UnlockField,
 } from "./lobby.ts";
-import { rule, rulesLabel, rulesOpen, rulesPrice, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import {
+  questCode,
+  rule,
+  rulesLabel,
+  rulesOpen,
+  rulesPrice,
+  type UnlockContext,
+  type UnlockRule,
+} from "./collection-unlocks.ts";
 import { SEASON_IDS, SEASONAL_PARTS, seasonalParts } from "./seasons.ts";
 import { lookRarity, waysOf } from "./unlock-ways.ts";
 import { MAX_LEVEL, xpForLevel } from "./xp.ts";
@@ -98,10 +106,10 @@ export const UNLOCK_VALUES = {
 type ValueOf<F extends UnlockField> = (typeof UNLOCK_VALUES)[F][number];
 
 /**
- * Custom hues (any `#rrggbb` off the palette) open where the field's first gated shade does, so the
- * slider is never a way round a dye. Fields not listed take any custom hue at level 1.
+ * Where a custom hue (any `#rrggbb` off the palette) opens, for a field whose shades are gated. None is since v2.48,
+ * when hair and eye colours became free, so every field takes any hue from level 1.
  */
-export const CUSTOM_TINT_LEVEL: Partial<Record<UnlockField, number>> = { hair_color: 7, eye_color: 6 };
+export const CUSTOM_TINT_LEVEL: Partial<Record<UnlockField, number>> = {};
 
 /** Level only, as a short number in the table; `PACK` for a pack-only part (its key is `field:value`). */
 type Entry = number | readonly UnlockRule[] | typeof PACK;
@@ -188,10 +196,22 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     fireworks: PACK,
     stomp: 24,
     portal: PACK,
+    // v2.48.
+    pipe: 4,
+    whirlwind: 8,
+    curtain: 12,
+    crane: [level(16), badge("angkat-berat")],
+    ice: 20,
+    gunungan: 27,
+    balloons: PACK,
+    blueprint: PACK,
+    glitch: PACK,
+    weld: PACK,
   },
   // Face masks (v2.47): the everyday two are free, in any colour.
   face_mask_color: free("face_mask_color"),
   face_mask: {
+    dragon: 15,
     none: 1,
     surgical: 1,
     cloth: 1,
@@ -256,31 +276,16 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     elf: 6,
     goblin: 9,
   },
-  eye_color: {
-    // v2.45.
-    "#1f1a17": 1,
-    "#5f7f5a": 1,
-    "#5b6f9a": 1,
-    "#a0563a": 1,
-    "#e07aa5": 8,
-    "#38c9c0": 9,
-    "#b9c4cf": 12,
-    "#3a2618": 1,
-    "#6b4423": 1,
-    "#8a6a2f": 1,
-    "#b5832f": 1,
-    "#4f7a3a": 1,
-    "#2f8a7a": 1,
-    "#3a78c2": 1,
-    "#86b6e0": 1,
-    "#6d7780": 1,
-    // Fantasy irises.
-    "#8a4fc8": 6,
-    "#c8324a": 10,
-    "#e0a526": [level(13), badge("pemburu-rahasia")],
-  },
+  // Colours of your own are never something to unlock or collect (v2.48).
+  eye_color: free("eye_color"),
   shape: { circle: 1, blob: 1, cat: 3, bear: 5, bunny: 7, fox: 6, mouse: 4, panda: 8, puppy: 3, koala: 10 },
   eyes: {
+    // v2.48.
+    monolid: 1,
+    gentle: 1,
+    crinkle: 1,
+    "bold-lash": 1,
+    determined: 1,
     // Packs (p244).
     tired: 1,
     teary: PACK,
@@ -308,6 +313,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     spiral: 23,
   },
   mouth: {
+    // v2.48.
+    "soft-smile": 1,
+    dimples: 1,
+    lipstick: 1,
+    "big-laugh": 1,
     // Packs (p244).
     gap: 1,
     grr: PACK,
@@ -332,6 +342,22 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     zip: 17,
   },
   hair: {
+    flame: 32,
+    // v2.48.
+    receding: 1,
+    balding: 1,
+    "comb-over": 1,
+    "side-fade": 1,
+    "mini-afro": 1,
+    "box-braids": 1,
+    "man-bun": 1,
+    "claw-clip": 1,
+    "low-ponytail": 1,
+    "long-layers": 1,
+    "c-curl": 1,
+    "french-braid": 1,
+    sanggul: 8,
+    "jasmine-braid": PACK,
     // v2.46.
     "side-braid": 1,
     "bubble-tail": 1,
@@ -404,34 +430,27 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "faux-hawk": 16,
     pompadour: 20,
   },
-  hair_color: {
-    "#1b1612": 1,
-    "#3b2a1f": 1,
-    "#6b4423": 1,
-    "#a0703f": 1,
-    "#d4a24c": 1,
-    "#b5412a": 1,
-    "#9aa3ab": 1,
-    "#f4f1ea": 1,
-    "#4e3121": 1,
-    "#8a4b2a": 1,
-    "#c05c2f": 1,
-    "#c8925a": 1,
-    "#ecd9a8": 1,
-    "#5e6369": 1,
-    "#7d2335": 1,
-    // Dyes.
-    "#e07aa5": 6,
-    "#3c64b1": 7,
-    "#38a3d8": 8,
-    "#b2477d": 9,
-    "#6fc9b8": 9,
-    "#7a4fa3": 10,
-    "#c9b6f0": 11,
-    "#2f7d5b": 11,
-    "#e9b824": 13,
-  },
+  // Colours of your own are never something to unlock or collect (v2.48).
+  hair_color: free("hair_color"),
   outfit: {
+    "neon-jacket": 22,
+    // v2.48.
+    "office-shirt": 1,
+    "batik-kawung": 1,
+    "batik-truntum": 1,
+    "batik-papua": 4,
+    "koko-modern": 1,
+    "kebaya-kutubaru": 1,
+    gamis: 1,
+    tunic: 1,
+    "long-cardigan": 1,
+    "zip-hoodie": 1,
+    "shirt-dress": 1,
+    "turtle-blazer": 6,
+    "yard-coverall": 1,
+    "welding-jacket": 10,
+    songket: PACK,
+    gatotkaca: PACK,
     // v2.46.
     "batik-parang": 1,
     "batik-mega": 1,
@@ -499,6 +518,15 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     armor: 35,
   },
   pants: {
+    "light-line": 16,
+    "twirl-skirt": 16,
+    // v2.48.
+    tailored: 1,
+    linen: 1,
+    sirwal: 1,
+    "pencil-skirt": 1,
+    "maxi-pleat": 1,
+    "kain-batik": 1,
     // v2.46.
     "site-pants": 1,
     "batik-parang": 1,
@@ -532,11 +560,23 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     tutu: 5,
   },
   shoes: {
+    // v2.48.
+    derby: 1,
+    canvas: 1,
+    "trail-sandals": 1,
+    wedges: 1,
+    "steel-shoes": 1,
+    chunky: 3,
     // v2.46.
     selop: 1,
     "trail-boots": 2,
     "glow-runners": 15,
     "hover-shoes": PACK,
+    // v2.48: they move in a jump (jump-moves.ts).
+    "rocket-boots": PACK,
+    "spring-shoes": 14,
+    "cloud-steps": 22,
+    "thunder-boots": PACK,
     // v2.45.
     "slip-ons": 1,
     "mary-janes": 1,
@@ -569,6 +609,24 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     safetyboots: 3,
   },
   hat: {
+    "beacon-helmet": 14,
+    "magic-hat": PACK,
+    // v2.48.
+    pashmina: 1,
+    "hijab-match": 1,
+    "hijab-print": 1,
+    bergo: 1,
+    "hijab-syari": 1,
+    "hijab-sport": 1,
+    "hijab-turban": 1,
+    "hijab-cap": 1,
+    "hijab-helmet": 1,
+    songkok: 1,
+    "songkok-gold": 7,
+    "company-cap": 1,
+    "ikat-sunda": 3,
+    "welding-mask": 9,
+    "gatotkaca-crown": PACK,
     // v2.46.
     "site-helmet": 1,
     udeng: 1,
@@ -650,6 +708,13 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
+    "sun-smart": 17,
+    "status-visor": 21,
+    // v2.48.
+    "half-rim": 1,
+    "clear-frame": 1,
+    reading: 1,
+    oversize: 3,
     // v2.46.
     "safety-specs": 1,
     "thin-gold": 1,
@@ -699,6 +764,19 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     scouter: 32,
   },
   extra: {
+    "sky-pendant": 35,
+    "tape-measure": 18,
+    "weld-gloves": 23,
+    // v2.48.
+    watch: 1,
+    "smart-watch": 5,
+    crossbody: 1,
+    tumbler: 1,
+    laptop: 3,
+    "id-reel": 1,
+    earbuds: 1,
+    "tool-belt": 4,
+    brooch: 1,
     // v2.46.
     boba: 1,
     "sarung-drape": 1,
@@ -708,6 +786,16 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     angklung: 12,
     "star-wand": PACK,
     "dragon-wings": PACK,
+    // v2.48: they move in a jump (jump-moves.ts).
+    "rotor-pack": PACK,
+    "hang-glider": 17,
+    "balloon-bundle": 15,
+    "paper-wings": 18,
+    "steam-pack": 20,
+    "crane-hook": PACK,
+    "drone-pack": PACK,
+    "phoenix-wings": 33,
+    praba: 30,
     // Packs (p244).
     "belt-bag": 1,
     clipboard: 1,
@@ -754,6 +842,99 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     jetpack: 40,
   },
   pet: {
+    // v2.48. The snowman, the gingerbread man, the bat and the pumpkin also open in their season (seasons.ts).
+    pig: 1,
+    "mouse-deer": 3,
+    cactus: 4,
+    crab: 6,
+    snowman: 7,
+    monkey: [level(8), badge("rajin-olahraga")],
+    gingerbread: 10,
+    parrot: 12,
+    pumpkin: 14,
+    snake: 16,
+    bat: [level(20), badge("penghuni-malam")],
+    wayang: [level(23), badge("tebakan-dewa")],
+    elephant: 26,
+    cassowary: 31,
+    golem: 35,
+    "robot-vacuum": PACK,
+    "sugar-glider": PACK,
+    chameleon: PACK,
+    tarsier: PACK,
+    octopus: PACK,
+    // The second lot: home and zoo animals.
+    "guinea-pig": 1,
+    rooster: 1,
+    goat: 3,
+    cow: 4,
+    squirrel: 8,
+    buffalo: 12,
+    deer: 16,
+    wolf: 20,
+    shiba: 2,
+    lovebird: 3,
+    gecko: 4,
+    siamese: 5,
+    goldfish: 6,
+    ferret: 7,
+    cockatiel: 8,
+    persian: 9,
+    poodle: 11,
+    pony: 13,
+    zebra: 14,
+    bear: 15,
+    crocodile: 17,
+    hippo: 18,
+    rhino: 19,
+    orangutan: [level(20), badge("naik-turun")],
+    giraffe: 21,
+    lion: 24,
+    tiger: 25,
+    gorilla: [level(27), badge("jam-terbang")],
+    koala: PACK,
+    flamingo: PACK,
+    sloth: PACK,
+    kangaroo: PACK,
+    peacock: PACK,
+    // Festivals, toys, skies and legends. The barongsai and the ondel-ondel also open in their season.
+    ladybug: 3,
+    butterfly: 7,
+    cloud: 16,
+    astronaut: 19,
+    "ondel-ondel": 21,
+    barongsai: [level(24), badge("tukang-ngobrol")],
+    triceratops: 28,
+    "t-rex": 30,
+    griffin: 33,
+    garuda: [level(34), badge("maraton-fokus")],
+    kaiju: [level(35), badge("burung-hantu")],
+    fireflies: PACK,
+    ufo: PACK,
+    unicorn: PACK,
+    fairy: PACK,
+    "nine-tailed-fox": PACK,
+    pegasus: PACK,
+    kraken: PACK,
+    // The cute lot: soft ones early, the shy ones late.
+    "lop-rabbit": 2,
+    dachshund: 3,
+    beaver: 5,
+    pomeranian: 6,
+    alpaca: 8,
+    quokka: [level(10), badge("banyak-kenalan")],
+    puffin: 12,
+    meerkat: 13,
+    platypus: 17,
+    "polar-bear": 18,
+    pangolin: [level(23), badge("pemburu-rahasia")],
+    chinchilla: PACK,
+    fennec: PACK,
+    "seal-pup": PACK,
+    // The company mascots: earned through Pipo's quests, never sold or packed (lobby-quests.ts).
+    pipo: [badge(questCode("pipo"))],
+    flo: [badge(questCode("flo"))],
+    flavo: [badge(questCode("flavo"))],
     // v2.46.
     lamb: 2,
     corgi: 6,
@@ -790,6 +971,19 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     dragon: 40,
   },
   aura: {
+    // v2.48.
+    ripple: 1,
+    blueprint: 5,
+    sparks: 7,
+    frangipani: 9,
+    hardware: 11,
+    gamelan: [level(15), badge("musim-ke-musim")],
+    megamendung: 17,
+    wayang: 23,
+    eclipse: 26,
+    ribbon: PACK,
+    weldarc: PACK,
+    koi: PACK,
     // v2.46.
     butterflies: 7,
     gears: 14,
@@ -927,11 +1121,12 @@ export function avatarUnlocksFor(
   levelNow: number,
   ctx: Omit<UnlockContext, "level">,
   badgeName?: (code: string) => string,
+  balanced = true,
 ): AvatarUnlocks {
   return {
     level: levelNow,
     xp,
-    next_level_xp: levelNow >= MAX_LEVEL ? null : xpForLevel(levelNow + 1),
+    next_level_xp: levelNow >= MAX_LEVEL ? null : xpForLevel(levelNow + 1, balanced),
     locked: lockedParts({ ...ctx, level: levelNow }, badgeName),
   };
 }
@@ -946,10 +1141,24 @@ export function lockedPicks(
   current: LobbyAvatar | null,
   ctx: UnlockContext,
 ): { field: UnlockField; value: string; level: number | null }[] {
-  return UNLOCK_FIELDS.flatMap((field) => {
+  const shut = UNLOCK_FIELDS.flatMap((field) => {
     const value = next[field];
     if (value === null || (current !== null && current[field] === value)) return [];
     if (isUnlocked(field, value, ctx)) return [];
     return [{ field, value: String(value), level: unlockLevel(field, value) }];
   });
+  // Leaving and teleporting open with the arrival they borrow, and answer in its name.
+  for (const slot of ["leaving", "teleport"] as const) {
+    const value = next[slot];
+    if (
+      value === "follow" ||
+      current?.[slot] === value ||
+      current?.arrival === value ||
+      isUnlocked("arrival", value, ctx)
+    )
+      continue;
+    if (!shut.some((one) => one.field === "arrival" && one.value === value))
+      shut.push({ field: "arrival", value, level: unlockLevel("arrival", value) });
+  }
+  return shut;
 }

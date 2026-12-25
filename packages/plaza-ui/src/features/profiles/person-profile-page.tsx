@@ -19,7 +19,8 @@ import { useMe } from "../../hooks/use-me";
 import { safeHref } from "../../lib/safe-href";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
-import { stylesOf, useOwnStyles, usePeopleStyles } from "../../components/cosmetics";
+import { stylesOf, usePeopleStyles } from "../../components/cosmetics";
+import { CustomisableProfile } from "./customise/customise-page";
 import { ProfileCard, PublicBadge } from "./profile-card";
 import { fetchProfile, profileErrorText, profileKey, releaseProfile, takedownProfile } from "./profiles-api";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -96,9 +97,7 @@ export function PersonProfilePage() {
   });
 
   const sub = query.data?.sub;
-  const people = usePeopleStyles(sub ? [sub] : []);
-  const ownStyles = useOwnStyles(query.data?.is_self ? sub : undefined);
-  const styles = query.data?.is_self ? ownStyles : stylesOf(people, sub);
+  const styles = stylesOf(usePeopleStyles(sub ? [sub] : []), sub);
 
   if (query.isPending) return <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError)
@@ -133,29 +132,30 @@ export function PersonProfilePage() {
     </>
   );
 
+  const card = {
+    view,
+    actions,
+    status: (
+      <>
+        <PublicBadge isPublic={view.is_public} />
+        {view.public_url && (
+          <a
+            href={safeHref(view.public_url)}
+            target="_blank"
+            rel="noopener"
+            className="text-accent-primary hover:underline"
+          >
+            Open public page
+          </a>
+        )}
+      </>
+    ),
+    after: !view.hold && <ProfileShowcase sub={view.sub} name={view.name} />,
+  };
+
   return (
     <section className="flex flex-col gap-4">
-      <ProfileCard
-        view={view}
-        styles={styles}
-        status={
-          <>
-            <PublicBadge isPublic={view.is_public} />
-            {view.public_url && (
-              <a
-                href={safeHref(view.public_url)}
-                target="_blank"
-                rel="noopener"
-                className="text-accent-primary hover:underline"
-              >
-                Open public page
-              </a>
-            )}
-          </>
-        }
-        actions={actions}
-        after={!view.hold && <ProfileShowcase sub={view.sub} name={view.name} />}
-      />
+      {view.is_self ? <CustomisableProfile sub={view.sub} {...card} /> : <ProfileCard {...card} styles={styles} />}
       {view.hold && (
         <p className="rounded-xl bg-danger-primary/10 p-4 text-14" role="status">
           Unpublished by an admin: {view.hold.reason}

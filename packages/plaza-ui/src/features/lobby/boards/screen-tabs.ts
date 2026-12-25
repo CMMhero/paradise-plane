@@ -48,6 +48,21 @@ export function openTab(state: ScreenState, target: ScreenTarget): ScreenState {
   return { tabs, active: tab.id };
 }
 
+/** Shows `page` in the tab that already has it, else in a new one. */
+export function openPageTab(state: ScreenState, page: HostScreenApp): ScreenState {
+  const open = state.tabs.find(({ target }) => target.kind === "page" && target.page.url === page.url);
+  return open ? switchTab(state, open.id) : openTab(state, { kind: "page", page });
+}
+
+let asked: string | null = null;
+/** The address of a host destination to show when the Screen opens next (the Go to list). */
+export const askScreen = (url: string) => void (asked = url);
+export const takeAsked = (): string | null => {
+  const url = asked;
+  asked = null;
+  return url;
+};
+
 /** Shows `target` in the active tab, as a browser does when you follow a link. */
 export function navigate(state: ScreenState, target: ScreenTarget): ScreenState {
   const current = activeTab(state);

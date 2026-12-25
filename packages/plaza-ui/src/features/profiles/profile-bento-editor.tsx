@@ -1,5 +1,6 @@
 import {
   bentoPlacements,
+  DEFAULT_STYLES,
   HEADER_BLOCKS,
   PROFILE_BLOCK_LABEL,
   SECTION_SPANS,
@@ -55,7 +56,7 @@ import {
 } from "./profile-draft";
 
 /**
- * The editor's row: the page's row (`BENTO_ROW_REM`, 7.5rem) plus room for each tile's toolbar, so
+ * The editor's row: the page's row (`BENTO_ROW_REM`) plus room for each tile's toolbar, so
  * a card's content gets about the space it has on the page.
  */
 const EDITOR_ROW = "11rem";
@@ -293,6 +294,8 @@ export function BentoEditor({
   const places = bentoPlacements(shown.map((block) => ({ key: block.key, w: block.w, h: block.h })));
   const sections = new Map(card.sections.map((section) => [section.key, section]));
   const surface = cardSurface(card);
+  const framed = styles.card_style !== DEFAULT_STYLES.card_style;
+  const backed = styles.background !== DEFAULT_STYLES.background;
   const header = blocks.filter((block) => HEADER_BLOCKS.includes(block.key));
 
   // Window and animation-frame callbacks read this render's values.
@@ -630,8 +633,15 @@ export function BentoEditor({
       </div>
       {/* The page's own backdrop, so the cards stand apart from the editor card as they do on the page. */}
       <div className="-mx-2 rounded-xl bg-canvas p-2 sm:mx-0 sm:p-4">
-        <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
-          <div className="@container">
+        <ProfileFrame
+          cardStyle={styles.card_style}
+          background={styles.background}
+          className={backed ? "pz-profile-stage" : undefined}
+        >
+          <div
+            className={cn("@container", framed && !backed && "rounded-xl bg-layer-1")}
+            data-stage={backed || undefined}
+          >
             {shown.length === 0 ? (
               <p className="rounded-xl bg-layer-transparent-hover p-6 text-center text-14 text-secondary">
                 No cards on your public page. Add one below.
@@ -662,6 +672,7 @@ export function BentoEditor({
                     <div
                       key={block.key}
                       data-card={block.key}
+                      data-plate
                       role="group"
                       tabIndex={0}
                       aria-roledescription="movable card"

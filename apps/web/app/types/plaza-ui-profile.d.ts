@@ -49,6 +49,7 @@ declare module "@plaza/ui/profile-card" {
     actions?: ReactNode;
     showEmpty?: boolean;
     styles?: EquippedStyles;
+    after?: ReactNode;
   }): ReactNode;
 }
 

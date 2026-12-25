@@ -6,9 +6,9 @@
  * Rarity colours match the trading cards (tcg-card.css). Light and dark follow Space's
  * `data-theme`; everything that moves stops under prefers-reduced-motion.
  *
- * The Plaza's flat cel look (2.44): flat colour, one hard shade step away from an upper-left light
- * (a hard stop at 58% on a 135deg split), hard bands where a paint has several colours, hard rings
- * instead of glows. No soft gradients, gloss sweeps or blurred shadows.
+ * The Plaza's look: one light from the upper left, clean shapes, no blurred shadows. Shaded art (rings, scenes,
+ * tiles) is drawn in scripts/cosmetics-art; colours blend along a band or a word instead of being cut across it,
+ * which read as blocks at tile size (2.48).
  */
 
 @property --pz-x {
@@ -40,9 +40,9 @@
     #9a6bff 0
   );
   /* Metals: the flat metal and its one shade step. */
-  --pz-gold-metal: linear-gradient(135deg, #f2c14e 0 58%, #c48a1c 58%);
-  --pz-silver-metal: linear-gradient(135deg, #e3e6ea 0 58%, #9aa2ae 58%);
-  --pz-bronze-metal: linear-gradient(135deg, #d9965a 0 58%, #9a5f2c 58%);
+  --pz-gold-metal: linear-gradient(135deg, #ffe59a, #f2c14e 30%, #c48a1c 78%, #e0ab3c);
+  --pz-silver-metal: linear-gradient(135deg, #ffffff, #dfe4ea 30%, #929ba9 78%, #c5ccd6);
+  --pz-bronze-metal: linear-gradient(135deg, #f6c394, #d9965a 30%, #95592a 78%, #bd7b43);
   /* Text colours that stay readable on the page in light mode. */
   --pz-t-accent: #2456a8;
   --pz-t-gold: #8a5d00;
@@ -81,83 +81,11 @@
   padding: var(--pz-ring);
   border-radius: 9999px;
   background: var(--pz-paint);
-  background-size: 200% 200%;
+  background-size: 100% 100%;
   isolation: isolate;
 }
 .pz-border--plain {
   --pz-paint: var(--border-strong, #9aa2ae);
-}
-/* Split paints sit on the ring itself: a 200% box would push the shade step off it. */
-.pz-border--common,
-.pz-border--uncommon,
-.pz-border--rare,
-.pz-border--epic,
-.pz-border--legendary,
-.pz-border--mythic,
-.pz-border--gradient-dusk,
-.pz-border--gradient-sea,
-.pz-border--laurel,
-.pz-border--flame,
-.pz-border--holo,
-.pz-border--trophy-bronze,
-.pz-border--trophy-silver,
-.pz-border--trophy-gold,
-.pz-border--season-top10,
-.pz-border--season-podium,
-.pz-border--season-champion,
-.pz-border--double,
-.pz-border--radar,
-.pz-border--voltage {
-  background-size: 100% 100%;
-}
-.pz-border--common {
-  --pz-paint: linear-gradient(135deg, #d5d9de 0 58%, #9aa2ae 58%);
-}
-.pz-border--uncommon {
-  --pz-paint: linear-gradient(135deg, #5cbf87 0 58%, #2f8a5a 58%);
-}
-.pz-border--rare {
-  --pz-paint: linear-gradient(135deg, #5b9be8 0 58%, #2f66b8 58%);
-}
-.pz-border--epic {
-  --pz-paint: linear-gradient(135deg, #b07ef0 0 58%, #7445c0 58%);
-}
-.pz-border--legendary {
-  --pz-paint: linear-gradient(135deg, #f5c451 0 58%, #c48a1c 58%);
-}
-.pz-border--mythic {
-  --pz-paint: conic-gradient(
-    from 200deg,
-    #ff6b9a 0 60deg,
-    #ffc46b 0 120deg,
-    #f6ff6b 0 180deg,
-    #6bffb8 0 240deg,
-    #6bd3ff 0 300deg,
-    #9a6bff 0
-  );
-}
-.pz-border--gradient-dusk {
-  --pz-paint: linear-gradient(135deg, #f97316 0 34%, #db2777 0 67%, #6d28d9 0);
-}
-.pz-border--gradient-sea {
-  --pz-paint: linear-gradient(135deg, #22d3ee 0 34%, #2563eb 0 67%, #1e3a8a 0);
-}
-.pz-border--pixel {
-  --pz-ring: 4px;
-  --pz-paint: repeating-conic-gradient(#4b8fe0 0 25%, #1f3d73 0 50%) 0 0 / 6px 6px;
-  /* A round ring like every other border; only the checkered paint is pixel art. */
-  border-radius: 50%;
-  image-rendering: pixelated;
-}
-.pz-border--pixel > * {
-  border-radius: 50%;
-}
-.pz-border--laurel {
-  --pz-paint:
-    radial-gradient(circle at 50% 0%, #f9df8f 0 12%, transparent 12%),
-    radial-gradient(circle at 0% 50%, #f9df8f 0 12%, transparent 12%),
-    radial-gradient(circle at 100% 50%, #f9df8f 0 12%, transparent 12%),
-    linear-gradient(135deg, #5fbf7a 0 58%, #2a7d4a 58%);
 }
 /* Animated borders keep a flat colour here; the moving paint is a turning layer in cosmetics-borders.css. */
 .pz-border--shimmer {
@@ -169,67 +97,17 @@
 .pz-border--holo {
   --pz-paint: #d6b3ff;
 }
-.pz-border--trophy-bronze {
-  --pz-paint: var(--pz-bronze-metal);
-}
-.pz-border--trophy-silver {
-  --pz-paint: var(--pz-silver-metal);
-  box-shadow: 0 0 0 1px #7d8590;
-}
-.pz-border--trophy-gold {
-  --pz-paint: var(--pz-gold-metal);
-  box-shadow: 0 0 0 1.5px #8a5d00;
-}
-.pz-border--season-top10 {
-  --pz-paint: linear-gradient(135deg, #5b9be8 0 58%, #2f66b8 58%);
-  box-shadow: 0 0 0 1px #2456a8;
-}
-.pz-border--season-podium {
-  --pz-paint: linear-gradient(135deg, #b07ef0 0 50%, #f0b94a 50% 76%, #c48a1c 76%);
-  box-shadow: 0 0 0 1px #5e2ca8;
-}
-.pz-border--season-champion {
-  --pz-paint: #f2c14e;
-  box-shadow: 0 0 0 1.5px #8a5d00;
-}
 
-.pz-border--hazard {
-  --pz-paint: repeating-linear-gradient(45deg, #f5c518 0 5px, #16161a 5px 10px);
-}
-.pz-border--rope {
-  --pz-paint: repeating-conic-gradient(#d9b36c 0 9deg, #8a5a2b 9deg 14deg, #b98a46 14deg 18deg);
-}
-.pz-border--stitch {
-  --pz-paint: repeating-conic-gradient(#7c3f1d 0 12deg, #f4e6c4 12deg 18deg);
-  box-shadow:
-    0 0 0 2px #7c3f1d,
-    inset 0 0 0 1px #7c3f1d;
-}
 .pz-border--double {
-  --pz-paint: linear-gradient(135deg, #5eead4 0 58%, #0f766e 58%);
+  --pz-paint: var(--pz-art-teal) #5eead4;
   margin: 4px;
   outline: 2px solid #14b8a6;
   outline-offset: 2px;
-}
-.pz-border--flange {
-  --pz-paint: repeating-conic-gradient(from -6deg, #262b33 0 12deg, transparent 12deg 45deg), var(--pz-silver-metal);
-  background-size: 100% 100%;
-  box-shadow: 0 0 0 1px #4b5563;
-}
-.pz-border--sakura {
-  --pz-paint:
-    repeating-conic-gradient(#fff1f6 0 8deg, transparent 8deg 30deg),
-    repeating-conic-gradient(from 15deg, #be185d 0 10deg, #f9a8d4 10deg 30deg);
-  box-shadow: 0 0 0 1px #be185d;
 }
 .pz-border--radar {
   /* A hard sweep wedge going round, its leading edge a pale step. */
   --pz-paint: #052e16;
   box-shadow: 0 0 0 1px #16a34a;
-}
-.pz-border--voltage {
-  --pz-paint: #1d4ed8;
-  box-shadow: 0 0 0 1.5px #1d4ed8;
 }
 
 @keyframes pz-spin {
@@ -280,18 +158,13 @@
   background-size: 200% 100%;
   background-position: var(--pz-x) 0;
 }
-/* Multi-colour names: hard bands across the word, never a blend. */
+/* Multi-colour names blend across the word: a hard band cut single letters in two. */
 .pz-name--dusk {
-  background-image: linear-gradient(90deg, var(--pz-t-dusk-a) 0 50%, var(--pz-t-dusk-b) 50%);
+  background-image: linear-gradient(90deg, var(--pz-t-dusk-a), var(--pz-t-dusk-b));
   background-size: 100% 100%;
 }
 .pz-name--aurora {
-  background-image: linear-gradient(
-    90deg,
-    var(--pz-t-aurora-a) 0 34%,
-    var(--pz-t-aurora-b) 0 67%,
-    var(--pz-t-aurora-c) 0
-  );
+  background-image: linear-gradient(90deg, var(--pz-t-aurora-a), var(--pz-t-aurora-b) 50%, var(--pz-t-aurora-c));
   background-size: 100% 100%;
 }
 .pz-name--serif {
@@ -319,9 +192,9 @@
 .pz-name--shimmer {
   background-image: repeating-linear-gradient(
     110deg,
-    var(--pz-t-epic, #7c3aed) 0 0.6em,
-    #b892f5 0.6em 0.9em,
-    var(--pz-t-epic, #7c3aed) 0.9em 1.5em
+    var(--pz-t-epic, #7c3aed) 0 0.4em,
+    #b892f5 0.8em,
+    var(--pz-t-epic, #7c3aed) 1.2em 1.6em
   );
   animation: pz-text-slide 2.6s linear infinite;
 }
@@ -330,36 +203,28 @@
   text-shadow: 0.06em 0.07em 0 color-mix(in srgb, #ffcf4a 70%, transparent);
 }
 .pz-name--rainbow {
-  background-image: linear-gradient(
-    90deg,
-    #e11d48 0 16.6%,
-    #f59e0b 0 33.3%,
-    #65a30d 0 50%,
-    #0891b2 0 66.6%,
-    #7c3aed 0 83.3%,
-    #e11d48 0
-  );
+  background-image: linear-gradient(90deg, #e11d48, #e08300 18%, #4f9a0d 36%, #0891b2 54%, #7c3aed 76%, #e11d48);
   animation: pz-text-slide 4s linear infinite;
 }
 .pz-name--season-runner {
-  background-image: linear-gradient(180deg, #8a929e 0 55%, #5b6370 55%);
+  background-image: linear-gradient(180deg, #9aa3b0 20%, #4d5562 80%);
   background-size: 100% 100%;
 }
 .pz-name--season-champion {
-  background-image: repeating-linear-gradient(110deg, #b07a00 0 0.7em, #e9a800 0.7em 1.4em);
+  background-image: repeating-linear-gradient(110deg, #a87200, #e9a800 0.7em, #a87200 1.4em);
   animation: pz-text-slide 3s linear infinite;
 }
 [data-theme*="dark"] .pz-name--outline {
   -webkit-text-stroke-color: var(--txt-primary, #f3f5f8);
 }
 [data-theme*="dark"] .pz-name--shimmer {
-  background-image: repeating-linear-gradient(110deg, #a78bfa 0 0.6em, #e4d8ff 0.6em 0.9em, #a78bfa 0.9em 1.5em);
+  background-image: repeating-linear-gradient(110deg, #a78bfa 0 0.4em, #f1eaff 0.8em, #a78bfa 1.2em 1.6em);
 }
 [data-theme*="dark"] .pz-name--season-runner {
-  background-image: linear-gradient(180deg, #f1f3f6 0 55%, #aab2bd 55%);
+  background-image: linear-gradient(180deg, #ffffff 20%, #98a2b0 80%);
 }
 [data-theme*="dark"] .pz-name--season-champion {
-  background-image: repeating-linear-gradient(110deg, #f0b94a 0 0.7em, #ffe08a 0.7em 1.4em);
+  background-image: repeating-linear-gradient(110deg, #f0b94a, #ffedb0 0.7em, #f0b94a 1.4em);
 }
 
 .pz-name--marker {
@@ -368,7 +233,7 @@
   box-decoration-break: clone;
 }
 .pz-name--comic {
-  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
+  font-family: "Shantell Sans Variable", "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
   font-weight: 700;
   color: var(--pz-t-ember);
   text-shadow:
@@ -398,11 +263,11 @@
 }
 .pz-name--chrome {
   font-weight: 800;
-  /* Flat steel, a hard dark horizon across the middle, a shade step below it. */
-  background-image: linear-gradient(180deg, #94a3b8 0 48%, #1e293b 48% 56%, #64748b 56%);
+  /* Polished steel: a pale sky, a dark horizon across the middle, the floor coming up again. */
+  background-image: linear-gradient(180deg, #8fa0b6 18%, #64748b 46%, #1e293b 52%, #7688a1 84%);
 }
 [data-theme*="dark"] .pz-name--chrome {
-  background-image: linear-gradient(180deg, #f1f5f9 0 48%, #475569 48% 56%, #cbd5e1 56%);
+  background-image: linear-gradient(180deg, #ffffff 18%, #cbd5e1 46%, #64748b 52%, #f1f5f9 84%);
 }
 .pz-name--glitch {
   /* Clean text with a faint fringe; the short bursts live in cosmetics-names.css. */
@@ -417,11 +282,40 @@
 }
 /* ---------- profile card frames ---------- */
 
+/*
+ * Corners (2.48). One radius is chosen, that of what sits inside (`--pz-inner`), and everything around it adds its own
+ * thickness: the frame its width, the gap and the rim theirs. So every ring is as thick round a corner as along an
+ * edge, whatever the frame, and there is no other radius to keep in step. The children take the inner one from here
+ * (their own `rounded-*` gives way). A smaller place sets `--pz-round`, `--pz-gap` and `--pz-rim` on the ProfileFrame.
+ * The widths sit on the outer box (`data-card-style`), because a background round the frame needs them too.
+ */
+[data-card-style] {
+  --pz-frame-w: 0px;
+  --pz-inner: var(--pz-round, 1.125rem);
+}
+[data-card-style="steel"],
+[data-card-style="bronze"],
+[data-card-style="silver"],
+[data-card-style="gold"] {
+  --pz-frame-w: 5px;
+}
+[data-card-style="blueprint"],
+[data-card-style="holo"],
+[data-card-style="aurora"],
+[data-card-style="starfield"] {
+  --pz-frame-w: 3px;
+}
+[data-card-style="season-champion"] {
+  --pz-frame-w: 4px;
+}
+.pz-card > *,
+.pz-card [data-plate] {
+  border-radius: var(--pz-inner);
+}
 .pz-card {
   --pz-frame: transparent;
-  --pz-frame-w: 0px;
   position: relative;
-  border-radius: 0.875rem;
+  border-radius: calc(var(--pz-inner) + var(--pz-frame-w));
   padding: var(--pz-frame-w);
   background: var(--pz-frame);
   background-size: 100% 100%;
@@ -436,45 +330,46 @@
   background-size: var(--pz-fx-size, auto);
   mix-blend-mode: var(--pz-fx-blend, normal);
 }
+/* Metal frames: a lit outer edge, a dark lip where the card sits in. */
+.pz-card--steel::after,
+.pz-card--bronze::after,
+.pz-card--silver::after,
+.pz-card--gold::after {
+  box-shadow:
+    inset 0 0 0 1px #00000038,
+    inset 1.5px 1.5px 0 1px #ffffff8c;
+}
 .pz-card--steel {
-  --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(135deg, #d5d9de 0 58%, #9aa2ae 58%);
+  --pz-frame: linear-gradient(135deg, #eef1f4, #c3cad3 30%, #7f8997 78%, #a9b2be);
 }
 .pz-card--bronze {
-  --pz-frame-w: 3px;
   --pz-frame: var(--pz-bronze-metal);
 }
 .pz-card--silver {
-  --pz-frame-w: 3px;
   --pz-frame: var(--pz-silver-metal);
   box-shadow: 0 0 0 1px #7d8590;
 }
 .pz-card--blueprint {
-  --pz-frame-w: 3px;
   --pz-frame: repeating-linear-gradient(45deg, #2456a8 0 6px, #3b73c9 6px 12px);
   --pz-fx:
     linear-gradient(#ffffff14 1px, transparent 1px) 0 0 / 16px 16px,
     linear-gradient(90deg, #ffffff14 1px, transparent 1px) 0 0 / 16px 16px;
 }
 .pz-card--holo {
-  --pz-frame-w: 3px;
-  --pz-frame: conic-gradient(from var(--pz-a), #ff9ad5 0 20%, #9ad7ff 0 40%, #b8ffd9 0 60%, #fff59a 0 80%, #d6b3ff 0);
+  --pz-frame: conic-gradient(from var(--pz-a), #ff8fd0, #8fd2ff 20%, #a4ffcf 40%, #fff48a 60%, #cfa4ff 80%, #ff8fd0);
   animation: pz-spin 7s linear infinite;
 }
 .pz-card--gold {
-  --pz-frame-w: 4px;
   --pz-frame: var(--pz-gold-metal);
   box-shadow: 0 0 0 1px #8a5d00;
 }
 .pz-card--aurora {
-  --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(120deg, #22d3ee 0 25%, #7c3aed 0 50%, #34d399 0 75%, #22d3ee 0);
+  --pz-frame: linear-gradient(120deg, #22d3ee, #7c3aed 33%, #34d399 66%, #22d3ee);
   background-size: 200% 200%;
   animation: pz-slide 8s linear infinite;
 }
 .pz-card--starfield {
-  --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(135deg, #2c2a6b 0 58%, #1b1f4b 58%);
+  --pz-frame: linear-gradient(135deg, #4a46a8, #2c2a6b 40%, #14173a);
   --pz-fx:
     radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent),
     radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent),
@@ -486,8 +381,7 @@
   animation: pz-twinkle 3.5s ease-in-out infinite alternate;
 }
 .pz-card--season-champion {
-  --pz-frame-w: 4px;
-  --pz-frame: conic-gradient(from var(--pz-a), #f2c14e 0 25%, #ff9ad5 0 40%, #c48a1c 0 60%, #6bd3ff 0 75%, #f2c14e 0);
+  --pz-frame: conic-gradient(from var(--pz-a), #ffd65c, #ff86c4 25%, #ffd65c 45%, #c48a1c 58%, #59c6ff 78%, #ffd65c);
   box-shadow: 0 0 0 1.5px #8a5d00;
   animation: pz-spin 5s linear infinite;
 }
@@ -503,14 +397,15 @@
 
 /* ---------- profile backgrounds ---------- */
 
-.pz-bg {
-  border-radius: 1.25rem;
+/* `:where`: a place with its own outline (the pack cover's print) keeps it. */
+:where(.pz-bg) {
+  border-radius: calc(var(--pz-inner) + var(--pz-rim, 1rem));
 }
-.pz-bg:not(.pz-bg--none) {
-  padding: 1rem;
+:where(.pz-bg:has(> .pz-card--line)) {
+  border-radius: calc(var(--pz-inner) + var(--pz-gap, 0.75rem) + var(--pz-frame-w) + var(--pz-rim, 1rem));
 }
 .pz-bg--dots {
-  background: radial-gradient(var(--pz-dot) 1.4px, transparent 1.4px) 0 0 / 14px 14px;
+  background: var(--pz-art-tile-dots) 0 0 / 14px 14px;
 }
 .pz-bg--grid {
   background:
@@ -526,122 +421,40 @@
     ),
     color-mix(in srgb, #4b8fe0 8%, transparent);
 }
-/* Skies and washes: two or three hard bands of colour, the lower one the shade step. */
+/* Scenes and tiles are pictures (scripts/cosmetics-art/scenes.mjs). */
 .pz-bg--dusk {
-  background: linear-gradient(180deg, #f9731655 0 34%, #db277755 0 67%, #6d28d955 0);
+  background: var(--pz-art-scene-dusk) center / cover;
 }
 .pz-bg--sea {
-  background: linear-gradient(180deg, #22d3ee44 0 34%, #1d4ed888 0 67%, #1e3a8acc 0);
+  background: var(--pz-art-scene-sea) center / cover;
 }
 .pz-bg--forest {
-  background:
-    radial-gradient(ellipse 60% 38% at 22% 100%, #14532dcc 0 100%, transparent 100%),
-    radial-gradient(ellipse 55% 30% at 80% 100%, #166534aa 0 100%, transparent 100%),
-    linear-gradient(180deg, #86efac33 0 58%, #15803d55 58%);
+  background: var(--pz-art-scene-forest) center / cover;
 }
 .pz-bg--plate {
-  background:
-    repeating-linear-gradient(45deg, #ffffff12 0 2px, transparent 2px 10px),
-    repeating-linear-gradient(-45deg, #00000012 0 2px, transparent 2px 10px),
-    color-mix(in srgb, #7d8590 28%, transparent);
-}
-.pz-bg--confetti {
-  background:
-    radial-gradient(circle, #ff6b9a 3.5px, transparent 3.5px) 0 0 / 46px 46px,
-    radial-gradient(circle, #6bd3ff 3.5px, transparent 3.5px) 23px 12px / 46px 46px,
-    radial-gradient(circle, #ffc46b 3.5px, transparent 3.5px) 10px 30px / 46px 46px;
-}
-.pz-bg--aurora {
-  background: linear-gradient(120deg, #22d3ee55 0 25%, #7c3aed55 0 50%, #34d39955 0 75%, #22d3ee55 0);
-  background-size: 300% 300%;
-}
-.pz-bg--starfield {
-  background:
-    radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent) 0 0 / 140px 140px,
-    radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent) 0 0 / 140px 140px,
-    radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent) 0 0 / 140px 140px,
-    linear-gradient(180deg, #1a1d48 0 58%, #2a1650 58%);
+  background: var(--pz-art-tile-plate) 0 0 / 28px 28px;
 }
 .pz-bg--season-champion {
-  background: linear-gradient(180deg, #f0b94a66 0 34%, #ff9ad566 0 67%, #6bd3ff66 0);
+  background: var(--pz-art-scene-champion) center / cover;
 }
 /* Plaza themes (p243): one per lobby theme. Dark enough behind the card that it stays readable in
    light and dark, since the card itself keeps Space's surface colour. */
 .pz-bg--night {
-  background:
-    radial-gradient(circle at 82% 18%, #fff6d6 0 9px, #fff6d633 9px 16px, transparent 16px),
-    radial-gradient(1.2px 1.2px at 18% 26%, #fff 50%, transparent) 0 0 / 120px 90px,
-    radial-gradient(1px 1px at 62% 58%, #dfe6ff 50%, transparent) 0 0 / 120px 90px,
-    linear-gradient(180deg, #1b2148 0 58%, #2b3366 58%);
-}
-.pz-bg--rain {
-  background:
-    repeating-linear-gradient(103deg, transparent 0 13px, #e6efff30 13px 14px, transparent 14px 31px) 0 0 / 62px 62px,
-    linear-gradient(180deg, #8d97a6 0 58%, #6b7a8b 58%);
-}
-.pz-bg--sakura {
-  background:
-    radial-gradient(ellipse 5px 3px, #f472b6cc 0 100%, transparent 100%) 0 0 / 54px 54px,
-    radial-gradient(ellipse 4px 2.5px, #fbcfe8 0 100%, transparent 100%) 27px 20px / 54px 54px,
-    radial-gradient(ellipse 3px 2px, #f9a8d4 0 100%, transparent 100%) 12px 38px / 54px 54px,
-    linear-gradient(180deg, #fff0f5 0 58%, #ffd6e4 58%);
+  background: var(--pz-art-scene-night) center / cover;
 }
 .pz-bg--sunset {
-  background:
-    radial-gradient(circle at 50% 78%, #ffe29a 0 18px, #ffb35c66 18px 30px, transparent 30px),
-    linear-gradient(180deg, #ffb35c 0 40%, #f06a7c 0 72%, #7b3f8f 0);
+  background: var(--pz-art-scene-sunset) center / cover;
 }
 .pz-bg--arcade {
   background:
-    repeating-linear-gradient(180deg, #00000038 0 1px, transparent 1px 4px),
-    linear-gradient(90deg, #ff4fb433 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(180deg, #2a1450 0 58%, #46207a 58%);
-}
-.pz-bg--cyber {
-  background:
-    linear-gradient(#00e5ff40 1px, transparent 1px) 0 0 / 22px 22px,
-    linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
-    linear-gradient(180deg, #0b1030 0 58%, #141a52 58%);
+    var(--pz-art-tile-arcade) 0 0 / 96px 72px,
+    linear-gradient(180deg, #241046, #5a2590);
 }
 
 /* ---------- item packs (p244) ---------- */
 
-/* Conic paints need their centre on the avatar's centre, not the base rule's 200% box. */
-.pz-border--dashed,
-.pz-border--sunburst,
-.pz-border--vines,
-.pz-border--gears,
-.pz-border--crystal,
-.pz-border--galaxy,
-.pz-border--dragon-coil {
-  background-size: 100% 100%;
-}
-.pz-border--vines,
-.pz-border--galaxy {
-  background-size:
-    9px 9px,
-    100% 100%;
-}
-
 .pz-border--dashed {
   --pz-paint: repeating-conic-gradient(var(--txt-secondary, #6b7280) 0 14deg, transparent 14deg 24deg);
-}
-.pz-border--sunburst {
-  --pz-paint: repeating-conic-gradient(#fde047 0 6deg, #f59e0b 6deg 15deg);
-  box-shadow: 0 0 0 1px #c2780a;
-}
-.pz-border--vines {
-  --pz-ring: 4px;
-  --pz-paint:
-    radial-gradient(circle at 50% 0%, #86efac 0 2.2px, transparent 2.2px) 0 0 / 9px 9px,
-    repeating-conic-gradient(#15803d 0 10deg, #4ade80 10deg 16deg, #166534 16deg 30deg);
-}
-.pz-border--gears {
-  --pz-ring: 4px;
-  --pz-paint:
-    repeating-conic-gradient(#4b5563 0 8deg, transparent 8deg 15deg),
-    radial-gradient(circle, transparent 60%, #9a6431 60%), var(--pz-bronze-metal);
-  box-shadow: 0 0 0 1px #3f2a14;
 }
 .pz-border--neon-tube {
   /* A flat pink tube with a pale hard rim; the halo that breathes is a ring in cosmetics-borders.css. */
@@ -650,30 +463,9 @@
     0 0 0 1.5px #ffc2f0,
     inset 0 0 0 1px #ffc2f0;
 }
-.pz-border--crystal {
-  --pz-paint: conic-gradient(
-    #e0f2fe 0 30deg,
-    #7dd3fc 30deg 75deg,
-    #f0abfc 75deg 120deg,
-    #a5f3fc 120deg 170deg,
-    #c4b5fd 170deg 220deg,
-    #e0f2fe 220deg 260deg,
-    #93c5fd 260deg 310deg,
-    #f5d0fe 310deg 360deg
-  );
-  box-shadow: 0 0 0 1px #7dd3fc;
-}
-.pz-border--galaxy {
-  --pz-paint: #1e1b4b;
-  box-shadow: 0 0 0 1px #4c1d95;
-}
-.pz-border--dragon-coil {
-  --pz-paint: #b91c1c;
-  box-shadow: 0 0 0 1.5px #7f1d1d;
-}
 
 .pz-name--handwritten {
-  font-family: "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
+  font-family: "Shantell Sans Variable", "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
   font-style: italic;
   color: var(--pz-t-accent);
 }
@@ -700,19 +492,19 @@
   font-weight: 800;
 }
 .pz-name--frost {
-  /* Ice: a lit top and its cold shade step below. */
-  background-image: linear-gradient(180deg, #38bdf8 0 55%, #0369a1 55%);
+  /* Ice: lit from above, cold and deep below. */
+  background-image: linear-gradient(180deg, #2aa9ea 18%, #0369a1 78%);
 }
 [data-theme*="dark"] .pz-name--frost {
-  background-image: linear-gradient(180deg, #e0f2fe 0 55%, #7dd3fc 55%);
+  background-image: linear-gradient(180deg, #f0faff 18%, #7dd3fc 80%);
 }
 .pz-name--lava {
-  background-image: linear-gradient(90deg, #b91c1c 0 20%, #f97316 0 40%, #fde047 0 60%, #f97316 0 80%, #b91c1c 0);
+  background-image: linear-gradient(90deg, #b91c1c, #ea580c 25%, #d99a00 50%, #ea580c 75%, #b91c1c);
   background-size: 200% 100%;
   animation: pz-text-slide 4s linear infinite;
 }
 .pz-name--hologram {
-  background-image: linear-gradient(110deg, #22d3ee 0 20%, #a78bfa 0 40%, #f472b6 0 60%, #a3e635 0 80%, #22d3ee 0);
+  background-image: linear-gradient(110deg, #0ea5c9, #8b5cf6 25%, #ec4899 50%, #65a30d 75%, #0ea5c9);
   background-size: 200% 100%;
   animation: pz-text-slide 3s linear infinite;
 }
@@ -726,16 +518,7 @@
   background: repeating-linear-gradient(90deg, #ef444433 0 18px, #fefce833 18px 36px);
 }
 .pz-bg--honeycomb {
-  background:
-    radial-gradient(circle at 50% 50%, transparent 9px, #b4530955 9px 11px, transparent 11px) 0 0 / 24px 21px,
-    radial-gradient(circle at 50% 50%, transparent 9px, #b4530955 9px 11px, transparent 11px) 12px 10.5px / 24px 21px,
-    linear-gradient(180deg, #fde68a 0 58%, #f5b83b 58%);
-}
-.pz-bg--clouds {
-  background:
-    radial-gradient(ellipse 26px 12px at 20% 30%, #fff 0 100%, transparent 100%) 0 0 / 160px 90px,
-    radial-gradient(ellipse 20px 10px at 70% 65%, #ffffffdd 0 100%, transparent 100%) 0 0 / 160px 90px,
-    linear-gradient(180deg, #7dd3fc 0 58%, #a5dcfb 58%);
+  background: var(--pz-art-tile-hex) 0 0 / 27px 46.77px;
 }
 .pz-bg--mosaic {
   background:
@@ -743,27 +526,6 @@
     linear-gradient(#ffffff 1px, transparent 1px) 0 0 / 14px 14px,
     linear-gradient(90deg, #ffffff 1px, transparent 1px) 0 0 / 14px 14px,
     #f1f5f9;
-}
-.pz-bg--circuit {
-  background:
-    radial-gradient(circle, #34d399 2.2px, transparent 2.2px) 0 0 / 40px 40px,
-    linear-gradient(90deg, transparent 19px, #34d39966 19px 21px, transparent 21px) 0 0 / 40px 40px,
-    linear-gradient(transparent 19px, #34d39944 19px 21px, transparent 21px) 20px 0 / 40px 40px,
-    linear-gradient(180deg, #064e3b 0 58%, #033a2c 58%);
-}
-.pz-bg--nebula {
-  background:
-    radial-gradient(1.5px 1.5px at 25% 35%, #fff 50%, transparent) 0 0 / 110px 110px,
-    radial-gradient(1px 1px at 65% 75%, #fff 50%, transparent) 0 0 / 110px 110px,
-    radial-gradient(ellipse 30% 26% at 25% 40%, #ec489988 0 100%, transparent 100%),
-    radial-gradient(ellipse 30% 26% at 75% 60%, #6366f188 0 100%, transparent 100%),
-    linear-gradient(180deg, #1e1b4b 0 58%, #2e0a52 58%);
-  background-size:
-    110px 110px,
-    110px 110px,
-    200% 200%,
-    200% 200%,
-    auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -774,4 +536,12 @@
   .pz-bg {
     animation: none !important;
   }
+}
+
+/* A list that marks what scrolled out of sight (`data-still`, chat-log.tsx): nobody sees it move, so it does not. */
+[data-still],
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation-play-state: paused !important;
 }

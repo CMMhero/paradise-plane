@@ -1,0 +1,107 @@
+/* The width of the window something shows in, not of the screen.
+   A page in the lobby's side panel (`data-app-window`) is far narrower than the screen round it. The
+   stock `md:` asks the screen, so in a 480px panel on a wide monitor a page takes its desktop layout
+   and everything crowds. Here `sm:` to `2xl:` and `max-*:` ask the window when there is one, else the
+   screen. No class in a component changes. Menus and dialogs sit in <body>, so they follow the screen.
+
+   Space has the same copy (packages/tailwind-config/window.css): change both. */
+@custom-variant sm {
+  @media (width >= 40rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 40rem) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 48rem) {
+    @slot;
+  }
+}
+@custom-variant lg {
+  @media (width >= 64rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 64rem) {
+    @slot;
+  }
+}
+@custom-variant xl {
+  @media (width >= 80rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 80rem) {
+    @slot;
+  }
+}
+@custom-variant 2xl {
+  @media (width >= 96rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 96rem) {
+    @slot;
+  }
+}
+@custom-variant max-2xl {
+  @media (width < 96rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 96rem) {
+    @slot;
+  }
+}
+@custom-variant max-xl {
+  @media (width < 80rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 80rem) {
+    @slot;
+  }
+}
+@custom-variant max-lg {
+  @media (width < 64rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 64rem) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media (width < 48rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 48rem) {
+    @slot;
+  }
+}
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 40rem) {
+    @slot;
+  }
+}

@@ -59,7 +59,7 @@ describe("the wheel's layout", () => {
     }
   });
 
-  test("with room all round, it is centred on the thumb in a full ring with the first emote on top", () => {
+  test("with room all round, it is centered on the thumb in a full ring with the first emote on top", () => {
     const layout = wheelLayout(COUNT, boundsOf({ width: 800, height: 800 }), { x: 400, y: 400 });
     expect(layout).toMatchObject({ cx: 400, cy: 400, gap: null });
     expect(layout.slots[0]!.x).toBeCloseTo(0, 5);

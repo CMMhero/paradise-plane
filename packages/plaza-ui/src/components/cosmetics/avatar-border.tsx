@@ -1,8 +1,8 @@
 import { COSMETIC_DEFAULTS } from "@plaza/contracts";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { useCosmeticsArt } from "./cosmetics-art";
 import "./cosmetics.css";
-import "./cosmetics-art.css";
 import "./cosmetics-borders.css";
 
 /**
@@ -11,6 +11,38 @@ import "./cosmetics-borders.css";
  * avatar keeps its size.
  */
 const THICK: Record<string, number> = {
+  common: 1.4,
+  uncommon: 1.4,
+  rare: 1.5,
+  epic: 1.5,
+  legendary: 1.5,
+  mythic: 1.4,
+  "gradient-dusk": 1.4,
+  "gradient-sea": 1.4,
+  pixel: 1.5,
+  laurel: 1.5,
+  shimmer: 1.4,
+  holo: 1.3,
+  "trophy-bronze": 1.5,
+  "trophy-silver": 1.5,
+  "trophy-gold": 1.5,
+  "season-top10": 1.5,
+  "season-podium": 1.5,
+  "season-champion": 1.5,
+  hazard: 1.5,
+  rope: 1.5,
+  stitch: 1.5,
+  flange: 1.5,
+  sakura: 1.4,
+  radar: 1.5,
+  voltage: 1.5,
+  sunburst: 1.4,
+  vines: 1.5,
+  gears: 1.5,
+  crystal: 1.4,
+  galaxy: 1.5,
+  "dragon-coil": 1.5,
+  bamboo: 1.5,
   "gear-turn": 1.5,
   koi: 1.4,
   "sakura-fall": 1.3,
@@ -29,7 +61,7 @@ const THICK: Record<string, number> = {
   "aurora-sweep": 1.2,
   scallop: 1.4,
   checker: 1.4,
-  patina: 1.2,
+  patina: 1.5,
 };
 
 /** The ring's thickness for an avatar of `size` px: 2px on a chat face, 4px on a profile photo. */
@@ -54,6 +86,7 @@ export function AvatarBorder({
   children: ReactNode;
   className?: string;
 }) {
+  useCosmeticsArt(border !== COSMETIC_DEFAULTS.border);
   if (border === COSMETIC_DEFAULTS.border) return <>{children}</>;
   return (
     <span

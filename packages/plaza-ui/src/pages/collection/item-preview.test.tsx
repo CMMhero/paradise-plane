@@ -2,6 +2,7 @@ import { SERIES_1 } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
+import { PackItemArt } from "./pack-item-art";
 import { ItemPreview, showcaseSubject, splitLook, type PreviewSubject } from "./item-preview";
 import {
   achievementDetail,
@@ -41,6 +42,23 @@ describe("ItemPreview draws the real thing for each kind", () => {
     expect(html({ kind: "look", id: "gadget:rubber-duck" })).toContain('data-item-art="rubber-duck"');
     expect(html({ kind: "look", id: "gadget:hoverboard" })).toContain('data-item-art="unknown"');
   });
+  test("title: on a name plate with the person's name, in every size, locked too, and in a pack", () => {
+    for (const size of ["chip", "tile", "large"] as const)
+      for (const locked of [false, true]) {
+        const out = html({ kind: "look", id: "title:spare-gasket" }, { size, locked });
+        expect(out).toContain('data-title-plate="spare-gasket"');
+        expect(out).toMatch(/tp-name">Ana Test<.*tp-title">Spare Gasket</);
+      }
+    const pack = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <PackItemArt itemKey="title:spare-gasket" name="Ana Test" size="large" />
+      </QueryClientProvider>,
+    );
+    expect(pack).toMatch(/tp-name">Ana Test<.*tp-title">Spare Gasket</);
+  });
+  test("a preview has its own text color, never the ink of the page around it", () => {
+    expect(html({ kind: "name_style", id: "none" })).toMatch(/data-testid="item-preview"[^>]*class="[^"]*text-primary/);
+  });
   test("cover, medal and trophy", () => {
     expect(html({ kind: "cover", id: "leather" })).toContain('data-cover="leather"');
     const medal = html({ kind: "medal", code: "tepat-waktu", tone: "80" });
@@ -59,7 +77,7 @@ describe("ItemPreview draws the real thing for each kind", () => {
     expect(gone).not.toContain("data-card-thumb");
     expect(gone).toContain("data-card-back");
   });
-  test("locked: dimmed, grey, with a lock, but still drawn", () => {
+  test("locked: dimmed, gray, with a lock, but still drawn", () => {
     const out = html({ kind: "border", id: "flame" }, { locked: true });
     expect(out).toContain('data-locked="true"');
     expect(out).toContain("grayscale");

@@ -13,11 +13,12 @@ import {
   updatePreset,
   usePresets,
 } from "../../lib/collection-api";
+import type { HoverHandlers } from "./hover-preview";
 import { AvatarThumb } from "./avatar-preview";
 
 const legendClass = "mb-1 text-12 font-medium text-secondary";
 
-type Shared = { initials: string; photo: string | null };
+type Shared = { photo: string | null };
 
 /** The look the customiser shows right now, as a preset saves it. */
 export type CurrentLook = PresetLook;
@@ -33,14 +34,18 @@ function presetError(err: unknown): string {
 }
 
 /** The "Your look before" slot: the look from before you last saved a new one, to put on again. */
-export function AutosaveSlot({ initials, photo, onUndo }: Shared & { onUndo: (slot: PresetLook) => void }) {
+export function AutosaveSlot({
+  photo,
+  onUndo,
+  hover,
+}: Shared & { onUndo: (slot: PresetLook) => void; hover: (slot: PresetLook) => HoverHandlers }) {
   const slot = usePresets().data?.autosave ?? null;
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={legendClass}>Your look before</legend>
       {slot ? (
-        <div className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-2">
-          <AvatarThumb avatar={slot.look} initials={initials} photo={photo} zoom="all" />
+        <div className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-2" {...hover(slot)}>
+          <AvatarThumb avatar={slot.look} photo={photo} zoom="all" />
           <p className="min-w-0 flex-1 text-12 text-secondary">What you wore before your last save.</p>
           <Button variant="outline" className="h-9" onClick={() => onUndo(slot)}>
             <Undo2 aria-hidden />
@@ -60,12 +65,14 @@ export function AutosaveSlot({ initials, photo, onUndo }: Shared & { onUndo: (sl
  */
 export function PresetList({
   current,
-  initials,
   photo,
   onApply,
+  hover,
 }: Shared & {
   current: CurrentLook;
   onApply: (preset: CosmeticPreset) => void;
+  /** Tries one on under the mouse. */
+  hover: (preset: CosmeticPreset) => HoverHandlers;
 }) {
   const client = useQueryClient();
   const list = usePresets().data?.presets ?? [];
@@ -107,8 +114,12 @@ export function PresetList({
       {list.length === 0 && <p className="text-12 text-secondary">Save a look to wear it again in one tap.</p>}
       <ul className="flex flex-col gap-2">
         {list.map((preset) => (
-          <li key={preset.id} className="flex min-w-0 items-center gap-2 rounded-lg bg-layer-transparent-hover p-2">
-            <AvatarThumb avatar={preset.look as LobbyAvatar} initials={initials} photo={photo} zoom="all" />
+          <li
+            key={preset.id}
+            className="flex min-w-0 items-center gap-2 rounded-lg bg-layer-transparent-hover p-2"
+            {...hover(preset)}
+          >
+            <AvatarThumb avatar={preset.look as LobbyAvatar} photo={photo} zoom="all" />
             {renaming?.id === preset.id ? (
               <form
                 className="flex min-w-0 flex-1 items-center gap-1"

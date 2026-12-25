@@ -14,7 +14,7 @@ export const gateValve: CardDef = {
     { icon: "▲", name: "Shut-Off", text: "Full bore and zero leak once it seats", value: 120 },
     { icon: "↻", name: "Handwheel", text: "28 turns from open to shut", value: 60 },
   ],
-  flavor: "Ordered for one project. Became the yard’s favourite.",
+  flavor: "Ordered for one project. Became the yard’s favorite.",
   art: "gate-valve-duplex.webp",
   firstEdition: true,
 };

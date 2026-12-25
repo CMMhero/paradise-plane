@@ -180,7 +180,7 @@ describe("tiles and detail dialogs", () => {
     const locked = view.host.querySelector('[data-item="holo"]')!;
     expect(locked.querySelector('[data-preview="border"]')?.getAttribute("data-locked")).toBe("true");
     expect(text(locked)).toContain("Locked");
-    expect(text(locked)).not.toContain("Reach level 11");
+    expect(locked.querySelector(`[data-testid="tile-unlock"]`)?.textContent).toBe("Reach level 11");
     await view.unmount();
   });
 
@@ -242,7 +242,8 @@ describe("the automatic showcase strip", () => {
     expect(text(strip)).toContain("Your rarest finds, picked automatically.");
     expect(text(strip)).toContain("Shimmer ring");
     expect(text(strip)).toContain("Season trophy");
-    expect(strip.querySelector("button, input")).toBeNull();
+    // Tiles that open to look at, nothing to fill in.
+    expect(strip.querySelector("input, button:not(.ct)")).toBeNull();
     expect(text(strip)).not.toMatch(/pin|choose|edit/i);
     await view.unmount();
   });

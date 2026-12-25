@@ -33,23 +33,32 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
 
   return (
     <div
-      className={cn("z-[27] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300", {
-        "px-2": !showLabel,
-      })}
+      className={cn(
+        "z-[27] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300 max-sm:px-2",
+        {
+          "px-2": !showLabel,
+        }
+      )}
     >
       {/* Workspace Menu */}
       <div className="min-w-0 flex-1">
         <WorkspaceMenuRoot variant="top-navigation" />
       </div>
       {/* Power K Search */}
-      <div className="shrink-0 px-1">
+      <div className="shrink-0 px-1 max-sm:px-0">
         <TopNavPowerK />
       </div>
       {/* Additional Actions */}
-      <div className="flex shrink-0 items-center justify-end gap-1 md:flex-1">
+      <div className="flex shrink-0 items-center justify-end gap-1 max-sm:gap-0 md:flex-1">
         {/* Paradise: lonceng membuka popover di tempat (lihat workspace-notifications/popover),
             bukan pindah ke /notifications. Lencana jumlah ikut pindah ke sana. */}
-        {workspaceSlug && isModuleEnabled("inbox") && <NotificationsPopover workspaceSlug={workspaceSlug.toString()} />}
+        {/* Paradise (2.48): di ponsel bilah ini kepenuhan dan menu pengguna terdorong keluar layar. Inbox
+            sudah ada di bilah bawah, Standby untuk layar dinding (Plaza, Display): keduanya disembunyikan di sana. */}
+        {workspaceSlug && isModuleEnabled("inbox") && (
+          <div className="contents max-sm:hidden">
+            <NotificationsPopover workspaceSlug={workspaceSlug.toString()} />
+          </div>
+        )}
         {/* Radio Plaza: tetap terpasang antar rute, jadi musiknya tidak putus. */}
         <PlazaRadioNavButton />
         {/* Timer fokus Plaza: hitung mundur di bilah, popover preset. */}
@@ -57,7 +66,9 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
         {/* Lobby Plaza: tetap tersambung selama orangnya online, lencana chat belum dibaca. */}
         <PlazaLobbyNavButton />
         {/* Standby: layar penuh papan, satu ketukan dari navbar. */}
-        <PlazaStandbyNavButton />
+        <div className="contents max-sm:hidden">
+          <PlazaStandbyNavButton />
+        </div>
         {/* Paradise (2.30): Segarkan dan menu Bantuan pindah ke menu More (titik tiga),
             bersama menu favorit. "Dokumentasi" dibuang dari sana: isinya cuma tautan
             ke Wiki, yang sudah ada di sidebar dengan perilaku sama. Radio dan Lobby

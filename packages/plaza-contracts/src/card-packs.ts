@@ -28,11 +28,11 @@ import { ACTIVE_COLLECTIONS } from "./series.ts";
  *
  * - mini (XS, Bronze look): 3 cards, a notch under the standard odds, no guarantee. Gifts and daily
  *   base only; nothing earns it by itself.
- * - standard (S, Bronze): 5 cards. Every level-up, the season participation pack, the daily free pack. The
+ * - standard (S, Bronze): 5 cards. Every ordinary level-up, the season participation pack, the daily free pack. The
  *   original 5-card odds, bit-identical for a seed.
- * - premium (M, Silver): 8 cards, every fifth level (5, 10, 15...), season ranks 2 to 10. The last
+ * - premium (M, Silver): 8 cards, levels 5, 15, 25... (`level-rewards.ts`), season ranks 2 to 10. The last
  *   one at least rare.
- * - deluxe (L, Gold): 12 cards, no commons, the last two at least epic.
+ * - deluxe (L, Gold): 12 cards, levels 10, 20, 30..., no commons, the last two at least epic.
  * - elite (XL, Platinum): 20 cards, no commons, the last two at least legendary.
  * - god (God, no letter): never rolled by play. Season champion, Player of the Year, admin gifts.
  *   Ten cards, all epic or better, three legendary or better.
@@ -201,7 +201,7 @@ export function packSummary(kind: PackKind, category?: PackCategory): string {
   return `${packName(kind, category)}${size}, ${spec.size} cards`;
 }
 
-/** Every fifth level pays a premium pack on top of the level pack. */
+/** Before the 2.48 rules every fifth peak level paid a premium pack on top of the level pack. */
 export const PREMIUM_EVERY_LEVELS = 5;
 
 /** A random float in [0, 1). */

@@ -1,10 +1,11 @@
 import { seasonGreetingKey, type LobbySeason } from "@plaza/contracts";
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "../../components/ui/button";
+import { DismissButton } from "../../components/ui/dismiss-button";
+import { useSwipeAway } from "../../lib/use-swipe-away";
 import { useLobbySeason } from "./use-season";
 
 const SHOW_MS = 8000;
+const WAYS = ["up", "left", "right"] as const;
 
 function seen(key: string): boolean {
   try {
@@ -36,36 +37,41 @@ export function SeasonGreeting({ season: given }: { season?: LobbySeason | null 
 
   const key = season ? seasonGreetingKey(season) : null;
   if (key && !greeting.has(key) && !seen(key)) greeting.add(key);
+  const [held, setHeld] = useState(false);
   const show = key !== null && greeting.has(key) && closed !== key;
 
   useEffect(() => {
     if (!show || !key) return;
     markSeen(key);
+    if (held) return;
     const timer = window.setTimeout(() => setClosed(key), SHOW_MS);
     return () => window.clearTimeout(timer);
-  }, [show, key]);
+  }, [show, key, held]);
 
   if (!season || !show) return null;
+  return <Greeting key={key} season={season} onAway={() => setClosed(key)} onHold={setHeld} />;
+}
+
+function Greeting({
+  season,
+  onAway,
+  onHold,
+}: {
+  season: LobbySeason;
+  onAway: () => void;
+  onHold: (held: boolean) => void;
+}) {
+  const { ref, away } = useSwipeAway<HTMLDivElement>({ ways: WAYS, onAway, onHold });
   return (
     <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 pointer-coarse:pl-16">
       <div
+        ref={ref}
         role="status"
-        className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full border bg-surface-1 py-2 pr-2 pl-4 text-14 shadow-raised-200"
+        className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full border bg-surface-1 py-0.5 pr-0.5 pl-4 text-14 shadow-raised-200 select-none"
         style={{ borderColor: season.accent }}
       >
-        <span aria-hidden className="text-18">
-          {season.emoji}
-        </span>
         <span className="min-w-0 font-medium">{season.greeting}</span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Close greeting"
-          className="shrink-0 rounded-full"
-          onClick={() => setClosed(key)}
-        >
-          <X aria-hidden />
-        </Button>
+        <DismissButton aria-label="Close greeting" onClick={away} />
       </div>
     </div>
   );

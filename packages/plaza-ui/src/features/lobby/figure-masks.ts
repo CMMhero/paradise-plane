@@ -336,7 +336,73 @@ function glint(m: Cut, u: number, v: number, s: number, fill: string) {
 const BARS = 7;
 const LED = ["#2fe3a0", "#ffd447", "#ff5d8f"] as const;
 
+const BREATH = [
+  [1, "#ef5a2a"],
+  [0.72, "#ffab3a"],
+  [0.4, "#fff0a8"],
+] as const;
 const STYLES: Record<WornMask["id"], Style> = {
+  dragon: {
+    cut: SEWN,
+    own: "#2f8f5b",
+    hold: "strap",
+    print(m, base) {
+      // Rows of scales, a pale snout, a mouth full of teeth.
+      const deep = celShade(base, 0.34);
+      for (let row = 6; row >= 0; row--)
+        for (let i = -5; i <= 5; i++) {
+          const u = (i + (row % 2) * 0.5) * 0.18;
+          m.dot(u, 0.12 + row * 0.15, 0.105, deep);
+          m.dot(u, 0.1 + row * 0.15, 0.085, base);
+        }
+      m.poly(lighten(base, 0.42), -0.3, 0.26, 0.3, 0.26, 0.42, 0.56, -0.42, 0.56);
+      for (const e of SIDES) m.dot(e * 0.13, 0.4, 0.055, "#17301f");
+      m.poly("#3a1420", -0.5, 0.64, 0.5, 0.64, 0.36, 0.88, -0.36, 0.88);
+      for (let i = -3; i <= 3; i++) m.poly("#fdfaf0", i * 0.13 - 0.06, 0.63, i * 0.13 + 0.06, 0.63, i * 0.13, 0.76);
+    },
+    live(m, motion, jaw) {
+      const { wave = 0, talk = 0 } = motion.cue ?? {};
+      const { c, r } = m;
+      if (!motion.t) return;
+      const base = c.globalAlpha;
+      const way = m.side;
+      const smoke = Math.max(talk, Math.min(1, jaw), wave);
+      // Smoke from both nostrils with every word.
+      for (let i = 0; smoke > 0.05 && i < 4; i++) {
+        const p = (motion.t / 1_000 + i / 4) % 1;
+        const e = way === 0 ? (i % 2 ? 1 : -1) : way;
+        c.globalAlpha = base * smoke * Math.sin(p * Math.PI) * 0.85;
+        c.fillStyle = i % 2 ? "#ffffff" : "#cfd6de";
+        c.beginPath();
+        c.arc(m.x(e * 0.13) + e * r * p * 0.85, m.y(0.4 - p * 0.35), r * (0.09 + p * 0.2), 0, TAU);
+        c.fill();
+      }
+      // A wave gets a breath of fire: toward us and down head on, ahead of them side on.
+      if (wave > 0.05) {
+        const puff = 0.75 + 0.25 * Math.sin(motion.t / 60);
+        for (const [k, fill] of BREATH) {
+          const long = r * 1.5 * wave * puff * k;
+          const wide = r * 0.36 * k * wave;
+          const x = m.x(0);
+          const y = m.y(0.74);
+          c.globalAlpha = base * 0.95;
+          c.fillStyle = fill;
+          c.beginPath();
+          if (way === 0) {
+            c.moveTo(x - r * 0.1, y);
+            c.quadraticCurveTo(x - wide * 1.6, y + long * 0.6, x, y + long);
+            c.quadraticCurveTo(x + wide * 1.6, y + long * 0.6, x + r * 0.1, y);
+          } else {
+            c.moveTo(x, y - r * 0.1);
+            c.quadraticCurveTo(x + way * long * 0.6, y - wide * 1.4, x + way * long, y);
+            c.quadraticCurveTo(x + way * long * 0.6, y + wide * 1.4, x, y + r * 0.1);
+          }
+          c.fill();
+        }
+      }
+      c.globalAlpha = base;
+    },
+  },
   surgical: { cut: PAPER, own: "#a9d8f0", hold: "loops", cord: "#eef3f8", print: pleats },
   cloth: { cut: SEWN, own: "#5f9c8a", hold: "loops", print: seam },
   street: {
@@ -702,7 +768,8 @@ const STYLES: Record<WornMask["id"], Style> = {
         const wave = motion.t
           ? 0.5 + 0.3 * Math.sin(t * 5.3 + i * 1.7 + motion.seed) + 0.2 * Math.sin(t * 8.9 + i * 0.8)
           : 0.45 + ((i * 5) % 4) * 0.14;
-        const k = Math.min(1, near * wave * (1 + jaw * 0.5));
+        const beat = motion.cue ? motion.cue.music * 0.7 * Math.abs(Math.sin(t * 9 + i * 1.9)) : 0;
+        const k = Math.min(1, near * (wave * (1 + jaw * 0.5) + beat));
         const h = r * (0.07 + 0.33 * k);
         const w = (m.x(u + 0.052) - m.x(u - 0.052)) * 1;
         c.fillStyle = LED[k > 0.62 ? 2 : k > 0.4 ? 1 : 0];

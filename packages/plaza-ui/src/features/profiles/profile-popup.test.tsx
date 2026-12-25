@@ -28,6 +28,8 @@ beforeAll(() => {
   for (const name of ["navigator", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "FocusEvent"] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
+// The popup brings the Collection pieces of Customize: its first import is slow on a busy machine.
+beforeAll(() => import("./profile-popup").then(() => undefined), 60_000);
 afterAll(() => window.close());
 
 const SUB = "u-rina";
@@ -107,7 +109,7 @@ const person = ({ OpenProfile }: { OpenProfile: typeof import("./profile-popup")
   </OpenProfile>
 );
 
-test("a person is a real, labelled button that opens their profile in a popup, styled as they dress it", async () => {
+test("a person is a real, labeled button that opens their profile in a popup, styled as they dress it", async () => {
   const view = await render(person);
   const button = view.host.querySelector<HTMLButtonElement>('button[aria-label="Open Rina Wulandari\'s profile"]')!;
   expect(button.type).toBe("button");

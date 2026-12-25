@@ -25,6 +25,8 @@ export type TPlazaStyles = {
   chat_bubble: string;
   /** Warna badan karakternya, bahan gelembung `tint`. */
   chat_color: string | null;
+  /** Latarnya juga tampil di belakang aplikasi (Plaza 2.48). Server hanya mengirimnya untuk diri sendiri. */
+  app_background?: boolean;
 };
 
 /** Sama dengan `COSMETIC_DEFAULTS` Plaza: tampilan biasa, tanpa chunk kosmetik. */
@@ -68,6 +70,7 @@ export const parsePlazaStyle = (raw: unknown): TPlazaStyles => {
     title: pick(value.title, PLAZA_DEFAULT_STYLES.title),
     chat_bubble: pick(value.chat_bubble, PLAZA_DEFAULT_STYLES.chat_bubble),
     chat_color: typeof value.chat_color === "string" && HEX_COLOR.test(value.chat_color) ? value.chat_color : null,
+    ...(value.app_background === true ? { app_background: true } : {}),
   };
 };
 
@@ -85,6 +88,21 @@ export const isDefaultPlazaStyles = (styles: TPlazaStyles) =>
   styles.background === PLAZA_DEFAULT_STYLES.background &&
   styles.title === PLAZA_DEFAULT_STYLES.title &&
   styles.chat_bubble === PLAZA_DEFAULT_STYLES.chat_bubble;
+
+/** Lobby dan layar Display menggambar dunianya sendiri: tanpa latar di belakangnya. */
+const NO_BACKDROP = /\/plaza\/(lobby|standby)(\/|$)/;
+
+/**
+ * Latar yang dipakai orangnya sendiri di belakang aplikasi, atau null: sakelar "Also show it behind the app" di
+ * Customize mati (bawaan), tidak memakai latar, atau halaman ini tidak memakainya.
+ */
+export const plazaAppBackground = (styles: TPlazaStyles, pathname: string): string | null =>
+  styles.app_background === true && styles.background !== PLAZA_DEFAULT_STYLES.background && !NO_BACKDROP.test(pathname)
+    ? styles.background
+    : null;
+
+/** Halaman Plaza menggambar panelnya sendiri, jadi permukaan Space di sana dibuka. */
+export const isPlazaPage = (pathname: string) => /^\/[^/]+\/plaza(\/|$)/.test(pathname);
 
 type TGetToken = (options?: { forceRefresh?: boolean }) => Promise<string | null>;
 

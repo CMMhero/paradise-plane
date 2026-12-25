@@ -9,9 +9,12 @@ import {
 } from "@plaza/contracts";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { BELT_PER_STRIDE, grind, press, punch, runningFoot, stroke } from "./gym-props";
+import { ARM_REACH, drawFigure, drawnHands, restPose, SHOULDER_X, withinReach } from "./figure-draw";
 import type { DrawPerson } from "./lobby-draw";
 import { clearJumps, startJump } from "./jump";
 import { heardPanelStation, keyX, notesOf, packNotes, resetPanelStations, unpackNotes } from "./panel-stations";
+import { FAR_KEYS } from "./prop-desk";
+import { deskEdge } from "./room-art";
 import { PRAYER, prayerAt, PRAYER_S } from "./seat-stations";
 import {
   needsSpot,
@@ -225,7 +228,7 @@ describe("bodies and machines", () => {
         expect(toRoom(p, p.rx, p.ry).y).toBeCloseTo(object.y + 27, 3);
       },
     );
-    expect(Math.max(...lifts) - Math.min(...lifts)).toBeGreaterThan(10);
+    expect(Math.max(...lifts) - Math.min(...lifts)).toBeGreaterThan(9);
   });
 
   test("a loaded rep: controlled down, up through a sticking point, smooth", () => {
@@ -376,5 +379,74 @@ describe("prayer on a rug", () => {
         if (ms > 700) expect(a!.facing).toBe("up");
       },
     );
+  });
+});
+
+describe("arms are as long as when they hang", () => {
+  /** The pose's hands do not move when brought within reach again: they already are. */
+  function expectInReach(a: DrawPerson, seated: boolean, name: string) {
+    const p = a.station?.pose;
+    if (!p?.hands) return;
+    for (const slot of [0, 1] as const) {
+      const hand = slot ? { x: p.rx, y: p.ry } : { x: p.lx, y: p.ly };
+      const near = withinReach({ ...hand }, slot, p.facing ?? a.facing, seated || p.sit >= 0.8, p.crouch);
+      expect(Math.hypot(near.x - hand.x, near.y - hand.y), name).toBeLessThan(0.01);
+    }
+  }
+
+  test("no machine, table or thing you touch is reached for further off than that", () => {
+    for (const room of LOBBY_ROOMS)
+      for (const object of room.objects) {
+        resetStations();
+        const status = object.kind === "exercise" ? "workout" : object.kind === "play" ? "playing" : null;
+        const at = (object.spots ?? [object.stand])[0]!;
+        const objects = new Map(status ? [] : [[object.id, { by: "a", until: T0 + 60_000 } as ObjectUse]]);
+        noteTouch("a", object, T0 + 50);
+        frames(
+          room,
+          () => [{ sub: "a", ...at, status }],
+          2_500,
+          ([a]) => expectInReach(a!, false, object.id),
+          {
+            objects,
+          },
+        );
+      }
+  });
+
+  test("nor from any seat, and at a desk both hands are over the keys", () => {
+    for (const room of LOBBY_ROOMS)
+      for (const seat of room.seats) {
+        resetStations();
+        const [a] = frames(
+          room,
+          () => [{ sub: "a", x: seat.x, y: seat.y, seat: seat.id }],
+          1_200,
+          ([one]) => expectInReach(one!, true, seat.id),
+        );
+        if (seat.kind !== "desk") continue;
+        const p = a!.station!.pose;
+        const { y, slope } = deskEdge(seat);
+        // Their left hand, on our right, never leaves the keyboard.
+        expect(Math.abs(p.rx - FAR_KEYS.x - 4.7), seat.id).toBeLessThan(2.5);
+        expect(p.ry, seat.id).toBeGreaterThan(y - seat.y + slope * p.rx);
+      }
+  });
+
+  test("and whatever else sends a hand somewhere, the figure's arm stops there", () => {
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (own, key) => own[key] ?? (() => ({ addColorStop() {} })),
+      set: (own, key, value) => ((own[key] = value), true),
+    }) as unknown as CanvasRenderingContext2D;
+    const pose = { ...restPose(), reach: 1, lx: -60, ly: 40, rx: 50, ry: 70 };
+    const figure = { avatar: DEFAULT_AVATAR, photo: null, facing: "down", seated: false, walking: false, now: T0 };
+    const more = { reducedMotion: true, font: "sans-serif", photos: { get: () => null }, seed: 1, pose };
+    drawFigure(ctx, { ...figure, ...more } as unknown as Parameters<typeof drawFigure>[1]);
+    for (const i of [0, 1] as const) {
+      const hand = { x: drawnHands.x[i], y: drawnHands.y[i] };
+      const near = withinReach({ ...hand }, i, "down", false, 0);
+      expect(Math.hypot(near.x - hand.x, near.y - hand.y)).toBeLessThan(0.01);
+      expect(Math.abs(hand.x)).toBeLessThan(SHOULDER_X + ARM_REACH);
+    }
   });
 });

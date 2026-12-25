@@ -6,6 +6,32 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-26
+
+### Version 2.48.0
+
+- **2.47.0 to 2.48.0, minor.** Plaza 2.48.0 vendored into Space. One Space
+  migration, 0203 (a switch for Plaza's reminders in the Inbox, additive); Plaza
+  migrations 0205 and 0210, both additive. Deploy Plaza and Space together. Why
+  minor: a very large feature release with an operator step.
+  - Space: one click enlarges images in descriptions and comments; toasts, cards
+    and calls can be swiped away or closed; an Inbox row archives with a swipe;
+    a direct message reaches the Inbox only when still unread after two minutes;
+    Space pages open inside the lobby; menus and pages fit small screens; an
+    optional background behind the app; US English everywhere, with a test.
+  - Plaza: connected floors, fire stairs, three meeting rooms, restrooms, lobby
+    staff, mascots, robot vacuums, a shop, solid furniture with see-through
+    fronts, sharp zoom, clouds and wind, 14 pets, animated looks, new card art.
+  - Plaza: room chat like Chat with temporary files; Spec Match rebuilt, guides
+    for every game, Daily SAP among the games; God Mode studio.
+  - Plaza: every approval pays at least 1 XP; an easier start of the levels,
+    games at half toward the level, new coin and pack rates.
+  - Plaza: season rewards can no longer be paid twice after a close. This must be
+    live before 1 January 2027.
+  - **Operator step:** back up the Plaza database, then `balance.ts dry-run`,
+    `apply <undo file> --keep-floor` and `verify`, right after the deploy. Undo
+    with `balance.ts undo <undo file>`.
+
 ## 2026-12-24
 
 ### Version 2.47.0

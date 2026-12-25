@@ -1,8 +1,9 @@
-import { bin, glassTable } from "./prop-appliances";
+import { bin } from "./prop-appliances";
 import { benchRun } from "./prop-desk";
 import { guardDesk } from "./prop-furniture";
-import { PATIO_CHAIR, shellChair } from "./prop-seats";
-import { hash, shade, stamp, type Paint } from "./room-art-kit";
+import { hash, shade, type Paint } from "./room-art-kit";
+import { celShade } from "./cel";
+import { CHROME, glint, slab } from "./prop-kit";
 
 /**
  * Still pieces taken from photos and CCTV grabs of the real office (v2.35 second art pass): the
@@ -41,24 +42,6 @@ export function navyCarpet(p: Paint, x: number, y: number, w: number, h: number)
 // Parking basement
 // ---------------------------------------------------------------------------------------------
 
-/** A floor area painted blue with a yellow border line, like the reserved car bays. */
-export function blueBay(p: Paint, x: number, y: number, w: number, h: number, dividers: readonly number[] = []) {
-  p.rect(x, y, w, h, { v: ["#4a80b8", "#41729f"] });
-  if (p.rich) {
-    // Worn paint and tyre tracks where cars roll in.
-    for (let i = 0; i < Math.floor(w / 60); i++)
-      p.ellipse(x + 20 + hash(i, 51) * (w - 40), y + h * (0.3 + hash(i, 52) * 0.5), 26, 6, "rgba(30,40,50,0.12)");
-  }
-  for (const [bx, by, bw, bh] of [
-    [x, y, w, 4],
-    [x, y + h - 4, w, 4],
-    [x, y, 4, h],
-    [x + w - 4, y, 4, h],
-  ] as const)
-    p.rect(bx, by, bw, bh, YELLOW);
-  for (const dx of dividers) p.rect(dx - 2, y, 4, h, YELLOW);
-}
-
 /** Yellow and black hazard stripes over a box: kerbs, column bases, the dock edge. */
 export function hazard(p: Paint, x: number, y: number, w: number, h: number) {
   p.rect(x, y, w, h, YELLOW);
@@ -73,34 +56,6 @@ export function hazard(p: Paint, x: number, y: number, w: number, h: number) {
         }
       }),
   );
-}
-
-/** A white painted arrow on the road, pointing `dir` (1 right, -1 left), with an optional left turn. */
-export function roadArrow(p: Paint, x: number, y: number, dir: 1 | -1, turn = false) {
-  const fill = "rgba(244,241,234,0.62)";
-  const X = (v: number) => x + v * dir;
-  p.shape({ x: Math.min(X(0), X(90)), y: y - 16, w: 90, h: 32 }, fill, (c) => {
-    c.moveTo(X(0), y - 5);
-    c.lineTo(X(60), y - 5);
-    c.lineTo(X(60), y - 16);
-    c.lineTo(X(90), y);
-    c.lineTo(X(60), y + 16);
-    c.lineTo(X(60), y + 5);
-    c.lineTo(X(0), y + 5);
-    c.closePath();
-  });
-  if (!turn) return;
-  // A branch bending up off the shaft, like the turn arrows at the basement ramp.
-  p.shape({ x: Math.min(X(6), X(46)), y: y - 60, w: 40, h: 56 }, fill, (c) => {
-    c.moveTo(X(10), y - 5);
-    c.lineTo(X(10), y - 40);
-    c.lineTo(X(2), y - 40);
-    c.lineTo(X(20), y - 60);
-    c.lineTo(X(38), y - 40);
-    c.lineTo(X(30), y - 40);
-    c.lineTo(X(30), y - 5);
-    c.closePath();
-  });
 }
 
 /** The grey sliding gate, pushed open along the wall: a slatted leaf on a floor rail and wheels. */
@@ -121,193 +76,9 @@ export function slidingGate(p: Paint, x: number, y: number, w: number, h: number
   for (const wx of [x + 10, x + w - 10]) p.ellipse(wx, y + h + 2, 3.5, 3.5, "#2b2e33");
 }
 
-const SCOOTERS = ["#f4f6f8", "#1f2328", "#c8432f", "#2f6fb5", "#8d959c", "#2b2e33"] as const;
-const HELMETS = ["#f4f6f8", "#1f2328", "#c8432f", "#e9b824", "#3c64b1"] as const;
-
-/** One scooter, side-on, facing right, in a 52 by 40 box with its wheels on the box's floor. */
-function scooter(p: Paint, ox: number, oy: number, body: string, helmet: string | null) {
-  const g = oy + 38;
-  p.contact(ox + 26, g, 24, 3.5, 0.32);
-  for (const wx of [ox + 9, ox + 42]) {
-    p.ellipse(wx, g - 7, 7, 7, "#1b1c1f");
-    p.ellipse(wx, g - 7, 3.2, 3.2, { v: ["#d6dade", "#7d868e"] });
-  }
-  // Rear cowl and seat, the step-through floor, the front apron and the steering column.
-  p.shape({ x: ox + 2, y: oy + 14, w: 30, h: 18 }, { v: [shade(body, 0.12), body, shade(body, -0.18)] }, (c) => {
-    c.moveTo(ox + 2, g - 12);
-    c.quadraticCurveTo(ox + 2, oy + 16, ox + 14, oy + 15);
-    c.lineTo(ox + 30, oy + 17);
-    c.lineTo(ox + 32, g - 10);
-    c.closePath();
-  });
-  p.box(ox + 6, oy + 11, 24, 6, { v: ["#3a3d42", "#16181b"] }, 3);
-  p.box(ox + 22, g - 12, 16, 4, "#2b2e33", 1.5);
-  p.shape({ x: ox + 34, y: oy + 6, w: 14, h: 26 }, { h: [shade(body, -0.16), body, shade(body, 0.1)] }, (c) => {
-    c.moveTo(ox + 34, g - 8);
-    c.lineTo(ox + 38, oy + 8);
-    c.quadraticCurveTo(ox + 44, oy + 6, ox + 48, oy + 12);
-    c.lineTo(ox + 46, g - 10);
-    c.closePath();
-  });
-  p.box(ox + 36, oy + 2, 4, 8, "#2b2e33", 1.5);
-  p.box(ox + 30, oy + 1, 16, 3, "#2b2e33", 1.5);
-  p.ellipse(ox + 47, oy + 13, 2.2, 2.6, "#fff6d8");
-  // The number plate at the back.
-  p.box(ox, g - 20, 6, 4, "#f4f1ea", 1);
-  if (!helmet) return;
-  p.ellipse(ox + 18, oy + 7, 8, 7, { v: [shade(helmet, 0.16), helmet, shade(helmet, -0.2)] });
-  p.box(ox + 19, oy + 5, 7, 4, "#2b3a4a", 2);
-}
-
-/**
- * A row of parked scooters nose to the wall, side-on and overlapping like the basement rows. Six
- * paint jobs and five helmets give the row its mix; each pairing is one cached sprite.
- */
-export function motorbikeRow(p: Paint, x: number, y: number, count: number, step = 46, seed = 0) {
-  const zoom = 1.6;
-  // Right to left, so each scooter's front shows over the tail of the one beside it.
-  for (let i = count - 1; i >= 0; i--) {
-    const body = SCOOTERS[Math.floor(hash(i + seed, 3) * SCOOTERS.length)]!;
-    const h = hash(seed, i + 9);
-    const helmet = h < 0.75 ? HELMETS[Math.floor(h * 6.6) % HELMETS.length]! : null;
-    const bx = x + i * step;
-    const by = y - 40 * zoom + (i % 2) * 6;
-    stamp(
-      p,
-      `scooter-${body}-${helmet ?? "none"}`,
-      bx,
-      by,
-      52,
-      40,
-      (q, ox, oy) => scooter(q, ox, oy, body, helmet),
-      zoom,
-    );
-  }
-}
-
-/** A parked car, side-on, facing right, in a 150 by 58 box: an SUV body, glass, wheels. */
-function car(p: Paint, ox: number, oy: number, colour: string) {
-  const g = oy + 56;
-  p.contact(ox + 75, g, 72, 5, 0.34);
-  p.shape({ x: ox + 2, y: oy + 2, w: 146, h: 48 }, { v: [shade(colour, 0.12), colour, shade(colour, -0.2)] }, (c) => {
-    c.moveTo(ox + 4, g - 10);
-    c.lineTo(ox + 2, oy + 26);
-    c.quadraticCurveTo(ox + 4, oy + 20, ox + 14, oy + 18);
-    c.lineTo(ox + 32, oy + 4);
-    c.quadraticCurveTo(ox + 36, oy + 2, ox + 44, oy + 2);
-    c.lineTo(ox + 100, oy + 2);
-    c.quadraticCurveTo(ox + 108, oy + 2, ox + 114, oy + 8);
-    c.lineTo(ox + 126, oy + 20);
-    c.quadraticCurveTo(ox + 146, oy + 22, ox + 148, oy + 32);
-    c.lineTo(ox + 146, g - 10);
-    c.closePath();
-  });
-  // Glass in two panes, a door seam, the handle, lamps.
-  for (const [a, b] of [
-    [ox + 36, ox + 70],
-    [ox + 74, ox + 108],
-  ] as const)
-    p.shape({ x: a, y: oy + 6, w: b - a, h: 14 }, { v: ["#cfe6f2", "#6f97ad"] }, (c) => {
-      c.moveTo(a + (a < ox + 50 ? 4 : 0), oy + 6);
-      c.lineTo(b - (b > ox + 100 ? 6 : 0), oy + 6);
-      c.lineTo(b + (b > ox + 100 ? 6 : 0), oy + 20);
-      c.lineTo(a - (a < ox + 50 ? 10 : 0), oy + 20);
-      c.closePath();
-    });
-  p.rect(ox + 72, oy + 22, 1.2, 20, "rgba(0,0,0,0.25)");
-  p.box(ox + 82, oy + 26, 8, 2.4, "rgba(0,0,0,0.3)", 1);
-  p.box(ox + 140, oy + 26, 7, 5, "#fff6d8", 2);
-  p.box(ox + 2, oy + 26, 5, 5, "#c0392b", 2);
-  p.rect(ox + 6, g - 16, 138, 2, "rgba(255,255,255,0.18)");
-  for (const wx of [ox + 32, ox + 118]) {
-    p.ellipse(wx, g - 10, 12, 4, "rgba(0,0,0,0.3)");
-    p.ellipse(wx, g - 9, 10, 10, "#1b1c1f");
-    p.ellipse(wx, g - 9, 5.5, 5.5, { v: ["#e6eaee", "#8d959c"] });
-  }
-}
-
-/** Parked cars in a row, `gap` apart, in the given paint jobs (each colour is one cached sprite). */
-export function parkedCars(p: Paint, x: number, y: number, colours: readonly string[], gap = 220, zoom = 1.3) {
-  colours.forEach((colour, i) =>
-    stamp(p, `car-${colour}`, x + i * gap, y - 58 * zoom, 150, 58, (q, ox, oy) => car(q, ox, oy, colour), zoom),
-  );
-}
-
 // ---------------------------------------------------------------------------------------------
 // Warehouse
 // ---------------------------------------------------------------------------------------------
-
-/** A teal-green epoxy aisle with a yellow line down each edge, as between the crate racks. */
-export function epoxyAisle(p: Paint, x: number, y: number, w: number, h: number) {
-  const across = w >= h;
-  p.rect(x, y, w, h, across ? { v: ["#3f9686", "#378676"] } : { h: ["#3f9686", "#378676"] });
-  if (p.rich) {
-    // A soft sheen down the middle of the floor paint.
-    if (across) p.rect(x, y + h * 0.3, w, h * 0.18, "rgba(255,255,255,0.06)");
-    else p.rect(x + w * 0.3, y, w * 0.18, h, "rgba(255,255,255,0.06)");
-  }
-  if (across) {
-    p.rect(x, y, w, 4, YELLOW);
-    p.rect(x, y + h - 4, w, 4, YELLOW);
-  } else {
-    p.rect(x, y, 4, h, YELLOW);
-    p.rect(x + w - 4, y, 4, h, YELLOW);
-  }
-}
-
-/** A wooden crate seen from above: planks, a darker rim and the stencil mark. */
-function crateTop(p: Paint, x: number, y: number, w: number, h: number, i: number) {
-  const wood = ["#c99a68", "#b8875a", "#d2a678", "#a8784c"][i % 4]!;
-  p.box(x, y, w, h, { v: [shade(wood, 0.08), wood, shade(wood, -0.14)] }, 2);
-  if (!p.rich) return;
-  p.stroke("rgba(90,55,25,0.35)", 0.9, (c) => {
-    for (let py = y + h / 4; py < y + h - 2; py += h / 4) {
-      c.moveTo(x + 2, py);
-      c.lineTo(x + w - 2, py);
-    }
-  });
-  p.stroke("rgba(90,55,25,0.5)", 1.4, (c) => c.rect(x + 1.5, y + 1.5, w - 3, h - 3));
-  if (i % 3 === 0) p.rect(x + w * 0.3, y + h * 0.4, w * 0.4, 2, "rgba(30,30,30,0.35)");
-}
-
-/**
- * A tall rack of wooden crates running down the wall, seen from above: blue uprights, orange
- * beams between bays and two crates per bay, some wrapped in plastic.
- */
-export function crateRack(p: Paint, x: number, y: number, w: number, h: number) {
-  p.shadow(x, y, w, h, 6);
-  p.box(x, y, w, h, { h: ["#4a5058", "#5a6168"] }, 2);
-  const bay = 64;
-  let i = 0;
-  for (let by = y + 4; by + 20 < y + h; by += bay, i++) {
-    const bh = Math.min(bay - 8, y + h - by - 4);
-    crateTop(p, x + 4, by + 2, w / 2 - 6, bh - 2, i * 2);
-    crateTop(p, x + w / 2 + 2, by + 2, w / 2 - 6, bh - 2, i * 2 + 1);
-    if (hash(i, x) > 0.6) p.box(x + 4, by + 2, w / 2 - 6, bh - 2, "rgba(220,235,245,0.32)", 2);
-    p.rect(x, by + bay - 6, w, 4, "#e07a2f");
-  }
-  for (const ux of [x, x + w - 5]) p.rect(ux, y, 5, h, { h: ["#2f5fa3", "#4f7fc3"] });
-}
-
-/** A stack of steel pipes on timber bearers, coloured plastic caps on their ends. */
-export function pipeStack(p: Paint, x: number, y: number, length: number, rows = 3, caps = ["#2f6fb5", "#c8432f"]) {
-  p.contact(x + length / 2, y + 10, length * 0.55, 8, 0.32);
-  for (const bx of [x + 24, x + length - 40]) p.box(bx, y - 4, 16, 12, { v: ["#9a7a52", "#7a5a36"] }, 2);
-  const d = 15;
-  for (let r = 0; r < rows; r++) {
-    const n = rows + 1 - r;
-    // Layer r lies on the one below: pipes side by side going back, the far ones first.
-    for (let i = n - 1; i >= 0; i--) {
-      const px = x + r * 5;
-      const len = length - r * 10;
-      const yy = y - 6 - i * d * 0.7 - r * (d * 0.7 + 4) + r * d * 0.35;
-      p.box(px, yy - d / 2, len, d - 1, { v: ["#eef1f3", "#a9b1b8", "#6b737a"] }, d / 2);
-      for (const ex of [px + 2.5, px + len - 2.5])
-        p.ellipse(ex, yy - 0.5, 4.5, d / 2 - 1, caps[(i + r) % caps.length]!);
-      p.ellipse(px + 1.6, yy - 2, 1.8, 1.8, "rgba(255,255,255,0.4)");
-    }
-  }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Roof terrace
@@ -317,9 +88,13 @@ export function pipeStack(p: Paint, x: number, y: number, length: number, rows =
  * Crazy paving: irregular slate stones in dark mortar. Corners come from one jittered grid, so the
  * stones fit together without gaps or overlaps whatever the area.
  */
-export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number) {
-  p.box(x, y, w, h, "#4e5357", 6);
-  const step = 34;
+export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number, dark = false) {
+  // A kerb of pale stone round the paving, then the mortar.
+  p.box(x - 1, y - 5, w + 6, h + 10, "rgba(40,60,30,0.24)", 4);
+  p.box(x, y - 5, w + 5, h + 9, celShade("#b9b5aa", 0.16), 3);
+  p.box(x, y - 5, w + 4, h + 8, "#b9b5aa", 3);
+  p.box(x, y, w, h, dark ? "#8d8b86" : "#7d8080", 2);
+  const step = 30;
   const cols = Math.ceil(w / step);
   const rows = Math.ceil(h / step);
   const corner = (i: number, j: number) => {
@@ -330,7 +105,9 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
       y: y + Math.min(h, j * step) + (edgeY ? 0 : (hash(i + 40, j) - 0.5) * step * 0.6),
     };
   };
-  const STONES = ["#8f9497", "#a2a6a6", "#7c8286", "#999184", "#868c8f", "#b0aea6"];
+  const STONES = dark
+    ? ["#5d6063", "#686a6b", "#565a5f", "#6d6862", "#62666a", "#72716c"]
+    : ["#9a9e9e", "#a4a7a5", "#939899", "#a19c92", "#989d9e", "#aaa9a2"];
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       const a = corner(i, j);
@@ -340,7 +117,7 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
       // Each stone sits a little inside its corners, so the mortar shows between.
       const cx = (a.x + b.x + c2.x + d.x) / 4;
       const cy = (a.y + b.y + c2.y + d.y) / 4;
-      const k = 0.86;
+      const k = 0.9;
       const at = (q: { x: number; y: number }) => [cx + (q.x - cx) * k, cy + (q.y - cy) * k] as const;
       const colour = STONES[Math.floor(hash(i + 7, j + 3) * STONES.length)]!;
       const split = hash(i, j + 11) > 0.55;
@@ -352,29 +129,10 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
       const box = { x: Math.min(a.x, d.x), y: Math.min(a.y, b.y), w: step * 1.4, h: step * 1.4 };
       if (split) {
         // Two triangular stones instead of one, for the broken look.
-        p.shape(box, { v: [shade(colour, 0.06), colour] }, (c) => pen(c, [at(a), at(b), at(d)]));
-        p.shape(box, { v: [shade(colour, -0.04), shade(colour, -0.1)] }, (c) => pen(c, [at(b), at(c2), at(d)]));
-      } else
-        p.shape(box, { v: [shade(colour, 0.06), colour, shade(colour, -0.08)] }, (c) =>
-          pen(c, [at(a), at(b), at(c2), at(d)]),
-        );
+        p.shape(box, shade(colour, 0.02), (c) => pen(c, [at(a), at(b), at(d)]));
+        p.shape(box, shade(colour, -0.02), (c) => pen(c, [at(b), at(c2), at(d)]));
+      } else p.shape(box, colour, (c) => pen(c, [at(a), at(b), at(c2), at(d)]));
     }
-}
-
-/** A round glass patio table with a little potted plant, four red chairs round it. */
-export function terraceSet(p: Paint, x: number, y: number) {
-  const chair = (dx: number, dy: number, facing: "up" | "down" | "left" | "right") => {
-    p.contact(x + dx, y + dy + 17, 15, 5, 0.3);
-    stamp(p, `terrace-chair-${facing}`, x + dx - 20, y + dy - 26, 40, 50, (q, ox, oy) =>
-      shellChair(q, ox + 20, oy + 26, facing, "body", PATIO_CHAIR),
-    );
-  };
-  // Back to front, so the table hides what stands behind it and the near chair hides the table.
-  chair(0, -28, "down");
-  chair(-34, 2, "right");
-  chair(34, 2, "left");
-  glassTable(p, x, y);
-  chair(0, 32, "up");
 }
 
 /** A walkway of reddish timber deck boards laid across its length, with edge boards. */
@@ -391,13 +149,30 @@ export function deckWalk(p: Paint, x: number, y: number, w: number, h: number) {
 
 /** The orange fire-hose cabinet on a white column, as on the terrace walkway. */
 export function hoseCabinet(p: Paint, x: number, y: number) {
+  const white = "#eceae4";
+  const red = "#dd4f33";
+  p.shadow(x, y, 40, 98, 16);
   p.contact(x + 20, y + 98, 22, 6, 0.3);
-  p.box(x, y, 40, 98, { h: ["#d9d6cf", "#ffffff", "#e6e3dc"] }, 6, 3);
-  p.box(x + 6, y + 18, 28, 40, { v: ["#f2643a", "#e0502a", "#b83e20"] }, 3, 2);
-  p.box(x + 9, y + 21, 22, 22, "rgba(255,255,255,0.18)", 2);
-  p.ellipse(x + 20, y + 32, 7, 7, "#8e2418");
-  p.ellipse(x + 20, y + 32, 3, 3, "#f2643a");
-  p.box(x + 10, y + 48, 20, 6, "#f4f1ea", 1);
+  p.box(x - 1, y + 91, 42, 7, celShade(white, 0.4), 1.4);
+  p.box(x, y + 6, 40, 87, celShade(white, 0.24), 1.6);
+  p.box(x, y + 6, 36, 87, white, 1.6);
+  slab(p, x - 2, y, 44, 7, 3, shade(white, 0.03), 2);
+  p.box(x + 5, y + 20, 27, 42, celShade(red, 0.32), 1.8);
+  p.box(x + 5, y + 20, 25.6, 40.4, red, 1.8);
+  // The reel behind its glass, a pull, the words.
+  p.box(x + 8, y + 23, 20, 20, "#6b1f1a", 1.2);
+  p.ellipse(x + 18, y + 33, 8, 8, "#f1ece0");
+  p.stroke("#c9bfa8", 0.9, (c) => {
+    for (const r of [6.4, 4.6]) {
+      c.moveTo(x + 18 + r, y + 33);
+      c.arc(x + 18, y + 33, r, 0, Math.PI * 2);
+    }
+  });
+  p.ellipse(x + 18, y + 33, 2.6, 2.6, red);
+  glint(p, x + 8, y + 23, 20, 20, 0.2);
+  p.box(x + 7.6, y + 47, 21, 7, "#fbf8ef", 0.8);
+  p.text?.("FIRE HOSE", x + 18, y + 50.8, 3.8, "#8f2326", { width: 19 });
+  p.box(x + 14, y + 56, 8, 2, CHROME, 1);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -412,24 +187,3 @@ export const deskRun = (p: Paint, x0: number, x1: number, y: number) => benchRun
 
 /** A small round blue office bin with paper in it. */
 export const blueBin = (p: Paint, x: number, y: number) => bin(p, x, y + 12, 15, 18, "#3a9bd0", false);
-
-/** The red and grey patterned carpet by the stairs: flat grey pile with a sparse grid of red dashes. */
-export function patternCarpet(p: Paint, x: number, y: number, w: number, h: number) {
-  p.box(x, y, w, h, { v: ["#8f9196", "#84868b"] }, 3);
-  if (!p.rich) return;
-  // The cel look keeps the pattern bold and sparse: chunky dark bars and red ticks on a grid.
-  p.stroke("rgba(60,62,70,0.32)", 4, (c) => {
-    for (let gy = y + 12, j = 0; gy < y + h - 8; gy += 22, j++)
-      for (let gx = x + 10 + (j % 2) * 14; gx < x + w - 22; gx += 28) {
-        c.moveTo(gx, gy);
-        c.lineTo(gx + 12, gy);
-      }
-  });
-  p.stroke("rgba(210,58,58,0.85)", 2, (c) => {
-    for (let gy = y + 23, j = 0; gy < y + h - 8; gy += 44, j++)
-      for (let gx = x + 24 + (j % 2) * 28; gx < x + w - 14; gx += 56) {
-        c.moveTo(gx, gy);
-        c.lineTo(gx + 8, gy);
-      }
-  });
-}

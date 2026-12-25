@@ -210,6 +210,13 @@ export const ringkasNotifikasi = (n: TNotifikasiRingkas, t: TTerjemah): TRingkas
   const kode = tugas?.identifier && tugas?.sequence_id ? `${tugas.identifier}-${tugas.sequence_id} ` : "";
   const judul = tugas?.name ? `${kode}${tugas.name}` : n.title || t("notification_ui.new_notification");
 
+  // Pengingat Plaza (inbox_plaza.py): tanpa work item dan tanpa pemicu.
+  if (n.data?.issue_activity?.field === "plaza") {
+    return {
+      judul: "Paradise Plaza",
+      isi: t("notif_prefs_ui.inbox_plaza_packs", { count: Number(n.data.issue_activity.new_value ?? 1) }),
+    };
+  }
   // Pengingat tenggat tidak punya pemicu: "Seseorang terlambat 3 hari" itu salah.
   if (n.data?.issue_activity?.field === "deadline") {
     return { judul: potong(judul, 90), isi: potong(kalimat(n, t), BATAS_ISI) };

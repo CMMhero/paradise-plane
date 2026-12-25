@@ -58,6 +58,16 @@ const items: ShowcaseItem[] = [
     finish: null,
     detail: "Season 3, 1st place",
   },
+  {
+    kind: "border",
+    ref: "halo",
+    label: "Halo ring",
+    emoji: "",
+    tone: "epic",
+    art: "halo",
+    finish: null,
+    detail: "Avatar border, Epic",
+  },
 ];
 
 async function render(seed?: (client: import("@tanstack/react-query").QueryClient) => void) {
@@ -91,9 +101,15 @@ test("closed until someone is inspected", async () => {
   await view.unmount();
 });
 
-test("shows the real card and the trophy plate with their labels", async () => {
+test("shows their things in the Collection's tiles, and a tile opens to look at only", async () => {
   const view = await render((client) => {
-    const data = { sub: "p1", name: "Sari", items };
+    const data = {
+      sub: "p1",
+      name: "Sari",
+      items,
+      picture: "https://space.test/sari.png",
+      got: { "border:halo": { how: "Reached level 12", at: "2026-11-03T03:00:00.000Z" } },
+    };
     served.set("/lobby/showcase/p1", data);
     client.setQueryData(["lobby", "showcase", "of", "p1"], data);
   });
@@ -101,10 +117,20 @@ test("shows the real card and the trophy plate with their labels", async () => {
   const dialog = document.querySelector<HTMLElement>("[data-lobby-showcase]")!;
   expect(dialog.getAttribute("role")).toBe("dialog");
   expect(dialog.textContent).toContain("Sari's showcase");
-  expect(dialog.querySelector(".tcg-card")).not.toBeNull();
-  expect(dialog.textContent).toContain("Season champion");
-  expect(dialog.textContent).toContain("Season 3, 1st place");
-  expect(dialog.querySelector('[data-showcase-item="trophy"] svg')!.getAttribute("aria-label")).toBe("gold cup");
+  const tiles = [...dialog.querySelectorAll<HTMLElement>("[data-testid=showcase-item]")];
+  expect(tiles.map((tile) => tile.dataset.item)).toEqual([`card:${cardId}:holo`, "trophy:t:1", "border:halo"]);
+  for (const tile of tiles) expect(tile.querySelector("button.ct .ct-pic [data-preview]")).not.toBeNull();
+  expect(tiles[1]!.textContent).toContain("Season champion");
+  // Opened: what it is and how they got it, since when; nothing to buy or wear.
+  await view.act(async () => tiles[2]!.querySelector("button")!.click());
+  const detail = document.querySelector<HTMLElement>("[data-testid=collectible-detail]")!;
+  expect(detail.textContent).toContain("How they got it");
+  expect(detail.textContent).toContain("Reached level 12");
+  expect(detail.textContent).toContain("Unlocked 3 Nov 2026");
+  expect(detail.textContent).not.toMatch(/Buy|Equip|Wear in/);
+  await view.act(async () => {
+    [...detail.querySelectorAll("button")].find((b) => b.textContent?.includes("Close"))!.click();
+  });
   // Close button, then Escape.
   expect([...dialog.querySelectorAll("button")].some((b) => b.textContent?.includes("Close"))).toBe(true);
   await view.act(async () => {

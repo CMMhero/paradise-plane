@@ -1,4 +1,4 @@
-import { isAway, LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
+import { isAway, LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId, PRIVATE_LINE } from "@plaza/contracts";
 import { ChevronDown, DoorOpen, Search } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { PersonAvatar, StatusDot } from "../../components/person-avatar";
@@ -13,8 +13,9 @@ import { dedupeOnline, peopleSections } from "./presence-order";
 export const SEARCH_FROM = 8;
 
 function statusOf(person: LobbyOnline): string {
+  if (person.moment) return PRIVATE_LINE;
   if (isAway(person)) return "Away";
-  if (person.focus) return person.focus.status === "fokus" ? "Focusing 🍅" : "On a break ☕";
+  if (person.focus) return person.focus.status === "fokus" ? "Focusing" : "On a break";
   return person.seated ? "Sitting" : "Walking around";
 }
 
@@ -41,7 +42,7 @@ type Props = {
  */
 export function PresenceList({ online, you, room, division, canModerate, onGo }: Props) {
   const people = dedupeOnline(online, you, room);
-  const here = people.filter((person) => person.room === room).length;
+  const here = people.filter((person) => person.room === room && !person.moment).length;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -126,7 +127,7 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
                     key={person.sub}
                     person={person}
                     you={person.sub === you}
-                    elsewhere={person.room !== room}
+                    elsewhere={person.room !== room || person.moment === true}
                     expanded={open === person.sub}
                     tabStop={stop === person.sub}
                     actionsId={`${ids}-actions-${person.sub}`}
@@ -216,7 +217,8 @@ function PersonRow({
                 )}{" "}
               </span>
             )}
-            {where.name} · {statusOf(person)}
+            {person.moment ? "" : `${where.name} · `}
+            {statusOf(person)}
           </span>
           {person.note && <span className="block truncate text-12 text-tertiary italic">“{person.note}”</span>}
         </span>
@@ -232,7 +234,7 @@ function PersonRow({
           aria-label={`Actions for ${person.name}`}
           className="flex flex-wrap gap-1.5 px-2 pt-1 pb-2"
         >
-          {elsewhere && !you && (
+          {elsewhere && !you && !person.moment && (
             <Button variant="outline" className={ACTION_BUTTON} onClick={() => onGo(person.room)}>
               <DoorOpen aria-hidden />
               <span>Go to {where.name}</span>

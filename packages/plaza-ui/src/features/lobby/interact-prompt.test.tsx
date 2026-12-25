@@ -1,9 +1,11 @@
+import { roomById } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import { createInteractStore } from "./interact-store";
 import { resetHints } from "./interact-hints";
-import { footOf, placeFeetHint, placePrompt } from "./interact-prompt";
+import { footOf, placeFeetHint, placePrompt, seatsUnder } from "./interact-prompt";
 import type { InteractTarget } from "./interact-targets";
+import { besideSeat } from "./seat-way";
 
 const window = new Window({ url: "https://space.test/" });
 let reduce = false;
@@ -175,6 +177,36 @@ test("placePrompt keeps off your own name tag and inside the stage", () => {
   const edge = placePrompt({ anchor: { x: -50, y: 2 }, lift: 20, drop: 20, height: 44, selfTag: null, stage });
   expect(edge.x).toBeGreaterThanOrEqual(80);
   expect(edge.y).toBeGreaterThanOrEqual(8);
+});
+
+test("placePrompt leaves every other chair of a terrace table to click on, wherever you stand round it", () => {
+  const stage = { width: 1000, height: 800 };
+  const cafe = roomById("cafe");
+  const terrace = cafe.seats.filter((seat) => seat.id.startsWith("terrace-"));
+  for (const scale of [1, 1.2, 1.5, 2])
+    for (const seat of terrace) {
+      const project = (p: { x: number; y: number }) => ({
+        x: 500 + (p.x - seat.x) * scale,
+        y: 400 + (p.y - seat.y) * scale,
+      });
+      const me = project(besideSeat(cafe, seat));
+      const spot = placePrompt({
+        anchor: project(seat),
+        lift: 21.6 * scale + 8,
+        drop: 16.2 * scale + 10,
+        height: 24,
+        half: 34,
+        selfTag: { x0: me.x - 44, x1: me.x + 44, y0: me.y - 36.9 * scale - 18, y1: me.y - 31.5 * scale },
+        feetY: me.y + 20.7 * scale + 3,
+        covers: (box) => seatsUnder(box, cafe.seats, seat, { project, scale }),
+        stage,
+      });
+      for (const one of terrace) {
+        const { x, y } = project(one);
+        const under = Math.abs(x - spot.x) < 34 && y - 4 * scale > spot.y && y - 4 * scale < spot.y + 24;
+        if (one !== seat) expect(under, `${one.id} from ${seat.id} at ${scale}: ${spot.side}`).toBe(false);
+      }
+    }
 });
 
 const foot = (x: number, y: number) => footOf({ x, y }, null);

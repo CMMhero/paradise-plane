@@ -61,7 +61,51 @@ function useFocusMutation<V>(run: (variables: V) => Promise<FocusMe>) {
 }
 
 export const useStartFocus = () => useFocusMutation((issueId: string | null) => startFocus(issueId));
-export const useTimerAction = () => useFocusMutation((action: TimerAction) => timerAction(action));
+
+/**
+ * What Pause and Resume will make of the timer, shown while the server is asked, so the button answers at once. The
+ * server's own answer replaces it. Everything else ends or logs a block and waits. `now` is on the server's clock.
+ */
+export function afterAction(me: FocusMe, action: TimerAction, now: number): FocusMe {
+  const { timer } = me;
+  if (action === "pause" && timer?.status === "running" && timer.ends_at) {
+    const left = Math.max(0, Math.ceil((Date.parse(timer.ends_at) - now) / 1000));
+    return { ...me, timer: { ...timer, status: "paused", ends_at: null, remaining_s: left } };
+  }
+  if (action === "resume" && timer?.status === "paused") {
+    const ends = new Date(now + timer.remaining_s * 1000).toISOString();
+    return { ...me, timer: { ...timer, status: "running", ends_at: ends } };
+  }
+  return me;
+}
+
+export function useTimerAction() {
+  const client = useFocusQueries();
+  return useMutation(
+    {
+      mutationFn: (action: TimerAction) => timerAction(action),
+      onMutate: async (action) => {
+        await client.cancelQueries({ queryKey: FOCUS_KEY });
+        const state = client.getQueryState<FocusMe>(FOCUS_KEY);
+        const before = state?.data;
+        if (before) {
+          const skew = Date.parse(before.server_time) - state.dataUpdatedAt;
+          // The same age as before: the clock's skew is read from it.
+          client.setQueryData(FOCUS_KEY, afterAction(before, action, Date.now() + skew), {
+            updatedAt: state.dataUpdatedAt,
+          });
+        }
+        return before;
+      },
+      onSuccess: (data) => client.setQueryData(FOCUS_KEY, data),
+      onError: (error, _action, before) => {
+        if (before) client.setQueryData(FOCUS_KEY, before);
+        if (error instanceof ApiError) void client.invalidateQueries({ queryKey: FOCUS_KEY });
+      },
+    },
+    client,
+  );
+}
 export const useAnswerBlock = () =>
   useFocusMutation(({ id, answer }: { id: number; answer: "confirm" | "discard" }) => answerBlock(id, answer));
 export const useSaveFocusSettings = () => useFocusMutation(saveFocusSettings);

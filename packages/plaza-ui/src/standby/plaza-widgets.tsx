@@ -9,6 +9,7 @@ import {
   type Surface,
   type WidgetKey,
 } from "@plaza/contracts";
+import { GameIcon, type IconGame } from "../components/games/game-icon";
 import { useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -16,6 +17,7 @@ import { Link } from "react-router";
 import { Medal } from "../components/achievements/medal";
 import { Heatmap } from "../components/streak/heatmap";
 import { useCountdown, useStartFocus, useTimerAction } from "../features/focus/use-focus";
+import { useFeatures } from "../hooks/use-features";
 import { useGames } from "../hooks/use-games";
 import { useSapDaily } from "../hooks/use-sap-lab";
 import { useDailyPack } from "../lib/cards-api";
@@ -296,24 +298,52 @@ const PLAY_TEXT = { new: "Play", playing: "Continue", won: "Solved", lost: "Done
 
 const isDone = (status: PlayStatus) => status === "won" || status === "lost";
 
-/** The games do not all fit a one-row tile, so it shows the two still to play first. */
+type GameRow = { icon: IconGame; name: string; number: number; streak: string; to: string; done: boolean; go: string };
+
+/** The daily games and the Daily SAP. They do not all fit a one-row tile, so it shows the two still to play first. */
 function Games({ w, h }: Props) {
   const { href } = usePlazaLocation();
-  const games = useGames();
-  if (!games.data) return <Loading label="Daily games" error={games.error} />;
-  const all = games.data.games;
-  const done = all.filter(({ today }) => isDone(today.status)).length;
-  const shown =
-    h > 1 ? all : [...all].sort((a, b) => Number(isDone(a.today.status)) - Number(isDone(b.today.status))).slice(0, 2);
+  const { isOn } = useFeatures();
+  const [withGames, withSap] = [isOn("games"), isOn("sap-lab")];
+  const games = useGames(withGames);
+  const sap = useSapDaily(withSap);
+  if ((withGames && !games.data) || (withSap && !sap.data && !sap.error))
+    return <Loading label="Daily games" error={games.error ?? sap.error} />;
+  const all: GameRow[] = (withGames ? games.data!.games : []).map(({ today, stats }) => ({
+    icon: today.game,
+    name: GAME_NAME[today.game],
+    number: today.number,
+    streak: stats.current_streak > 0 ? `${stats.current_streak} won in a row` : "",
+    to: `/games/${today.game}`,
+    done: isDone(today.status),
+    go: PLAY_TEXT[today.status],
+  }));
+  if (withSap && sap.data) {
+    const { number, status, stats } = sap.data;
+    all.push({
+      icon: "daily-sap",
+      name: "Daily SAP",
+      number,
+      streak: stats.current_streak > 0 ? `${stats.current_streak} days in a row` : "",
+      to: "/sap-lab/daily",
+      done: status === "done",
+      go: status === "done" ? "Done" : PLAY_TEXT[status],
+    });
+  }
+  const done = all.filter((row) => row.done).length;
+  const shown = h > 1 ? all : [...all].sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 2);
   return (
     <Shell label={`Daily games · ${done}/${all.length}`} more={{ to: "/games", text: "All" }}>
       <ul className="sb-list">
-        {shown.map(({ today, stats }) => (
-          <li key={today.game}>
-            <span>{w === 1 ? GAME_NAME[today.game] : `${GAME_NAME[today.game]} #${today.number}`}</span>
-            {w > 1 && <em>{stats.current_streak > 0 ? `${stats.current_streak} won in a row` : ""}</em>}
-            <Link className="sb-btn" to={href(`/games/${today.game}`)} data-done={isDone(today.status)}>
-              {PLAY_TEXT[today.status]}
+        {shown.map((row) => (
+          <li key={row.icon}>
+            <span>
+              <GameIcon game={row.icon} className="sb-game" />
+              {w === 1 ? row.name : `${row.name} #${row.number}`}
+            </span>
+            {w > 1 && <em>{row.streak}</em>}
+            <Link className="sb-btn" to={href(row.to)} data-done={row.done}>
+              {row.go}
             </Link>
           </li>
         ))}

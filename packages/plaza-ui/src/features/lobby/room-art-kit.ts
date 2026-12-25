@@ -20,6 +20,7 @@
 import { celPair, celShade, rimOf, type CelFill } from "./cel";
 import { onCanvasReset } from "./canvas-reset";
 import { softOval } from "./light-cast";
+import { canvasFont, FALLBACK_FONT } from "./lobby-font";
 
 export type Palette = {
   floorA: string;
@@ -203,9 +204,10 @@ export type WoodColours = { a: string; b: string };
 /**
  * A wood floor over an area: the room-wide plank grid, each plank a clean flat rectangle on whole
  * device pixels with its own tone and a hard shade step low down, and thin dark joints.
- * Painting two touching areas gives the same floor as one big one.
+ * Painting two touching areas gives the same floor as one big one. `contrast` below 1 softens the
+ * joints, the steps and the difference between boards together.
  */
-export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: PlankGrid = PLANKS) {
+export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: PlankGrid = PLANKS, contrast = 1) {
   const planks = plankLayout(area, grid);
   if (!p.rich) {
     for (const plank of planks) p.rect(plank.x, plank.y, plank.w, plank.h, mix(colours.a, colours.b, plank.mixT));
@@ -213,18 +215,18 @@ export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: Plank
   }
   const s = p.scale;
   const line = Math.max(1, Math.round(0.8 * s)) / s;
-  const gap = shade(colours.b, -0.2);
+  const gap = shade(colours.b, -0.2 * contrast);
   const X = (v: number) => snap(v, s);
   for (const plank of planks) {
     const x0 = X(plank.x);
     const y0 = X(plank.y);
     const w = X(plank.x + plank.w) - x0;
     const h = X(plank.y + plank.h) - y0;
-    const base = shade(mix(colours.a, colours.b, plank.mixT), plank.tone);
+    const base = shade(mix(colours.a, colours.b, plank.mixT), plank.tone * contrast);
     p.rect(x0, y0, w, h, base);
     // The board's shade step: a hard lower band, so each board reads as a chunky slat.
     const lowY = X(plank.row * grid.rowH + grid.rowH * 0.7);
-    if (lowY > y0 && lowY < y0 + h) p.rect(x0, lowY, w, y0 + h - lowY, celShade(base, 0.12));
+    if (lowY > y0 && lowY < y0 + h) p.rect(x0, lowY, w, y0 + h - lowY, celShade(base, 0.12 * contrast));
   }
   // Joints: one dark line along the top of every row, a pale bevel under it, and the end joints.
   for (let row = Math.ceil(area.y / grid.rowH); row * grid.rowH < area.y + area.h; row++) {
@@ -284,6 +286,9 @@ export type PathPen = Pick<
   "moveTo" | "lineTo" | "quadraticCurveTo" | "bezierCurveTo" | "arc" | "ellipse" | "closePath" | "roundRect" | "rect"
 >;
 
+/** How `Paint.text` sets its words: centred and bold unless told otherwise; `width` is the most they may take. */
+export type TextLook = { weight?: number; align?: "left" | "center" | "right"; width?: number; spacing?: number };
+
 export type Paint = {
   /** A block: in the rich build a chunky rounded volume with its shade rim; `SHADOW` a hard cast shadow. */
   (x: number, y: number, w: number, h: number, fill: Fill): void;
@@ -306,10 +311,17 @@ export type Paint = {
   glow(cx: number, cy: number, r: number, colour: string, alpha: number, squash?: number): void;
   /** Paints `body` clipped to the path `draw` traces (rich build); other builds just paint it. */
   clip(draw: (path: PathPen) => void, body: () => void): void;
+  /**
+   * Words on a sign, middled on `y`: painted with the room at the display's own scale, so they are
+   * crisp and cost nothing per frame. For words that never change. Rich build only.
+   */
+  text?(value: string, x: number, y: number, px: number, colour: string, options?: TextLook): void;
   /** Rich build only: paints `draw` once into a cached sprite and copies it (see `stamp`). */
   sprite?(key: string, x: number, y: number, w: number, h: number, draw: SpriteDraw, zoom?: number): void;
   /** Notes where something with live parts was painted, for whoever draws those parts (prop-green.ts). Recording build only. */
   mark?(kind: string, x: number, y: number): void;
+  /** Told of every monitor that faces us, by the box of its picture (prop-desk.ts `flatPanel`). */
+  panel?(mark: Box & { kind: "sheet" | "code" | "map" | "chart"; seed: number }): void;
   readonly rich: boolean;
   /** Device pixels per lobby unit, for snapping edges to whole pixels. */
   readonly scale: number;
@@ -345,7 +357,7 @@ export function stamp(p: Paint, key: string, x: number, y: number, w: number, h:
 }
 
 /** Margin round a sprite for its contact shadow. */
-const SPRITE_PAD = 8;
+export const SPRITE_PAD = 8;
 const sprites = new Map<string, HTMLCanvasElement>();
 // A GPU reset wipes them blank (canvas-reset.ts): the next room paint makes them again.
 onCanvasReset(() => {
@@ -405,7 +417,7 @@ export function flatPaint(ctx: CanvasRenderingContext2D, unit: number): Paint {
 export type PaintCall = { op: string; x: number; y: number; w: number; h: number; fill: string };
 
 /** A painter that records boxes instead of drawing; `mark` hears what the painters note (see `Paint.mark`). */
-export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark"]): Paint {
+export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark"], panel?: Paint["panel"]): Paint {
   const at = (op: string) => (x: number, y: number, w: number, h: number, fill: Fill) =>
     out.push({ op, x, y, w, h, fill: solidOf(fill) });
   return Object.assign(at("p"), {
@@ -422,6 +434,7 @@ export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark
       out.push({ op: "glow", x: cx - r, y: cy - r, w: r * 2, h: r * 2, fill: colour }),
     clip: (_draw: (path: PathPen) => void, body: () => void) => body(),
     mark,
+    panel,
     rich,
     scale: 1,
     light: OVERHEAD,
@@ -600,6 +613,17 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
       ctx.stroke();
       if (dash) ctx.setLineDash([]);
     },
+    text: (value: string, x: number, y: number, px: number, colour: string, look: TextLook = {}) => {
+      ctx.save();
+      ctx.font = canvasFont(FALLBACK_FONT, px, look.weight ?? 700);
+      ctx.textAlign = look.align ?? "center";
+      ctx.textBaseline = "middle";
+      // Not in every browser's canvas; without it the words only stand a little closer.
+      if (look.spacing && "letterSpacing" in ctx) ctx.letterSpacing = `${look.spacing}px`;
+      ctx.fillStyle = colour;
+      ctx.fillText(value, x, y, look.width);
+      ctx.restore();
+    },
     contact: (cx: number, cy: number, rx: number, ry: number, alpha = 0.28) => {
       shadows?.contact(cx, cy, rx, ry, alpha);
       softOval(ctx, cx, cy, rx * 0.8, ry * 0.8, alpha * 0.85);
@@ -732,66 +756,6 @@ export function crate(p: Paint, x: number, y: number, w = 40, h = 32) {
     }
   });
   p.rect(x + 1, y + 0.5, w - 2, 0.8, "rgba(255,255,255,0.38)");
-}
-
-/** The pipe-shop parts the lobby's posters show. */
-export type PartPoster = "pipe" | "flange" | "fitting" | "valve";
-
-/** Poster size in lobby units, so a room can space them. */
-export const POSTER_SIZE = { w: 52, h: 62 } as const;
-
-/**
- * A framed wall poster of a piping part with a caption strip: a pipe, a flange, an elbow fitting
- * or a gate valve, with metal shading in the rich build.
- */
-export function partPoster(p: Paint, kind: PartPoster, x: number, y: number) {
-  const steel = "#8c97a3";
-  const light = "#d7dee5";
-  const dark = "#4e5864";
-  const metal: Fill = { v: [light, steel, dark] };
-  p.box(x, y, POSTER_SIZE.w, POSTER_SIZE.h, "#5b4636", 3, 2);
-  p.box(x + 3, y + 3, POSTER_SIZE.w - 6, POSTER_SIZE.h - 6, "#efe6d2", 2);
-  const art = { x: x + 6, y: y + 6, w: POSTER_SIZE.w - 12, h: 36 };
-  p.box(art.x, art.y, art.w, art.h, { v: ["#dcebf3", "#b9d2e0"] }, 2);
-  const cx = art.x + art.w / 2;
-  const cy = art.y + art.h / 2;
-  switch (kind) {
-    case "pipe":
-      // A length of pipe on its side, with its open end.
-      p.box(cx - 17, cy - 8, 34, 16, metal, 3);
-      p.ellipse(cx - 15, cy, 3, 7.5, dark);
-      p.ellipse(cx - 15, cy, 1.6, 5, "#2c333b");
-      p.rect(cx + 3, cy - 8, 2, 16, dark);
-      break;
-    case "flange":
-      // A round flange face on: the disc, eight bolt holes and the bore.
-      p.ellipse(cx, cy, 15, 15, metal);
-      p.ellipse(cx, cy, 5.5, 5.5, "#2c333b");
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        p.ellipse(cx + Math.cos(a) * 10.5, cy + Math.sin(a) * 10.5, 1.7, 1.7, dark);
-      }
-      break;
-    case "fitting":
-      // A 90 degree elbow: two pipes meeting at a rounded corner.
-      p.box(cx - 16, cy + 1, 20, 11, metal, 3);
-      p.box(cx + 1, cy - 16, 11, 20, metal, 3);
-      p.ellipse(cx + 3, cy + 3, 9, 9, metal);
-      p.rect(cx - 16, cy + 1, 2, 11, dark);
-      p.rect(cx + 1, cy - 16, 11, 2, dark);
-      break;
-    case "valve":
-      // A gate valve: body, bonnet, stem and handwheel.
-      p.box(cx - 16, cy + 3, 32, 11, metal, 3);
-      p.box(cx - 6, cy - 5, 12, 10, dark, 2);
-      p.rect(cx - 1, cy - 12, 2, 8, light);
-      p.box(cx - 10, cy - 15, 20, 4, "#c0392b", 2);
-      break;
-  }
-  // The caption: a title bar and two lines of small print.
-  p.box(x + 8, y + 46, 32, 4, "#2b2b2b", 2);
-  p.box(x + 8, y + 53, 36, 2, "#8a8071", 1);
-  p.box(x + 8, y + 57, 24, 2, "#8a8071", 1);
 }
 
 /** A glass glint across a screen or window: one hard-edged pale diagonal band. Rich build only. */

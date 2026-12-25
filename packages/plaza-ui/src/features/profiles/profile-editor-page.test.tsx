@@ -284,7 +284,7 @@ describe("arranging the public page", () => {
 
   test("every tile has resize handles on its right edge, bottom edge and corner, and Keep tight starts on", async () => {
     const page = await render();
-    for (const key of ["Work-day streak", "Links", "Card showcase"])
+    for (const key of ["Work-day streak", "Links", "Trophy shelf"])
       for (const name of [`Resize ${key} width`, `Resize ${key} height`, `Resize ${key}`]) {
         const handle = grip(page.container, name);
         expect(handle).toBeTruthy();

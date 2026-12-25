@@ -1,0 +1,83 @@
+/*
+ * A collectible's tile. The one that is worn is told three ways: a "Wearing" pill with a tick on the picture, the
+ * word for screen readers, and a frame. The frame is a layer over the whole tile, inside its edge: the list item
+ * paints with containment (`content-visibility`), which cuts anything drawn outside.
+ */
+.ct {
+  /* The book writes on paper in its own ink; anywhere else the theme's text and page colours. */
+  --worn: var(--ink, var(--txt-primary));
+  --worn-on: var(--page, var(--bg-surface-1));
+  position: relative;
+}
+/* The words under the name. On the book's paper the theme's own grey is too pale (it is meant for a dark page). */
+.ct-quiet {
+  color: var(--txt-secondary);
+}
+.ct-caption {
+  color: var(--caption, inherit);
+}
+.cb-grid .ct-quiet {
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.cb-grid .ct-caption {
+  color: color-mix(in srgb, var(--caption, var(--ink)) 62%, var(--ink));
+}
+.ct[data-worn]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--worn);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ct:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--worn);
+  border-radius: inherit;
+  outline: 2px solid var(--worn-on);
+  outline-offset: -4px;
+  pointer-events: none;
+}
+.ct-pic {
+  position: relative;
+  display: block;
+}
+/* A book page holds three rows: the picture gives the words their third line. */
+.cb-grid .ct-pic > [data-preview] {
+  height: 5rem;
+}
+.ct-worn {
+  position: absolute;
+  z-index: 2;
+  bottom: 5px;
+  left: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px 3px 5px;
+  border-radius: 999px;
+  background: var(--worn);
+  color: var(--worn-on);
+  /* A line of the page's colour around it, so the pill stands out on a light well and on a dark one. */
+  box-shadow: 0 0 0 1.5px var(--worn-on);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ct-worn svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3.5;
+}
+
+/* Rings, names and backdrops that move hold still in a list, and play for the tile under the pointer or in focus:
+   a page of eighteen loops kept a slow phone busy for nothing. */
+.ct:not(:hover, :focus-visible) .ct-pic *,
+.ct:not(:hover, :focus-visible) .ct-pic *::before,
+.ct:not(:hover, :focus-visible) .ct-pic *::after {
+  animation-play-state: paused !important;
+}

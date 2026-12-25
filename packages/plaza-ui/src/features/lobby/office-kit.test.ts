@@ -339,7 +339,7 @@ describe("pure logic", () => {
   test("the printer tells its news once: the page, or PC LOAD LETTER", () => {
     const job = { at: 0, jam: false, page: 2, told: false };
     expect(printerNews(job, SCAN_MS)).toBeNull();
-    expect(printerNews(job, SCAN_MS + FEED_MS + 1)).toBe(`📄 Test page: ${TEST_PAGES[2]}`);
+    expect(printerNews(job, SCAN_MS + FEED_MS + 1)).toBe(`Test page: ${TEST_PAGES[2]}`);
     expect(printerNews(job, SCAN_MS + FEED_MS + 2)).toBeNull();
     const jam = { at: 0, jam: true, page: 0, told: false };
     expect(printerNews(jam, SCAN_MS + FEED_MS * JAM_AT + 1)).toContain("PC LOAD LETTER");

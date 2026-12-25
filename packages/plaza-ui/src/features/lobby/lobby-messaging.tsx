@@ -11,6 +11,8 @@ export type LobbyMessaging = {
   onMessagePerson: ((sub: string) => void) | null;
   /** The camera on someone in this room (camera-watch.ts): `null` for anyone it cannot follow. */
   camera?: ((sub: string) => { on: boolean; toggle: (name: string) => void } | null) | null;
+  /** What you can open about yourself from your own card or row; left out where the lobby's panels are not there. */
+  yours?: { inventory: () => void; look: () => void } | null;
 };
 
 const LobbyMessagingContext = createContext<LobbyMessaging>({ onMessagePerson: null });

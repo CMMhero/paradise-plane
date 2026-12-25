@@ -1,4 +1,4 @@
-import { isBlocked, roomById, SEASON_IDS } from "@plaza/contracts";
+import { forFeet, isBlocked, roomById, SEASON_IDS } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   clearLine,
@@ -27,6 +27,10 @@ const T0 = Date.UTC(2026, 11, 16, 3, 0, 0);
 const SEGMENTS = 240;
 const k0 = Math.floor(T0 / SEGMENT_MS);
 
+/** Within reach of a seat this pet's room has a nap on: it hops on and off there. */
+const byNapSeat = (pet: (typeof ROOM_PETS)[number], p: { x: number; y: number }, reach = 60) =>
+  PET_AREAS[pet.room]!.naps.some((nap) => nap.kind === "seat" && Math.hypot(nap.x - p.x, nap.y - p.y) < reach);
+
 describe("pet table", () => {
   test("ids are unique and every pet's room has an area", () => {
     expect(new Set(ROOM_PETS.map((pet) => pet.id)).size).toBe(ROOM_PETS.length);
@@ -52,7 +56,9 @@ describe("pet table", () => {
     for (const [id, area] of Object.entries(PET_AREAS)) {
       const room = roomById(id as never);
       for (const spot of area!.naps) {
-        expect(petSpotOk(room, spot, { seats: false }), `${id} nap ${spot.x},${spot.y}`).toBe(true);
+        // A nap on a sofa is on the sofa, which is solid to walkers.
+        if (spot.kind !== "seat")
+          expect(petSpotOk(room, spot, { seats: false }), `${id} nap ${spot.x},${spot.y}`).toBe(true);
         if (spot.kind === "seat") {
           const seat = room.seats.find((candidate) => candidate.id === spot.seat);
           expect(seat, `${id} seat ${spot.seat}`).toBeDefined();
@@ -136,7 +142,8 @@ describe("the schedule", () => {
       for (let t = T0; t < T0 + SEGMENTS * SEGMENT_MS; t += 120) {
         const s = petStateAt(pet, t, out);
         const p = { x: s.x, y: s.y };
-        if (!petMayStand(room, p) || isBlocked(room, p) || !petClearOfBlocks(room, p))
+        if (byNapSeat(pet, p)) continue;
+        if (!petMayStand(room, p) || isBlocked(forFeet(room), p) || !petClearOfBlocks(room, p))
           bad.push(`${pet.id} at ${t}: ${p.x},${p.y}`);
       }
     }
@@ -150,8 +157,11 @@ describe("the schedule", () => {
         const plan = planSegment(pet, k);
         expect(plan.routed, `${pet.id} k=${k}`).toBe(true);
         for (const leg of plan.legs)
-          for (let i = 1; i < leg.points.length; i++)
-            expect(clearLine(room, leg.points[i - 1]!, leg.points[i]!), `${pet.id} k=${k}`).toBe(true);
+          for (let i = 1; i < leg.points.length; i++) {
+            const [a, b] = [leg.points[i - 1]!, leg.points[i]!];
+            if (byNapSeat(pet, a, 1) || byNapSeat(pet, b, 1)) continue;
+            expect(clearLine(room, a, b), `${pet.id} k=${k}`).toBe(true);
+          }
       }
     }
   });
@@ -226,7 +236,10 @@ describe("routing", () => {
 });
 
 test("the reduced-motion spot is somewhere a pet may stand", () => {
-  for (const pet of ROOM_PETS) expect(petMayStand(roomById(pet.room), restingSpot(pet).at), pet.id).toBe(true);
+  for (const pet of ROOM_PETS) {
+    const { at } = restingSpot(pet);
+    expect(byNapSeat(pet, at, 1) || petMayStand(roomById(pet.room), at), pet.id).toBe(true);
+  }
 });
 
 describe("smooth walking", () => {

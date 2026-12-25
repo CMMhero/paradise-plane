@@ -1,3 +1,4 @@
+export { AppBackdrop, appBackground } from "./app-backdrop";
 export { AvatarBorder } from "./avatar-border";
 export { StyledName } from "./styled-name";
 export { ChatBubble, chatBubbleProps, type ChatBubbleLook, type ChatBubbleOptions } from "./chat-bubble";

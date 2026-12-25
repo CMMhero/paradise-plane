@@ -41,11 +41,11 @@ const WARDROBE: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   // planter, the mirror on the top wall between the mailbox and the warehouse door.
   hallway: [
     item("shoerack", "Shoe rack", [1390, 662, 206, 70], { x: 1478, y: 632 }),
-    item("mirror", "Mirror", [244, 14, 48, 84], { x: 268, y: 168 }),
+    item("mirror", "Mirror", [232, 14, 48, 84], { x: 232, y: 168 }),
   ],
   rest: [
-    // Left of the garden door.
-    item("shoerack-small", "Shoe rack", [372, 684, 112, 50], { x: 428, y: 650 }),
+    // Between the doors to the cafe and the garden.
+    item("shoerack-small", "Shoe rack", [560, 684, 112, 50], { x: 616, y: 650 }),
     item("mirror", "Mirror", [696, 14, 48, 84], { x: 720, y: 168 }),
   ],
   // Just inside the gate from the rest area.

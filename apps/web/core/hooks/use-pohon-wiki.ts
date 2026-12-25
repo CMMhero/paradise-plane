@@ -36,23 +36,32 @@ export const usePohonWiki = (workspaceSlug?: string) => {
 };
 
 /**
+ * Pohon folder Wiki untuk menu (tab header, sidebar project, daftar "Go to" lobby): tidak
+ * menyegarkan sendiri saat fokus atau saat menu dipasang ulang. Halaman Wiki dan tab Materials
+ * yang memakai `usePohonWiki` tetap menyegarkannya.
+ */
+export const usePohonWikiMenu = (workspaceSlug: string | undefined, aktif: boolean): TWikiFolder[] | undefined =>
+  useSWR(
+    aktif && workspaceSlug ? kunciPohonWiki(workspaceSlug) : null,
+    workspaceSlug ? () => layanan.fetchTree(workspaceSlug) : null,
+    { revalidateOnFocus: false, revalidateIfStale: false, revalidateOnMount: undefined }
+  ).data?.folders;
+
+/** Folder Wiki departemen milik satu project, kalau ada. */
+export const folderWikiProject = (
+  folders: readonly TWikiFolder[] | undefined,
+  projectId: string
+): TWikiFolder | undefined => folders?.find((f) => f.project_id === projectId && !!f.departemen_id);
+
+/**
  * Folder Wiki departemen milik project ini, atau undefined (project tanpa
  * departemen, modul Wiki mati, atau pohon belum datang).
- *
- * Untuk menu (tab header dan sidebar project): tidak menyegarkan sendiri saat
- * fokus atau saat menu dipasang ulang. Halaman Wiki dan tab Materials yang
- * memakai `usePohonWiki` tetap menyegarkannya.
  */
 export const useFolderWikiProject = (
   workspaceSlug: string | undefined,
   projectId: string | undefined,
   aktif: boolean
 ): TWikiFolder | undefined => {
-  const { data } = useSWR(
-    aktif && workspaceSlug ? kunciPohonWiki(workspaceSlug) : null,
-    workspaceSlug ? () => layanan.fetchTree(workspaceSlug) : null,
-    { revalidateOnFocus: false, revalidateIfStale: false, revalidateOnMount: undefined }
-  );
-  if (!projectId) return undefined;
-  return data?.folders.find((f) => f.project_id === projectId && !!f.departemen_id);
+  const folders = usePohonWikiMenu(workspaceSlug, aktif);
+  return projectId ? folderWikiProject(folders, projectId) : undefined;
 };

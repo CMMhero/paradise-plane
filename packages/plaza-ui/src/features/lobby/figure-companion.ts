@@ -2,6 +2,7 @@ import { AVATAR_RADIUS, type LobbyAura } from "@plaza/contracts";
 import { celOval } from "./cel";
 import { alpha, celShade } from "./figure-kit";
 import { clamp01, hash1 } from "./procedural";
+import { MORE_AURA_BACK, MORE_AURA_FRONT } from "./figure-companion-more";
 import { PACK_AURA_BACK, PACK_AURA_FRONT } from "./figure-companion-packs";
 
 /**
@@ -50,7 +51,10 @@ export function volume(ctx: Ctx, x: number, y: number, rx: number, ry: number, b
 // ---------------------------------------------------------------------------------------------
 // Auras
 
-export type AuraCtx = { ctx: Ctx; colour: string; t: number; seed: number };
+/** What the person is doing, for the auras that answer it: 0 to 1, already eased. */
+export type AuraActs = { walk: number; talk: number; /** -1 left, 1 right, 0 toward or away from us. */ dir: number };
+export type AuraCtx = { ctx: Ctx; colour: string; t: number; seed: number } & AuraActs;
+const IDLE: AuraActs = { walk: 0, talk: 0, dir: 0 };
 
 export function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.beginPath();
@@ -147,8 +151,9 @@ export function drawAuraBack(
   colour: string,
   t: number,
   seed: number,
+  acts: AuraActs = IDLE,
 ): void {
-  const a: AuraCtx = { ctx, colour: colourOf(colour), t, seed };
+  const a: AuraCtx = { ctx, colour: colourOf(colour), t, seed, ...acts };
   ctx.save();
   AURA_BACK[aura](a);
   ctx.restore();
@@ -161,11 +166,12 @@ export function drawAuraFront(
   colour: string,
   t: number,
   seed: number,
+  acts: AuraActs = IDLE,
 ): void {
   const draw = AURA_FRONT[aura];
   if (!draw) return;
   ctx.save();
-  draw({ ctx, colour: colourOf(colour), t, seed });
+  draw({ ctx, colour: colourOf(colour), t, seed, ...acts });
   ctx.restore();
 }
 
@@ -219,6 +225,7 @@ function planetAt({ ctx, t }: AuraCtx, i: number, front: boolean) {
 
 const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
   ...PACK_AURA_BACK,
+  ...MORE_AURA_BACK,
   glow({ ctx, colour, t }) {
     const pulse = Math.sin(t / 900);
     halo(ctx, colour, pulse);
@@ -366,6 +373,7 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
 
 const AURA_FRONT: Partial<Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void>> = {
   ...PACK_AURA_FRONT,
+  ...MORE_AURA_FRONT,
   sparkle(a) {
     for (let i = 0; i < 5; i++) sparkleAt(a, i, true);
   },

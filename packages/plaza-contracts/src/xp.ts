@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FlangeClass } from "./public.ts";
+import { EffortState } from "./effort.ts";
 import { IssueEstimate, IssuePriority } from "./space-api.ts";
 
 /** Work item weights, XS to XL. */
@@ -214,17 +215,26 @@ export const LEVEL_XP_FACTOR = 2;
 export const LEVEL_XP_POWER = 2.5;
 export const MAX_LEVEL = 99;
 
-/** Lifetime XP needed to reach `level` (1 needs nothing). */
-export const xpForLevel = (level: number): number =>
-  Math.round(LEVEL_XP_FACTOR * (Math.min(Math.max(Math.floor(level), 1), MAX_LEVEL) ** LEVEL_XP_POWER - 1));
+/**
+ * The easier start (2.48): up to level 5 a level costs half of the curve, then 5% more of it with each level, and from
+ * `EASY_START_LEVEL` on the whole. Every cost went down or stayed, so nobody's level can drop from it.
+ */
+export const EASY_START_LEVEL = 15;
+const startShare = (level: number) => Math.min(1, Math.max(0.5, 0.5 + (level - 5) * 0.05));
+
+/** Lifetime XP needed to reach `level` (1 needs nothing). `balanced` false is the curve before 2.48. */
+export const xpForLevel = (level: number, balanced = true): number => {
+  const n = Math.min(Math.max(Math.floor(level), 1), MAX_LEVEL);
+  return Math.round(Math.round(LEVEL_XP_FACTOR * (n ** LEVEL_XP_POWER - 1)) * (balanced ? startShare(n) : 1));
+};
 
 /** The level lifetime `xp` reaches, 1 to `MAX_LEVEL`. */
-export function levelForXp(xp: number): number {
+export function levelForXp(xp: number, balanced = true): number {
   if (!Number.isFinite(xp) || xp <= 0) return 1;
   let level = Math.min(Math.max(Math.floor((xp / LEVEL_XP_FACTOR + 1) ** (1 / LEVEL_XP_POWER)), 1), MAX_LEVEL);
   // Guard the float root and the rounding at exact boundaries.
-  while (level < MAX_LEVEL && xpForLevel(level + 1) <= xp) level += 1;
-  while (level > 1 && xpForLevel(level) > xp) level -= 1;
+  while (level < MAX_LEVEL && xpForLevel(level + 1, balanced) <= xp) level += 1;
+  while (level > 1 && xpForLevel(level, balanced) > xp) level -= 1;
   return level;
 }
 
@@ -245,17 +255,25 @@ export function weekStartOf(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** What `xp` from daily games adds to the level: half of it since the 2.48 rules (user decision 2026-12-24). The games pay in full. */
+export const gameLevelXp = (xp: number, balanced = true): number =>
+  balanced ? Math.floor(Math.max(0, xp) / 2) : Math.max(0, xp);
+
 /** A person's level XP, where it came from, and where it puts them. */
 export const LevelXp = z.object({
   /** The calendar year (Asia/Jakarta) these figures cover. */
   year: z.int(),
-  /** `work + achievements + games + packs` of `year`; decides the level. */
+  /** `work + achievements + games + packs + weekly` of `year`; decides the level. */
   total: z.int().nonnegative(),
   work: z.int().nonnegative(),
   achievements: z.int().nonnegative(),
   games: z.int().nonnegative(),
+  /** What the games paid, when half of it counts (2.48). Absent when it counts in full. */
+  games_paid: z.int().nonnegative().optional(),
   /** Found in packs (2.47); 0 from an older server. */
   packs: z.int().nonnegative().default(0),
+  /** The first items of each week, and what keeps a level where it was when the rules changed (2.48). */
+  weekly: z.int().nonnegative().default(0),
   level: z.int().min(1).max(MAX_LEVEL),
   /** Level XP the current level started at. */
   level_at: z.int().nonnegative(),
@@ -274,19 +292,38 @@ export function levelXpFrom(parts: {
   achievements: number;
   games: number;
   packs?: number;
+  weekly?: number;
   year?: number;
+  /** The 2.48 rules: the easier start and games counted half. */
+  balanced?: boolean;
 }): LevelXp {
   const year = parts.year ?? Number(jakartaYear.format(new Date()));
   const work = Math.max(0, Math.round(parts.work));
   const achievements = Math.max(0, Math.round(parts.achievements));
-  const games = Math.max(0, Math.round(parts.games));
+  const paid = Math.max(0, Math.round(parts.games));
+  const balanced = parts.balanced ?? true;
+  const games = gameLevelXp(paid, balanced);
   const packs = Math.max(0, Math.round(parts.packs ?? 0));
-  const total = work + achievements + games + packs;
-  const level = levelForXp(total);
-  const levelAt = xpForLevel(level);
-  const nextAt = level >= MAX_LEVEL ? null : xpForLevel(level + 1);
+  const weekly = Math.max(0, Math.round(parts.weekly ?? 0));
+  const total = work + achievements + games + packs + weekly;
+  const level = levelForXp(total, balanced);
+  const levelAt = xpForLevel(level, balanced);
+  const nextAt = level >= MAX_LEVEL ? null : xpForLevel(level + 1, balanced);
   const progress = nextAt === null ? 1 : Math.min(1, Math.max(0, (total - levelAt) / (nextAt - levelAt)));
-  return { year, total, work, achievements, games, packs, level, level_at: levelAt, next_at: nextAt, progress };
+  return {
+    year,
+    total,
+    work,
+    achievements,
+    games,
+    ...(balanced ? { games_paid: paid } : {}),
+    packs,
+    weekly,
+    level,
+    level_at: levelAt,
+    next_at: nextAt,
+    progress,
+  };
 }
 
 /** A finished item whose XP waits, and for what. */
@@ -338,6 +375,8 @@ export const XpMe = z.object({
     .optional(),
   /** XP found in packs, newest first. Absent from servers before 2.47. */
   packs: z.array(PackXp).optional(),
+  /** The rewards for steady work (2.48). Absent until the rules are switched on. */
+  effort: EffortState.optional(),
 });
 export type XpMe = z.infer<typeof XpMe>;
 

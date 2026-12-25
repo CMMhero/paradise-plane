@@ -1,5 +1,5 @@
 import type { CardDef, Finish, InventoryItemDef } from "@plaza/contracts";
-import { cardFaces, CARD_RATIO, drawCardSheen, sheenOf, type Side } from "./held-card-art";
+import { cardFaces, CARD_RATIO, FACE_W, drawCardSheen, sheenOf, type Side } from "./held-card-art";
 import { hump, mix, ramp, type Ctx, type Rig, toy } from "./item-rig";
 import { easeOutBack } from "./procedural";
 
@@ -99,7 +99,9 @@ export const cardToy = toy<HeldCardState>({
     ctx.rotate(rig.swing.x * (1 - k) * 1.2 + idle * rig.dir + turn);
     ctx.translate(0, -h * 0.5);
     if (squeeze !== 1) ctx.scale(squeeze, 1);
-    const face = cardFaces.face(card, s.finish, side);
+    const m = ctx.getTransform?.();
+    const times = Math.min(4, Math.max(1, Math.ceil((w * (m ? Math.hypot(m.c, m.d) : 1)) / FACE_W)));
+    const face = cardFaces.face(card, s.finish, side, Date.now(), times);
     if (face) ctx.drawImage(face, -w / 2, -h / 2, w, h);
     else plain(ctx, w, h);
     if (side === "front") {

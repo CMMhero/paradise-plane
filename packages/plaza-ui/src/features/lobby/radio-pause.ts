@@ -25,7 +25,7 @@ export const deskRadioVerb = (state: DeskRadio): string =>
   state === "off" ? "Turn the radio on" : state === "on" ? "Pause the radio" : "Resume the radio";
 
 export const deskRadioLine = (state: DeskRadio): string =>
-  state === "on" ? "📻 Soft music plays (only for you)." : state === "paused" ? "📻 ⏸ Paused." : "📻 Off.";
+  state === "on" ? "Soft music plays (only for you)." : state === "paused" ? "Paused." : "Off.";
 
 const memory = new Map<string, string>();
 const sessionKey = (key: string) => `plaza.lobby.session.${playFrame()?.you ?? "anon"}.${key}`;

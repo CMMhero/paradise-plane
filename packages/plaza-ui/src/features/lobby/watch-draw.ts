@@ -1,6 +1,7 @@
 import { watchPosition, youtubeThumbnail, type RoomObject } from "@plaza/contracts";
 import { drawingClean } from "./clean-draw";
 import { canvasFont } from "./lobby-font";
+import { drawIdleScreen } from "./screen-idle";
 import { createPhotoCache, type PhotoCache } from "./photo-cache";
 import { chance, playFrame, readPlay } from "./world-play";
 import { watchOf } from "./watch-store";
@@ -32,14 +33,14 @@ export function tvClock(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-/** The strip's words: "▶ Title · 1:05 · 📺 2". */
+/** The strip's words: "▶ Title · 1:05 · 2 watching". */
 export function tvMarquee(
   state: { playing: boolean; current: { title: string | null } | null; watchers: readonly string[] },
   position: number,
 ): string {
   const title = state.current?.title ?? "YouTube";
   const mark = state.playing ? "▶" : "❚❚";
-  return `${mark} ${title} · ${tvClock(position)} · 📺 ${state.watchers.length}`;
+  return `${mark} ${title} · ${tvClock(position)} · ${state.watchers.length} watching`;
 }
 
 /** Draws the video layer on TV `o`. False when nothing is on (the caller draws the TV as usual). */
@@ -100,9 +101,11 @@ const text = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number
   ctx.fillText(value, x, y);
 };
 
+const idleGlass = { x: 0, y: 0, w: 0, h: 0 };
+
 /**
  * A TV (`kind: "tv"`, watch together): the room's video when one is on (watch-draw.ts), else the
- * pretend channel this person picked with the remote (world-props.ts), else a dark screen.
+ * pretend channel this person picked with the remote (world-props.ts), else the bouncing mark.
  * Registered with the Watch panel in world-handlers-panels.ts.
  */
 export function drawTv(ctx: CanvasRenderingContext2D, o: RoomObject, now: number): void {
@@ -113,10 +116,12 @@ export function drawTv(ctx: CanvasRenderingContext2D, o: RoomObject, now: number
   const sw = o.w - 10;
   const sh = o.h - 10;
   if (!on) {
-    ctx.fillStyle = "#0e1014";
-    ctx.fillRect(sx, sy, sw, sh);
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    ctx.fillRect(sx + 6, sy + 4, sw * 0.3, 3);
+    // Nothing on: our mark bounces over the dark glass (screen-idle.ts).
+    idleGlass.x = sx;
+    idleGlass.y = sy;
+    idleGlass.w = sw;
+    idleGlass.h = sh;
+    drawIdleScreen(ctx, idleGlass, now, playFrame()?.reducedMotion ?? false);
     return;
   }
   const t = playFrame()?.reducedMotion ? 0 : now;

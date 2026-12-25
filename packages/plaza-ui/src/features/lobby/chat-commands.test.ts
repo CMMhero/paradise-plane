@@ -179,7 +179,7 @@ describe("the palette (v2.41.4)", () => {
     });
   });
 
-  test("rooms show head counts; a locked one is greyed with its reason and cannot run", () => {
+  test("rooms show head counts; a locked one is grayed with its reason and cannot run", () => {
     const ctx = {
       ...admin,
       rooms: [

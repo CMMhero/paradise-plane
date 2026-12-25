@@ -46,7 +46,7 @@ export const LOBBY_THEMES: Readonly<Record<LobbyThemeId, LobbyThemeInfo>> = {
   rainy: {
     id: "rainy",
     name: "Rainy day",
-    blurb: "Grey afternoon, rain on the glass and in the garden.",
+    blurb: "Gray afternoon, rain on the glass and in the garden.",
     swatch: ["#8d97a6", "#5b6b7d", "#cfd8e3"],
     background: "rain",
   },

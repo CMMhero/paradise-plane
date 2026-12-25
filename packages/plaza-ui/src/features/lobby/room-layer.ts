@@ -2,9 +2,19 @@ import type { LobbyRoomDef, LobbyThemeId, SeasonId } from "@plaza/contracts";
 import { canvasEpoch, canvasUsable, releaseCanvas, watchCanvas } from "./canvas-reset";
 import { reportOnce } from "./draw-guard";
 import { paintThemeLayer } from "./lobby-theme";
-import { canvasSize, paintRoom, roomHasSky } from "./room-art";
+import {
+  canvasSize,
+  paintRoom,
+  recordRoom,
+  roomHasDay,
+  type PaintOptions,
+  type PartBox,
+  type RoomRecord,
+} from "./room-art";
+import { RoomDetail, type DetailFrame, type DetailView } from "./room-detail";
 import { OUTDOOR } from "./room-art-world";
 import { paintSeasonDecor } from "./season-decor";
+import { sharpClear } from "./sharp-scale";
 import { skyAt, skyBucket, type Weather } from "./sky";
 
 /**
@@ -19,7 +29,9 @@ import { skyAt, skyBucket, type Weather } from "./sky";
  *   layer of its own, light-frame.ts); windowless rooms keep steady light and never repaint, or
  * - the viewer picked another Plaza theme (lobby-theme.ts), whose grade is baked in here.
  *
- * A layer never grows past `LAYER_CAPS`: at a bigger zoom it is painted at the cap and scaled up.
+ * A layer never grows past `LAYER_CAPS`. At a bigger zoom the part on screen is painted again, sharp,
+ * in tiles over it (room-detail.ts); the layer is then only what shows until a tile is there, so it is
+ * kept at the smaller `COARSE_CAPS` and the two together stay near what the layer alone may hold.
  *
  * It heals itself rather than draw nothing: a layer the GPU wiped (`canvasEpoch` moved on) or whose
  * canvas lost its context is painted again; a paint that threw or came back unusable (no context,
@@ -29,6 +41,7 @@ import { skyAt, skyBucket, type Weather } from "./sky";
  */
 
 export const LAYER_CAPS = { maxSide: 4096, maxPixels: 8_000_000 } as const;
+export const COARSE_CAPS = { maxSide: 4096, maxPixels: 3_000_000 } as const;
 export type LayerCaps = { maxSide: number; maxPixels: number };
 /** How long the zoom must hold still before the layer is repainted at it. */
 export const SETTLE_MS = 220;
@@ -46,7 +59,11 @@ export function layerScale(size: { width: number; height: number }, k: number, c
 export type LayerFrame = { image: CanvasImageSource | null; scale: number };
 
 /** What drawScene draws the room from (lobby-draw.ts). */
-export type RoomArt = { frame(k: number, now: number): LayerFrame };
+export type RoomArt = {
+  frame(k: number, now: number): LayerFrame;
+  /** Sharp tiles over the layer `frame` just gave, for the view in the room's device pixels. */
+  detail?(view: DetailView, now: number): DetailFrame;
+};
 
 export type LayerOptions = {
   season?: SeasonId | null;
@@ -57,7 +74,39 @@ export type LayerOptions = {
   /** The painter, replaceable in tests. Defaults to the room (and season decor) at `scale`. */
   paint?: (scale: number, at: number, weather: Weather | undefined) => CanvasImageSource;
   caps?: LayerCaps;
+  /** Paint every tile in view at once, for a picture that is saved. */
+  eager?: boolean;
 };
+
+type StillLook = { season?: SeasonId | null; theme: LobbyThemeId };
+
+/** The room's still picture at `scale`, with its season and theme. */
+export function paintStill(
+  room: LobbyRoomDef,
+  { scale, at, weather, season, theme }: PaintOptions & StillLook & { scale: number },
+): HTMLCanvasElement {
+  const base = paintRoom(room, { scale, at, weather });
+  let out = base;
+  if (season) {
+    out = paintSeasonDecor(room, season, base);
+    if (out !== base) releaseCanvas(base);
+  }
+  if (theme !== "classic") paintThemeLayer(out, room, theme, scale);
+  return out;
+}
+
+/** One part of that same picture, from the room written down for `scale`. */
+export function paintStillPart(
+  room: LobbyRoomDef,
+  record: RoomRecord,
+  part: PartBox,
+  { scale, season, theme }: StillLook & { scale: number },
+): HTMLCanvasElement {
+  const out = record.paint(part);
+  if (season) paintSeasonDecor(room, season, out, { x: part.x, y: part.y, scale });
+  if (theme !== "classic") paintThemeLayer(out, room, theme, scale, part.x, part.y);
+  return out;
+}
 
 /** The wait before trying a failed paint again: doubling from a quarter second, at most eight. */
 export const retryDelay = (failures: number): number => Math.min(8_000, 250 * 2 ** Math.max(0, failures - 1));
@@ -83,14 +132,31 @@ export class RoomLayer implements RoomArt {
   private readonly room: LobbyRoomDef;
   private readonly options: LayerOptions;
 
+  private readonly tiles: RoomDetail | null;
+
   constructor(room: LobbyRoomDef, options: LayerOptions = {}) {
     this.room = room;
     this.options = options;
+    this.tiles = options.paint
+      ? null
+      : new RoomDetail(
+          room,
+          {
+            record: (scale, at, weather) => recordRoom(room, { scale, at, weather }),
+            part: (record, scale, part) =>
+              paintStillPart(room, record, part, {
+                scale,
+                season: options.season,
+                theme: options.theme?.() ?? "classic",
+              }),
+          },
+          { settleMs: SETTLE_MS, eager: options.eager },
+        );
   }
 
   private lightKey(now: number, weather: Weather | undefined): string {
     // Indoors the still light is the lamps', on or off with the dusk: the sun has its own layer (light-frame.ts).
-    const light = !roomHasSky(this.room)
+    const light = !roomHasDay(this.room)
       ? "steady"
       : OUTDOOR.has(this.room.id)
         ? skyBucket(now, weather)
@@ -106,16 +172,8 @@ export class RoomLayer implements RoomArt {
 
   private paint(scale: number, now: number, weather: Weather | undefined): CanvasImageSource {
     if (this.options.paint) return this.options.paint(scale, now, weather);
-    const base = paintRoom(this.room, { scale, at: now, weather });
-    const season = this.options.season;
-    let out = base;
-    if (season) {
-      out = paintSeasonDecor(this.room, season, base);
-      if (out !== base) releaseCanvas(base);
-    }
-    const theme = this.options.theme?.() ?? "classic";
-    if (theme !== "classic") paintThemeLayer(out, this.room, theme, scale);
-    return out;
+    const { season, theme } = this.options;
+    return paintStill(this.room, { scale, at: now, weather, season, theme: theme?.() ?? "classic" });
   }
 
   /** A painted image that can be copied: a live context and, for our own canvases, the room's size. */
@@ -161,6 +219,7 @@ export class RoomLayer implements RoomArt {
   /** The image to draw for display scale `k` at `now` (null while none could be painted), and its scale. */
   frame(k: number, now: number): LayerFrame {
     let target = layerScale(this.room.size, k, this.options.caps);
+    if (this.tiles && !this.options.caps && target < k) target = layerScale(this.room.size, k, COARSE_CAPS);
     if (this.ceiling && now < this.ceiling.until) target = Math.min(target, this.ceiling.scale);
     else this.ceiling = null;
     const weather = this.options.weather?.();
@@ -187,8 +246,27 @@ export class RoomLayer implements RoomArt {
     return { image: this.image, scale: this.scale };
   }
 
+  detail(view: DetailView, now: number): DetailFrame {
+    if (!this.tiles || !this.image) return { copies: [], covers: false };
+    const weather = this.options.weather?.();
+    const theme = this.options.theme?.() ?? "classic";
+    return this.tiles.frame(view, this.scale, this.lightKey(now, weather), theme, now, weather);
+  }
+
+  /** Pixels held: the layer and its tiles. */
+  get pixels(): number {
+    const { width = 0, height = 0 } = (this.image ?? {}) as { width?: number; height?: number };
+    return width * height + (this.tiles?.pixels ?? 0);
+  }
+  get tileBuilds() {
+    return { count: this.tiles?.builds ?? 0, lastMs: this.tiles?.lastBuildMs ?? 0 };
+  }
+
   /** Frees the layer's pixels (the room was left or the canvas unmounted). */
   dispose(): void {
+    this.tiles?.dispose();
+    // A picture being saved shares the sprites' tiles with the room on screen.
+    if (!this.options.eager) sharpClear();
     if (this.own && this.image) releaseCanvas(this.image);
     this.image = null;
     this.pending = null;

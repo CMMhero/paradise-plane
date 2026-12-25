@@ -75,7 +75,7 @@ describe("capture sequence", () => {
     expect(cellCountdown(null)).toBeNull();
   });
 
-  test("shots map to cells; a missing still repeats its neighbour", () => {
+  test("shots map to cells; a missing still repeats its neighbor", () => {
     expect(cellOfShot(0, 3)).toBe(3);
     expect(cellOfShot(2, null)).toBe(2);
     expect(fillShots([null, "b", null, "d"], 4)).toEqual(["b", "b", "b", "d"]);
@@ -87,7 +87,6 @@ describe("capture sequence", () => {
       sub,
       name: sub,
       avatar: DEFAULT_AVATAR,
-      initials: sub,
       pose: "stand",
       expression: "smile",
     });
@@ -163,7 +162,7 @@ describe("booth store: a 2x2 round and a retake of one cell", () => {
       now: () => clock,
       self: () => ({ sub: "ana", x: booth.stand.x, y: booth.stand.y }),
       booth: () => booth,
-      person: (sub) => ({ avatar: DEFAULT_AVATAR, initials: sub.slice(0, 2), name: sub }),
+      person: (sub) => ({ avatar: DEFAULT_AVATAR, name: sub }),
       roomName: () => "Lounge",
       walk: () => undefined,
       setTimer: (fn, ms) => {

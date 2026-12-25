@@ -95,7 +95,7 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
                 value={id}
                 className="h-9 flex-none rounded-full bg-layer-1 px-3 text-12 hover:bg-layer-2 hover:text-secondary data-[state=active]:bg-accent-primary data-[state=active]:text-on-color data-[state=active]:shadow-none data-[state=active]:hover:bg-accent-primary data-[state=active]:hover:text-on-color"
               >
-                {id === "favourites" ? "★ Keys" : EMOTE_GROUPS.find((group) => group.id === id)!.label}
+                {id === "favourites" ? "Keys" : EMOTE_GROUPS.find((group) => group.id === id)!.label}
               </TabsTrigger>
             ))}
           </TabsList>

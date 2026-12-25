@@ -1,5 +1,6 @@
 import type { LetterMark, ScoredGuess } from "@plaza/contracts";
 import { CornerDownLeft, Delete } from "lucide-react";
+import type { CSSProperties } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import "./kata-pipa.css";
@@ -28,7 +29,11 @@ const MARK_LABEL: Record<LetterMark, string> = {
 
 function MarkGlyph({ mark }: { mark: LetterMark }) {
   return (
-    <span aria-hidden className="absolute top-0.5 right-1 text-[10px] leading-none font-bold opacity-90">
+    <span
+      aria-hidden
+      data-mark={mark}
+      className="absolute top-0.5 right-1 text-[10px] leading-none font-bold opacity-90"
+    >
       {MARK_GLYPH[mark]}
     </span>
   );
@@ -47,9 +52,28 @@ type BoardProps = {
   maxGuesses: number;
   wordLength: number;
   shake: boolean;
+  /** The typed word is on its way to the server. */
+  sending?: boolean;
+  /** The row that was just scored: its tiles turn over one by one. */
+  turning?: number | null;
+  /** The row that solved it: its tiles hop. */
+  cheering?: number | null;
 };
 
-export function KataPipaBoard({ guesses, current, maxGuesses, wordLength, shake }: BoardProps) {
+const TURN_STEP_MS = 95;
+/** From a scored guess to its last tile face up. */
+export const revealMs = (wordLength: number) => (wordLength - 1) * TURN_STEP_MS + 420;
+
+export function KataPipaBoard({
+  guesses,
+  current,
+  maxGuesses,
+  wordLength,
+  shake,
+  sending = false,
+  turning = null,
+  cheering = null,
+}: BoardProps) {
   const rows = Array.from({ length: maxGuesses }, (_, row) => {
     const guess = guesses[row];
     if (guess) return { kind: "scored" as const, guess };
@@ -81,9 +105,11 @@ export function KataPipaBoard({ guesses, current, maxGuesses, wordLength, shake 
                 className={cn(
                   "relative grid aspect-square place-items-center rounded-md border-2 text-24 font-bold uppercase select-none",
                   mark ? MARK_STYLE[mark] : letter ? "border-strong/40" : "border-subtle",
-                  mark && "pz-reveal",
+                  row.kind === "typing" && letter && (sending ? "pz-sent" : "pz-typed"),
+                  r === turning && "pz-turn",
+                  r === cheering && "pz-hop",
                 )}
-                style={mark ? { animationDelay: `${i * 60}ms`, animationFillMode: "both" } : undefined}
+                style={{ "--i": i } as CSSProperties}
               >
                 {letter}
                 {mark && <MarkGlyph mark={mark} />}
@@ -127,7 +153,7 @@ export function KataPipaKeyboard({ marks, disabled, onKey: press }: KeyboardProp
     if (!disabled) press(value);
   };
   const key =
-    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:opacity-50 @max-xl/page:h-12 @max-xl/page:min-w-0 @xl/page:h-14";
+    "relative flex h-12 min-w-0 max-sm:min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-strong active:scale-95 @max-xl/page:h-12 @max-xl/page:min-w-0 @xl/page:h-14";
   return (
     <div
       className="flex w-full max-w-lg flex-col gap-1 @xl/page:gap-1.5"

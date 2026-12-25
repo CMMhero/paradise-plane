@@ -339,7 +339,7 @@ const ITEM_DEFS = [
       "🔮 The mist says yes.",
       "🔮 A parcel arrives soon.",
       "🔮 Ask after lunch.",
-      "🔮 Fortune favours the bold.",
+      "🔮 Fortune favors the bold.",
     ],
   },
   {
@@ -371,7 +371,7 @@ const ITEM_DEFS = [
     emoji: "🤹",
     rarity: "common",
     play: "juggle",
-    blurb: "Press as they land to add a ball, up to five. Two bad presses and they all come down.",
+    blurb: "Three balls, hand to hand. Press in time for a fourth and a fifth. Two bad presses and they all come down.",
     rules: [rule.always()],
   },
   {

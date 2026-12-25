@@ -23,6 +23,11 @@ import { ApiError, apiJson } from "../common/http";
  * they leave it. On the next load (`use`) the player joins it again by itself. A browser that
  * will not play sound before a click leaves it waiting in `resume`: the first click or key press
  * anywhere on the page (or the "Resume radio" button) starts it.
+ *
+ * One tab of the browser has the sound (`takeTurn`, a Web Lock, so a closed or crashed tab lets go of
+ * it by itself). Pressing play takes it over: the tab that played goes quiet, still on its room
+ * (`paused`, `note: "other_tab"`). What starts by itself, a new tab or a reload, never takes it from a
+ * tab that plays.
  */
 
 export type PlayerStatus = "idle" | "connecting" | "playing" | "paused" | "error";
@@ -51,7 +56,7 @@ export type PlayerState = {
   note: PlayerNote | null;
 };
 
-export type PlayerNote = "back_to_live";
+export type PlayerNote = "back_to_live" | "other_tab";
 
 export const DEFAULT_VOLUME = 80;
 /** Wait before the 1st, 2nd, ... retry; the last value repeats. */
@@ -152,6 +157,12 @@ export type PlayerDeps = {
   onGesture?: (run: () => void) => () => void;
   /** Calls `run` as the page goes away (reload, close), to stamp the remembered room. */
   onPageHide?: (run: () => void) => void;
+  /**
+   * Asks for the browser's one turn to play sound. With `steal` it is taken from the tab that has it;
+   * without, `answer(false)` says another tab plays. `lost` runs when another tab takes it later.
+   * Returns the function that lets go. Without this dependency every tab plays on its own.
+   */
+  takeTurn?: (steal: boolean, answer: (got: boolean) => void, lost: () => void) => () => void;
 };
 
 /** A primed grant is used only with at least this long left, so the stream opens well within it. */
@@ -203,6 +214,8 @@ export function createRadioPlayer(deps: PlayerDeps) {
   /** Which stations are live feeds (no place to resume in), as the pages report from their snapshots. */
   const liveFeeds = new Set<string>();
   const listeners = new Set<() => void>();
+  /** This tab's turn to play sound, or its request for one. */
+  let turn: { release: () => void } | null = null;
   const now = deps.now ?? Date.now;
   /** A listen grant fetched ahead, so a click can start the audio without waiting on the network. */
   let primed: { station: string; url: string; expiresAt: number } | null = null;
@@ -246,6 +259,56 @@ export function createRadioPlayer(deps: PlayerDeps) {
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
+  }
+
+  function dropTurn() {
+    const mine = turn;
+    turn = null;
+    mine?.release();
+  }
+
+  /** Asks for the turn; `answer` is not called when something else happened here in the meantime. */
+  function askTurn(steal: boolean, answer: (got: boolean) => void) {
+    dropTurn();
+    if (!deps.takeTurn) return answer(true);
+    const mine = { release: () => {} };
+    turn = mine;
+    mine.release = deps.takeTurn(
+      steal,
+      (got) => {
+        if (turn === mine) answer(got);
+      },
+      () => {
+        if (turn !== mine) return;
+        turn = null;
+        yieldTo(state.station);
+      },
+    );
+  }
+
+  /** Another tab plays: be quiet here, on `station`, and leave what is remembered to that tab. */
+  function yieldTo(station: string | null) {
+    wanted = false;
+    automatic = false;
+    rejoined = false;
+    lagging = false;
+    generation++;
+    attempt = 0;
+    clearTimers();
+    clearPauseTimers();
+    noteTimer = clear(noteTimer);
+    dropTurn();
+    detach();
+    if (station === null) return;
+    publish({
+      station,
+      status: "paused",
+      error: null,
+      retrying: false,
+      held: false,
+      pausedAt: now(),
+      note: "other_tab",
+    });
   }
 
   function dropped() {
@@ -356,6 +419,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
     clearTimers();
     clearPauseTimers();
     noteTimer = clear(noteTimer);
+    dropTurn();
     detach();
     // A room that is gone or switched off is not rejoined next time.
     if (error === "closed" || error === "radio_off") forget();
@@ -376,12 +440,14 @@ export function createRadioPlayer(deps: PlayerDeps) {
     generation++;
     attempt = 0;
     clearTimers();
+    dropTurn();
     detach();
     publish({ status: "idle", error: null, retrying: false, resume: station, ...unpause() });
     // A grant in hand lets the gesture start the audio without a network wait (Safari needs that).
     player.prime(station);
     stopWaiting?.();
-    stopWaiting = deps.onGesture?.(() => player.resumeNow()) ?? null;
+    // Any click on the page does this, so it must not take the sound from a tab that plays.
+    stopWaiting = deps.onGesture?.(() => resumeWaiting(false)) ?? null;
   }
 
   function scheduleRetry(error: PlayerError) {
@@ -430,6 +496,34 @@ export function createRadioPlayer(deps: PlayerDeps) {
     }
   }
 
+  /** Starts the room waiting in `resume`. */
+  function resumeWaiting(steal: boolean) {
+    const station = state.resume;
+    if (station === null) return;
+    start(station, steal);
+    // Still refused (Safari after a network wait): keep waiting for the next gesture, no error.
+    if (wanted) automatic = true;
+  }
+
+  /** Joins `station` now. The sound starts inside the click; the answer about the turn follows at once. */
+  function start(station: string, steal: boolean) {
+    cancelResume();
+    restored = true;
+    wanted = true;
+    automatic = false;
+    rejoined = false;
+    lagging = false;
+    attempt = 0;
+    noteTimer = clear(noteTimer);
+    detach();
+    remember(station);
+    publish({ station, error: null, note: null, ...unpause() });
+    askTurn(steal, (got) => {
+      if (!got) yieldTo(station);
+    });
+    if (wanted) void connect();
+  }
+
   const applyVolume = () => {
     if (!audio) return;
     audio.volume = state.volume / 100;
@@ -447,6 +541,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
 
   deps.onPageHide?.(() => {
     if (!state.station) return;
+    if (state.note === "other_tab") return;
     if (state.status === "paused") remember(state.station, true);
     else if (wanted) remember(state.station);
   });
@@ -500,19 +595,18 @@ export function createRadioPlayer(deps: PlayerDeps) {
         player.prime(last.station);
         return;
       }
-      wanted = true;
-      automatic = true;
-      attempt = 0;
-      publish({ station: last.station, error: null });
-      void connect();
+      askTurn(false, (got) => {
+        if (!got) return yieldTo(last.station);
+        wanted = true;
+        automatic = true;
+        attempt = 0;
+        publish({ station: last.station, error: null });
+        void connect();
+      });
     },
     /** Starts the room waiting in `resume`. Call it from a click or key handler; does nothing otherwise. */
     resumeNow() {
-      const station = state.resume;
-      if (station === null) return;
-      player.play(station);
-      // Still refused (Safari after a network wait): keep waiting for the next gesture, no error.
-      automatic = true;
+      resumeWaiting(true);
     },
     /**
      * Fetches a listen grant ahead of a click, so `play` can start the audio at once. The page
@@ -536,18 +630,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
     play(station: string) {
       // Play on the room that is paused is a resume.
       if (state.status === "paused" && state.station === station) return player.resume();
-      cancelResume();
-      restored = true;
-      wanted = true;
-      automatic = false;
-      rejoined = false;
-      lagging = false;
-      attempt = 0;
-      noteTimer = clear(noteTimer);
-      detach();
-      remember(station);
-      publish({ station, error: null, note: null, ...unpause() });
-      void connect();
+      start(station, true);
     },
     /**
      * Pauses for real: the room stays selected, the status is `paused`, and the stream stays open
@@ -568,6 +651,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
       attempt = 0;
       clearTimers();
       clearPauseTimers();
+      dropTurn();
       if (holding) {
         audio!.pause();
         // A live feed has nowhere to resume in: what the element buffered is old by the time play is pressed.
@@ -601,6 +685,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
       automatic = false;
       attempt = 0;
       remember(station);
+      askTurn(true, () => {});
       if (inPlace) {
         const mine = ++generation;
         lagging = true;
@@ -616,7 +701,8 @@ export function createRadioPlayer(deps: PlayerDeps) {
         return;
       }
       detach();
-      rejoined = true;
+      // Coming from another tab nothing was missed here, so there is nothing to say about it.
+      rejoined = state.note !== "other_tab";
       publish({ error: null, held: false, pausedAt: null, note: null });
       void connect();
     },
@@ -671,6 +757,38 @@ export function createRadioPlayer(deps: PlayerDeps) {
   return player;
 }
 
+/** The turn to play sound, as a Web Lock all tabs of this browser share. Browsers without locks play in each tab. */
+function takeSoundTurn(steal: boolean, answer: (got: boolean) => void, lost: () => void): () => void {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks) {
+    answer(true);
+    return () => {};
+  }
+  let had = false;
+  let released = false;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  locks
+    .request("plaza-radio-sound", steal ? { steal: true } : { ifAvailable: true }, (lock) => {
+      if (released) return;
+      had = lock !== null;
+      answer(had);
+      return had ? held : undefined;
+    })
+    .catch(() => {
+      if (released) return;
+      // Taken by another tab, or a browser that has locks but refuses them here.
+      if (had) lost();
+      else answer(true);
+    });
+  return () => {
+    released = true;
+    letGo();
+  };
+}
+
 /**
  * Events that carry user activation, so `play()` inside them is allowed. Not `pointerdown`: a
  * touch only activates the page when it ends.
@@ -713,6 +831,7 @@ export const radioPlayer = createRadioPlayer({
   onPageHide: (run) => {
     if (typeof window !== "undefined") window.addEventListener("pagehide", run);
   },
+  takeTurn: takeSoundTurn,
 });
 
 const subscribe = (listener: () => void) => radioPlayer.subscribe(listener);

@@ -131,7 +131,7 @@ const MISC_GRADE: Record<string, string> = {
   mug: "CERAMIC",
   caliper: "SS 420",
   tape: "STEEL",
-  laptop: "ALUMINIUM",
+  laptop: "ALUMINUM",
 };
 const MISC_MAT_GRADE: Record<string, string> = {
   wood: "HT PINE",
@@ -166,7 +166,7 @@ const FAMILIES: readonly Fam[] = [
       dx("", "40S", "Twice the strength, half the rust, quietly smug about both."),
       sd("", "80S", "Seawater walks in confident and leaves humbled."),
       ix("", "80", "Made for the line nobody is allowed to shut down."),
-      ti("", "10S", "Light as a rumour and nearly as hard to find."),
+      ti("", "10S", "Light as a rumor and nearly as hard to find."),
     ],
   },
   {
@@ -182,7 +182,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       cs("", "40", "Short radius, short patience. Fine on a crowded skid."),
-      ss("", "10S", "For the pump room where every centimetre has an owner."),
+      ss("", "10S", "For the pump room where every centimeter has an owner."),
     ],
   },
   {
@@ -313,7 +313,7 @@ const FAMILIES: readonly Fam[] = [
     label: "SCH",
     grades: BW,
     moves: [
-      ["◎", "Step Down", "Shrinks the bore, keeps the centreline", 20],
+      ["◎", "Step Down", "Shrinks the bore, keeps the centerline", 20],
       ["▲", "Pump Side", "Speeds the flow toward the nozzle", 10],
     ],
     rows: [
@@ -338,7 +338,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       cs("", "40", "Lopsided on purpose. Pumps appreciate that kind of honesty."),
       ss("", "40S", "Flat on top or flat on bottom. It has strong views on which."),
-      dx("", "40S", "The off-centre one that keeps the line draining."),
+      dx("", "40S", "The off-center one that keeps the line draining."),
     ],
   },
   {
@@ -437,7 +437,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       cs("", "3000#", "Lets maintenance undo the line without cursing."),
-      ss("", "3000#", "Three parts, one nut, endless future favours."),
+      ss("", "3000#", "Three parts, one nut, endless future favors."),
     ],
   },
   {
@@ -454,7 +454,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       cs("", "80", "Cone-shaped and unbothered."),
       ss("", "80S", "Slims down the line one size at a time."),
-      dx("", "80S", "An adapter that never apologises."),
+      dx("", "80S", "An adapter that never apologizes."),
     ],
   },
   {
@@ -481,7 +481,7 @@ const FAMILIES: readonly Fam[] = [
     label: "CL",
     grades: FORG,
     moves: [
-      ["⚙", "Wrench Flat", "Hex centre gives the spanner a grip", 20],
+      ["⚙", "Wrench Flat", "Hex center gives the spanner a grip", 20],
       ["■", "Close Joint", "Brings two ports nearly face to face", 10],
     ],
     rows: [
@@ -643,7 +643,7 @@ const FAMILIES: readonly Fam[] = [
     grades: FORG,
     moves: [
       ["■", "End Stop", "Caps a nipple at the end of a line", 20],
-      ["▲", "Bullnose", "Round nose clears the neighbours", 10],
+      ["▲", "Bullnose", "Round nose clears the neighbors", 10],
     ],
     rows: [
       cs("", "3000#", "Looks like a bullet. Acts like a full stop."),
@@ -866,7 +866,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Open Eye", "Swing the ring side in to flow", 10],
     ],
     rows: [
-      cs("", "150#", "One eye open, one eye shut. Maintenance’s favourite."),
+      cs("", "150#", "One eye open, one eye shut. Maintenance’s favorite."),
       ss("", "300#", "Looks like glasses. Reads like a safety procedure."),
       dx("", "600#", "Figure-8 and figure-it-out later."),
     ],
@@ -933,7 +933,7 @@ const FAMILIES: readonly Fam[] = [
       ["↻", "Handwheel", "28 turns from open to shut", 15],
     ],
     rows: [
-      cs("", "150#", "Ordered for one project. Became the yard’s favourite.", { first: true }),
+      cs("", "150#", "Ordered for one project. Became the yard’s favorite.", { first: true }),
       cs("300#", "300#", "Red paint, solid iron and 30 years of reputation."),
       cs("600#", "600#", "Gate goes down, argument ends."),
       cs("1500#", "1500#", "Takes two people and a pallet jack to move."),
@@ -1012,7 +1012,7 @@ const FAMILIES: readonly Fam[] = [
       cs("300#", "300#", "A flap with strong principles."),
       cs("600#", "600#", "Takes pressure from one side and none from the other."),
       ss("", "300#", "The bouncer for stainless lines."),
-      dx("", "600#", "Closes with authority. Water hammer apologises later."),
+      dx("", "600#", "Closes with authority. Water hammer apologizes later."),
       sd("", "900#", "Opens easy, closes firm, stays out of trouble."),
     ],
   },
@@ -1121,7 +1121,7 @@ const FAMILIES: readonly Fam[] = [
       cs("", "6000#", "Little valve, finest control. Lives on the gauge panel."),
       ss("", "6000#", "Meters the flow with a very small, very serious knob."),
       dx("", "6000#", "A needle that will not bend under pressure."),
-      ix("", "10000#", "Rated higher than your car’s tyre. And your bank balance."),
+      ix("", "10000#", "Rated higher than your car’s tire. And your bank balance."),
     ],
   },
   {
@@ -1138,7 +1138,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       cs("", "300#", "Two ball valves and a bleed. Safety loves a belt and braces."),
       ss("", "600#", "Blocks twice, bleeds once, trusts nobody."),
-      dx("", "900#", "The permit-to-work’s favourite appliance."),
+      dx("", "900#", "The permit-to-work’s favorite appliance."),
       sd("", "1500#", "Perfect isolation for the line that scares the inspector."),
       ix("", "2500#", "Isolation so thorough it makes pipefitters emotional."),
     ],
@@ -1186,7 +1186,7 @@ const FAMILIES: readonly Fam[] = [
     grades: CAST,
     moves: [
       ["▲", "Pop Off", "Opens at set pressure and lets the extra out", 30],
-      ["■", "Last Defence", "The final guard before the vessel complains", 15],
+      ["■", "Last Defense", "The final guard before the vessel complains", 15],
     ],
     rows: [
       cs("", "10 bar", "Does one thing, once a year, loudly."),
@@ -1370,7 +1370,7 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Pipe Support", "Hangers rely on it all day", 15],
     ],
     rows: [
-      mx("black")("", "B7", "A metre of thread, a thousand uses.", { r: "common" }),
+      mx("black")("", "B7", "A meter of thread, a thousand uses.", { r: "common" }),
       ss("", "B8", "Hung from a ceiling and holding up three floors of pipe.", { r: "uncommon" }),
       mx("xylan")("Xylan", "B7", "Blue rod for people who like to be seen.", { r: "uncommon" }),
     ],
@@ -1492,7 +1492,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Upset End", "Thickened ends carry the thread", 15],
     ],
     rows: [
-      mx("j55")("J55", "J55", "The smaller pipe inside the bigger one. Cosy.", { r: "common" }),
+      mx("j55")("J55", "J55", "The smaller pipe inside the bigger one. Cozy.", { r: "common" }),
       mx("l80")("L80", "L80", "Takes the sour and keeps its temper.", { r: "uncommon" }),
       mx("p110")("P110", "P110", "Strong enough to hang a mile of itself.", { r: "rare" }),
       mx("cr13")("13Cr", "13Cr", "Handles CO2 for breakfast.", { r: "epic" }),
@@ -1548,7 +1548,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       mx("blue")("Blue", "PIN", "Shields the threads. Rarely thanked, often thrown.", { r: "common" }),
-      mx("red")("Red", "BOX", "Colour-coded, because someone had to.", { r: "common" }),
+      mx("red")("Red", "BOX", "Color-coded, because someone had to.", { r: "common" }),
       mx("steel")("Steel", "HEAVY", "A steel hat for a steel pin.", { r: "uncommon" }),
     ],
   },
@@ -1561,7 +1561,7 @@ const FAMILIES: readonly Fam[] = [
     grades: { yellow: "PLASTIC", black: "PLASTIC" },
     moves: [
       ["■", "Guard Bevel", "Keeps the bevel clean and the fingers safe", 30],
-      ["◎", "Colour Code", "Colour tells the grade at a glance", 15],
+      ["◎", "Color Code", "Color tells the grade at a glance", 15],
     ],
     rows: [
       mx("yellow")("Yellow", "BEVEL", "A yellow hat for the pipe’s sharp end.", { r: "common" }),
@@ -1622,14 +1622,14 @@ const FAMILIES: readonly Fam[] = [
       dx("", "12 mm", "A plate that is tough and slightly smug."),
       sd("", "15 mm", "Made for offshore decks and big expectations."),
       ix("", "8 mm", "Cladding steel. Cheaper to buy a boat."),
-      ti("", "6 mm", "Grade 2 titanium sheet. The shiniest rumour in the yard."),
+      ti("", "6 mm", "Grade 2 titanium sheet. The shiniest rumor in the yard."),
     ],
   },
   {
     col: "plate",
     model: "checker",
     name: "Checker Plate",
-    type: "Plate · Chequered · EN 10025 · diamond pattern",
+    type: "Plate · Checkred · EN 10025 · diamond pattern",
     label: "THK",
     grades: { cs: "A786", ss: "A240 304" },
     moves: [
@@ -1788,7 +1788,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       cs("", "500", "A rough disc with a big future as a flange."),
       ss("", "400", "Rough on the outside, golden once machined."),
-      ix("", "350", "It goes through the lathe like a rumour goes round the yard."),
+      ix("", "350", "It goes through the lathe like a rumor goes round the yard."),
     ],
   },
 
@@ -1807,7 +1807,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       mx("orange")("Orange", "33m³", "Arrives full, leaves empty, and gets weighed both ways.", { r: "uncommon" }),
       mx("blue")("Blue", "33m³", "Blue box, blue sky, red tape at customs.", { r: "uncommon" }),
-      mx("grey")("Grey", "33m³", "A discreet 20-footer that has seen a few oceans.", { r: "uncommon" }),
+      mx("grey")("Gray", "33m³", "A discreet 20-footer that has seen a few oceans.", { r: "uncommon" }),
       mx("red")("Red", "33m³", "Red box, red tape, and a very long wait at the port.", { r: "uncommon" }),
     ],
   },
@@ -1977,7 +1977,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Low Deck", "Clears the bridge by a hair", 15],
     ],
     rows: [
-      mx("grey")("Grey", "40t", "Carries the big stuff slowly and calmly.", { r: "rare" }),
+      mx("grey")("Gray", "40t", "Carries the big stuff slowly and calmly.", { r: "rare" }),
       mx("blue")("Blue", "60t", "The one that moves the tank vessel. Everyone steps back.", { r: "epic" }),
     ],
   },
@@ -1993,7 +1993,7 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Rolling Hoop", "Rolls across the yard faster than it should", 15],
     ],
     rows: [
-      mx("blue")("Blue", "200L", "Holds 200 litres of something with a warning label.", { r: "common" }),
+      mx("blue")("Blue", "200L", "Holds 200 liters of something with a warning label.", { r: "common" }),
       mx("red")("Red", "200L", "Red drum, flammable, and aware of it.", { r: "common" }),
       mx("steel")("Steel", "200L", "Bare steel drum. Hasn’t been painted since the first release.", { r: "uncommon" }),
     ],
@@ -2091,7 +2091,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       mx("red")("Red", "400A", "Hums through a double shift and smells like a pizza oven.", { r: "uncommon" }),
-      mx("blue")("Blue", "500A", "Carries the bevelled pipe until the final pass.", { r: "rare" }),
+      mx("blue")("Blue", "500A", "Carries the beveled pipe until the final pass.", { r: "rare" }),
     ],
   },
 
@@ -2178,7 +2178,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Grip", "Handles oily pipe all day", 15],
     ],
     rows: [
-      mx("grey")("Grey", "L", "Level five cut resistance and level one for the owner’s memory.", { r: "common" }),
+      mx("grey")("Gray", "L", "Level five cut resistance and level one for the owner’s memory.", { r: "common" }),
       mx("orange")("Hi-Vis", "XL", "Bright enough to be found when dropped.", { r: "common" }),
     ],
   },
@@ -2314,7 +2314,7 @@ const FAMILIES: readonly Fam[] = [
     label: "LEN",
     grades: NONE,
     moves: [
-      ["◎", "Mark It", "Measures to the millimetre", 30],
+      ["◎", "Mark It", "Measures to the millimeter", 30],
       ["■", "Auto-Lock", "Locks at the length you need", 15],
     ],
     rows: [mx("yellow")("", "5m", "Always borrowed. Never returned.", { r: "common" })],

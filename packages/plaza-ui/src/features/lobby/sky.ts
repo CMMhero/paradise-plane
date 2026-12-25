@@ -123,6 +123,12 @@ function phaseOf(hour: number): SkyPhase {
   return "dusk";
 }
 
+/** Night over the office: 0 by day, 1 once the sun is well down. */
+export function nightAt(at: Date | number): number {
+  const hour = pinnedHour ?? officeHour(at);
+  return clamp01(hour < 12 ? (SUNRISE - hour) / 0.5 : (hour - SUNSET) / 0.5);
+}
+
 /** The sky at an instant in the office. `weather` (optional) dims the sun and greys the light. */
 export function skyAt(at: Date | number, weather?: Weather): Sky {
   const hour = pinnedHour ?? officeHour(at);

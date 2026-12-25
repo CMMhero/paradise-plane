@@ -9,6 +9,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge } from "../../../components/ui/badge";
 import { Card } from "../../../components/ui/card";
+import { LoadError } from "../../../components/ui/load-state";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { cn } from "../../../lib/utils";
@@ -155,7 +156,12 @@ export function CategoryBoards() {
     staleTime: 60_000,
   });
 
-  if (list.isError) return <Card className="text-13 text-danger-primary">Could not load the boards.</Card>;
+  if (list.isError)
+    return (
+      <Card>
+        <LoadError onRetry={() => void list.refetch()}>Could not load the boards.</LoadError>
+      </Card>
+    );
   if (!list.data) return <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />;
 
   return (
@@ -175,7 +181,11 @@ export function CategoryBoards() {
         />
       )}
       {current && <p className="px-1 text-12 text-secondary">{current.description}</p>}
-      {board.isError && <Card className="text-13 text-danger-primary">Could not load the board.</Card>}
+      {board.isError && (
+        <Card>
+          <LoadError onRetry={() => void board.refetch()}>Could not load the board.</LoadError>
+        </Card>
+      )}
       {board.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {board.data && (
         <PeopleStyles

@@ -1,4 +1,5 @@
 import { PERSONAS, personaMark, type SpaceWorkYear, type WrappedStats } from "@plaza/contracts";
+import { Check, Hourglass, Undo2 } from "lucide-react";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Medal } from "../../components/achievements/medal";
 import { RARITY_INFO } from "../../components/cards/card-model";
@@ -81,6 +82,7 @@ function Xp({ stats, reduced, fx }: SlideProps) {
     { label: "Achievements", value: stats.xp.achievements, color: "var(--wr-b)" },
     { label: "Games", value: stats.xp.games, color: "var(--wr-c)" },
     { label: "Packs", value: stats.xp.packs, color: "#e879f9" },
+    { label: "Weekly bonus", value: stats.xp.weekly, color: "#34d399" },
   ].filter((p) => p.value > 0);
   return (
     <div className="wr-center">
@@ -191,7 +193,7 @@ const STATUS_ROWS = [
   { key: "unstarted", label: "To do", color: "#38bdf8" },
   { key: "started", label: "In progress", color: "#facc15" },
   { key: "completed", label: "Done", color: "#4ade80" },
-  { key: "cancelled", label: "Cancelled", color: "#fb7185" },
+  { key: "cancelled", label: "Canceled", color: "#fb7185" },
 ] as const;
 
 function Work({ stats, reduced }: SlideProps) {
@@ -293,9 +295,19 @@ function Approvals({ stats, reduced }: SlideProps) {
             times you asked for a sign-off
           </In>
           <In i={3} className="wr-chips">
-            <span className="wr-chip">✅ {formatNumber(requested.approved)} approved</span>
-            {requested.rejected > 0 && <span className="wr-chip">↩️ {formatNumber(requested.rejected)} sent back</span>}
-            {requested.pending > 0 && <span className="wr-chip">⏳ {formatNumber(requested.pending)} waiting</span>}
+            <span className="wr-chip">
+              <Check aria-hidden /> {formatNumber(requested.approved)} approved
+            </span>
+            {requested.rejected > 0 && (
+              <span className="wr-chip">
+                <Undo2 aria-hidden /> {formatNumber(requested.rejected)} sent back
+              </span>
+            )}
+            {requested.pending > 0 && (
+              <span className="wr-chip">
+                <Hourglass aria-hidden /> {formatNumber(requested.pending)} waiting
+              </span>
+            )}
           </In>
         </>
       )}

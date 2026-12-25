@@ -103,7 +103,18 @@ export function drawCamera(
   ctx.font = `${Math.max(9, width / 28)}px sans-serif`;
   for (const pet of petsInRoom(roomId)) {
     const at = petStateAt(pet, now);
-    ctx.fillText(pet.species === "cat" ? "🐈" : "🐕", at.x * s, at.y * s);
+    // A head with two ears: pointed for a cat, hanging for a dog.
+    const [x, y, p] = [at.x * s, at.y * s, Math.max(3, width / 90)];
+    ctx.fillStyle = pet.species === "cat" ? "#d9a066" : "#a8743f";
+    ctx.beginPath();
+    ctx.arc(x, y, p, 0, Math.PI * 2);
+    for (const e of [-1, 1]) {
+      const up = pet.species === "cat" ? -1.5 : 0.7;
+      ctx.moveTo(x + e * p * 0.2, y - p * 0.8);
+      ctx.lineTo(x + e * p * 1.15, y + up * p);
+      ctx.lineTo(x + e * p, y - p * 0.1);
+    }
+    ctx.fill();
   }
   const r = Math.max(5, width / 44);
   ctx.font = `700 ${Math.round(r * 1.1)}px sans-serif`;

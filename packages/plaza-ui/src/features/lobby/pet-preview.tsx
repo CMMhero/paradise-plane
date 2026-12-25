@@ -1,10 +1,26 @@
-import { AVATAR_RADIUS, type LobbyAvatar } from "@plaza/contracts";
+import { AVATAR_RADIUS, type LobbyAvatar, type LobbyPet } from "@plaza/contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { drawCompanion, restX, type Companion } from "./figure-pets";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 
 /** What the preview's owner is up to: the pet follows suit. */
 export type PetMode = "walk" | "sit" | "nap";
+
+/** The tall ones, in room units with a hat on: they are shown a little smaller, so their heads stay in the frame. */
+const TALL: Partial<Record<LobbyPet, number>> = {
+  giraffe: 32,
+  pipo: 31,
+  flo: 31,
+  flavo: 31,
+  "ondel-ondel": 28,
+  flamingo: 27,
+  deer: 28,
+  garuda: 26,
+  astronaut: 26,
+  alpaca: 30,
+  puffin: 26,
+};
+const FITS = 23;
 
 /** A person of its own for the preview's pet state, never a real seed. */
 const PREVIEW_SEED = 424_243;
@@ -40,15 +56,18 @@ export function PetPreview({
   avatar,
   mode,
   height = 128,
+  asked = false,
 }: {
   avatar: LobbyAvatar;
   mode: PetMode;
   height?: number | "100%";
+  /** Moves under reduced motion too: the person pressed Play. */
+  asked?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ avatar, mode });
+  const live = useRef({ avatar, mode, asked });
   useLayoutEffect(() => {
-    live.current = { avatar, mode };
+    live.current = { avatar, mode, asked };
   });
 
   useEffect(() => {
@@ -81,12 +100,12 @@ export function PetPreview({
         canvas.height = h;
       }
       const { avatar: look, mode: now } = live.current;
-      const still = motion.matches;
+      const still = motion.matches && !live.current.asked;
       clock += dt;
       stride += ((now === "walk" && !still ? 1 : 0) - stride) * (1 - Math.exp(-dt / 90));
       if (stride < 0.002) stride = 0;
       floor = (floor + stride * dt * 0.05) % 14;
-      const k = h / (AVATAR_RADIUS * 1.88);
+      const k = (h / (AVATAR_RADIUS * 1.88)) * Math.min(1, FITS / (TALL[live.current.avatar.pet] ?? FITS));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.setTransform(k, 0, 0, k, w / 2, h * 0.72 - AVATAR_RADIUS * 0.92 * k);

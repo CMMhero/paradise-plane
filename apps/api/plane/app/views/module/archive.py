@@ -551,7 +551,7 @@ class ModuleArchiveUnarchiveEndpoint(BaseAPIView):
             return galat
         if module.status not in ["completed", "cancelled"]:
             return Response(
-                {"error": "Only completed or cancelled modules can be archived"},
+                {"error": "Only completed or canceled modules can be archived"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         module.archived_at = timezone.now()

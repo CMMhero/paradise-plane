@@ -1,20 +1,59 @@
 import { ASK_MS, type LobbyAskKind } from "@plaza/contracts";
-import { DoorOpen, Footprints, HeartHandshake, Video, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { DoorOpen, Footprints, HeartHandshake, Video } from "lucide-react";
+import { forwardRef, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
+import { DismissButton } from "../../components/ui/dismiss-button";
+import { useSwipeAway } from "../../lib/use-swipe-away";
 import { useNow } from "../common/use-now";
+
+const WAYS = ["left", "up", "right"] as const;
 
 /**
  * What is going on between you and someone (following, carrying, a question, an invitation), as one
  * slim pill docked under the room chip in the corner of the stage, never over the middle. The page
- * shows one at a time: a question first, then an invitation, then a ride, then a follow.
+ * shows one at a time: a question first, then an invitation, then a ride, then a follow. A question or an
+ * offer (`onDismiss`) can be swiped or closed without an answer; what is going on stays until you end it.
  */
-function Pill({ icon, children, actions }: { icon: ReactNode; children: ReactNode; actions: ReactNode }) {
+function Pill({
+  onDismiss,
+  ...props
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  actions: ReactNode;
+  onDismiss?: () => void;
+}) {
+  return onDismiss ? <OfferPill {...props} onDismiss={onDismiss} /> : <PillBody {...props} />;
+}
+
+type BodyProps = { icon: ReactNode; children: ReactNode; actions: ReactNode };
+
+function OfferPill({ onDismiss, actions, ...props }: BodyProps & { onDismiss: () => void }) {
+  const { ref, away } = useSwipeAway<HTMLDivElement>({ ways: WAYS, onAway: onDismiss });
+  return (
+    <PillBody
+      {...props}
+      ref={ref}
+      actions={
+        <>
+          {actions}
+          <DismissButton
+            className="relative h-7 w-9 min-w-0 after:absolute after:-inset-x-1 after:-inset-y-2.5 max-sm:h-7 max-sm:w-9 max-sm:min-w-0"
+            onClick={away}
+          />
+        </>
+      }
+    />
+  );
+}
+
+const PillBody = forwardRef<HTMLDivElement, BodyProps>(function PillBody({ icon, children, actions }, ref) {
   return (
     <div
+      ref={ref}
       role="status"
       data-lobby-status
-      className="pointer-events-auto flex h-9 max-w-full animate-[lobby-pill-in_220ms_cubic-bezier(0.3,1.3,0.5,1)] items-center gap-1.5 rounded-full bg-surface-1/95 pr-1 pl-2.5 text-12 font-medium text-primary shadow-overlay-100 motion-reduce:animate-none"
+      className="pointer-events-auto flex h-9 max-w-full animate-[lobby-pill-in_220ms_cubic-bezier(0.3,1.3,0.5,1)] items-center gap-1.5 rounded-full bg-surface-1/95 pr-1 pl-2.5 text-12 font-medium text-primary shadow-overlay-100 select-none motion-reduce:animate-none"
     >
       <style>{"@keyframes lobby-pill-in{from{opacity:0;transform:translateY(-8px) scale(.96)}}"}</style>
       <span className="grid shrink-0 place-items-center text-accent-primary [&_svg]:size-3.5">{icon}</span>
@@ -22,7 +61,7 @@ function Pill({ icon, children, actions }: { icon: ReactNode; children: ReactNod
       <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
     </div>
   );
-}
+});
 
 /** A pill's button: slim to look at, a full fingertip to press (the pseudo element reaches past the pill). */
 const action = "relative h-7! min-h-0! rounded-full px-2.5 text-12 after:absolute after:inset-x-0 after:-inset-y-2.5";
@@ -76,15 +115,11 @@ export function WatchGoneChip({ name, onGo, onDismiss }: { name: string; onGo: (
     <Pill
       icon={<Video aria-hidden />}
       actions={
-        <>
-          <Button size="xs" className={action} onClick={onGo}>
-            Walk after them
-          </Button>
-          <Button size="xs" variant="ghost" className={action} aria-label="Dismiss" onClick={onDismiss}>
-            <X aria-hidden />
-          </Button>
-        </>
+        <Button size="xs" className={action} onClick={onGo}>
+          Walk after them
+        </Button>
       }
+      onDismiss={onDismiss}
     >
       {name} left
     </Pill>
@@ -135,7 +170,7 @@ export function AskChip({
   at,
   onAccept,
   onDecline,
-  onExpire,
+  onDismiss,
 }: {
   what: LobbyAskKind;
   byName: string;
@@ -143,11 +178,12 @@ export function AskChip({
   at: number;
   onAccept: () => void;
   onDecline: () => void;
-  onExpire: () => void;
+  /** Its time is up, or it was put away: no answer goes back. */
+  onDismiss: () => void;
 }) {
   return (
     <Pill
-      icon={<Countdown at={at} onEnd={onExpire} />}
+      icon={<Countdown at={at} onEnd={onDismiss} />}
       actions={
         <>
           <Button size="xs" className={action} onClick={onAccept}>
@@ -158,6 +194,7 @@ export function AskChip({
           </Button>
         </>
       }
+      onDismiss={onDismiss}
     >
       {what === "carry" ? `${byName} offers to carry you` : `Follow ${byName}?`}
     </Pill>
@@ -196,21 +233,11 @@ export function InviteChip({
     <Pill
       icon={<DoorOpen aria-hidden />}
       actions={
-        <>
-          <Button size="xs" className={action} onClick={onGo}>
-            Go
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            className={`${action} px-1.5`}
-            aria-label="Dismiss"
-            onClick={onDismiss}
-          >
-            <X aria-hidden />
-          </Button>
-        </>
+        <Button size="xs" className={action} onClick={onGo}>
+          Go
+        </Button>
       }
+      onDismiss={onDismiss}
     >
       {byName} invites you to {roomName}
     </Pill>

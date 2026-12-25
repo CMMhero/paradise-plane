@@ -35,6 +35,7 @@ places they hold.
   to 25 proposed items, then save them as drafts or create them.
 - Work approvals by position level, with God Mode work rules.
 - Notifications per person (inbox and email), twice-daily digest.
+- Swipe or close every pop-up notification; swipe an Inbox row to archive it, with Undo.
 - Chat with system channels for announcements and the changelog.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.

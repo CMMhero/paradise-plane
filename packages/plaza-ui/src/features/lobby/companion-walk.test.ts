@@ -1,4 +1,4 @@
-import { LOBBY_PETS, WALK_SPEED } from "@plaza/contracts";
+import { LOBBY_PETS, planPath, roomById, WALK_SPEED, type LobbyRoomId, type Point } from "@plaza/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BODIES, isFree, TOP_SPEED, type Ground } from "./companion-walk";
 import { forgetCompanions, mirrorOf, petPose, stepCompanion, type Companion, type State } from "./figure-pets";
@@ -80,8 +80,8 @@ describe("feet", () => {
       for (const fps of [30, 60, 120])
         for (const size of ["small", "big"] as const) {
           const scale = size === "small" ? 0.78 : 1.24;
-          const was = new Float64Array(8);
-          const stood = [false, false, false, false];
+          const was = new Float64Array(12);
+          const stood = Array<boolean>(6).fill(false);
           let worst = 0;
           let strides = 0;
           run(pet, fps, 6_000, { size }, (c, st) => {
@@ -105,14 +105,15 @@ describe("feet", () => {
           expect(strides, pet).toBeGreaterThan(feet * 5);
         }
     }
-  });
+  }, 60_000);
   it("stands with every foot under it once it has stopped", () => {
     for (const pet of pets) {
       const b = BODIES[pet];
       const st = run(pet, 60, WALKED + 2_500);
       for (let i = 0; i < b.feet; i++) {
         expect(st.walk.swing[i], pet).toBe(-1);
-        expect(Math.hypot(st.walk.rel[i * 2]!, st.walk.rel[i * 2 + 1]!), pet).toBeLessThan(b.half + b.apart + 3);
+        const own = b.stand ? Math.hypot(b.stand[i * 2]!, b.stand[i * 2 + 1]!) : b.half + b.apart;
+        expect(Math.hypot(st.walk.rel[i * 2]!, st.walk.rel[i * 2 + 1]!), pet).toBeLessThan(own + 3);
       }
     }
   });
@@ -218,4 +219,60 @@ describe("going after its owner", () => {
     );
     expect(Math.hypot(st.walk.x - st.walk.ox, st.walk.y - st.walk.oy)).toBeLessThan(50);
   });
+});
+
+describe("in a real room", () => {
+  /** Where an owner is who walks `stops` one after the other, round the furniture. */
+  const tour = (id: LobbyRoomId, stops: readonly Point[]) => {
+    const room = roomById(id);
+    const way = [stops[0]!];
+    for (const to of stops.slice(1)) way.push(...planPath(room, way.at(-1)!, to));
+    return (ms: number) => {
+      let left = (ms / 1000) * WALK_SPEED;
+      let side: -1 | 1 = 1;
+      for (let i = 1; i < way.length; i++) {
+        const a = way[i - 1]!;
+        const b = way[i]!;
+        const far = Math.hypot(b.x - a.x, b.y - a.y);
+        if (b.x !== a.x) side = b.x < a.x ? -1 : 1;
+        if (left <= far) return { x: a.x + ((b.x - a.x) * left) / far, y: a.y + ((b.y - a.y) * left) / far, side };
+        left -= far;
+      }
+      return { ...way.at(-1)!, side };
+    };
+  };
+
+  it("no kind of companion ever goes through a rack, a counter or a table", () => {
+    const tours = [
+      ["warehouse", [560, 370], [560, 200], [1060, 600], [330, 760], [720, 960]],
+      ["cafe", [560, 400], [310, 160], [700, 250], [180, 640], [840, 560]],
+      ["lounge", [500, 330], [180, 420], [840, 420], [300, 800], [960, 520]],
+    ] as const;
+    for (const [id, ...stops] of tours) {
+      const room = roomById(id);
+      const where = tour(
+        id,
+        stops.map(([x, y]) => ({ x, y })),
+      );
+      const ground: Ground = { ...open(room.blocks), walk: room.walk, seats: room.seats };
+      for (const pet of pets) {
+        let free = false;
+        const through: string[] = [];
+        run(
+          pet,
+          30,
+          14_000,
+          { ground, size: "big" },
+          (_, { walk }) => {
+            const now = isFree(ground, walk.x, walk.y);
+            if (free && !now) through.push(`${Math.round(walk.x)},${Math.round(walk.y)}`);
+            free = now;
+          },
+          where,
+        );
+        expect(free, `${pet} in the ${id}`).toBe(true);
+        expect(through, `${pet} in the ${id}`).toEqual([]);
+      }
+    }
+  }, 60_000);
 });

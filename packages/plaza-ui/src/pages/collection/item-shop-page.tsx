@@ -1,12 +1,10 @@
 import {
-  DAILY_ITEM_EVERY,
   ITEM_PACK_BONUS,
   ITEM_PACK_KINDS,
   ITEM_PACK_SPECS,
-  LOBBY_COIN_MINUTES,
-  LOBBY_COINS_DAILY,
   LOGIN_CARD_DAYS,
   packBonusText,
+  presenceRules,
   packOdds,
   packPool,
   PITY_PACKS,
@@ -31,6 +29,7 @@ import { Progress } from "../../components/ui/progress";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useMe } from "../../hooks/use-me";
+import { shopBought } from "../../lib/shop-events";
 import { useCollectionMe } from "../../lib/collection-api";
 import { buyItemPack, ITEM_PACKS_KEY, PacksApiError, useItemPacks } from "../../lib/packs-api";
 import { usePlazaLocation } from "../../plaza-context";
@@ -67,6 +66,7 @@ function PackOffer({
     mutationFn: () => buyItemPack(kind, crypto.randomUUID()),
     onSuccess: (bought) => {
       void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
+      shopBought();
       onBought(bought.pack);
     },
   });
@@ -135,8 +135,9 @@ function PackOffer({
             <div key={item.key} className="flex flex-col gap-1 text-center">
               <PackItemArt itemKey={item.key} name={name} size="tile" locked={!owned.has(item.key)} />
               <span className="truncate text-12 font-medium">{item.name}</span>
-              <span className="text-12" style={{ color: PACK_RARITY_COLOUR[item.rarity] }}>
-                {item.rarity}
+              <span className="text-11 leading-4 text-secondary">
+                <span style={{ color: PACK_RARITY_COLOUR[item.rarity] }}>{item.rarity}</span> ·{" "}
+                {owned.has(item.key) ? "Owned" : "Locked"}
               </span>
             </div>
           ))}
@@ -148,8 +149,9 @@ function PackOffer({
 
 /** The visit card and today's lobby time: the small coins that come from being here. */
 export function DailyCoins({ visit }: { visit: VisitState }) {
-  const left = LOBBY_COIN_MINUTES - (visit.lobby_minutes % LOBBY_COIN_MINUTES);
-  const full = visit.lobby_coins >= LOBBY_COINS_DAILY;
+  const { lobbyMinutes, lobbyDaily } = visit.rules ?? presenceRules(false);
+  const left = lobbyMinutes - (visit.lobby_minutes % lobbyMinutes);
+  const full = visit.lobby_coins >= lobbyDaily;
   return (
     <div className="grid gap-2 @xl/page:grid-cols-2" data-testid="daily-coins">
       <section className="flex flex-col gap-2 rounded-lg bg-layer-2/50 px-3 py-2.5" aria-label="Daily visit">
@@ -159,22 +161,22 @@ export function DailyCoins({ visit }: { visit: VisitState }) {
             Day {visit.stamp} of {LOGIN_CARD_DAYS}
           </span>
         </h3>
-        <VisitDots stamp={visit.stamp} />
-        <p className="text-12 text-secondary">{nextVisitText(visit.stamp)}. Weekends and days off do not reset it.</p>
+        <VisitDots visit={visit} />
+        <p className="text-12 text-secondary">{nextVisitText(visit)}. Weekends and days off do not reset it.</p>
       </section>
       <section className="flex flex-col gap-2 rounded-lg bg-layer-2/50 px-3 py-2.5" aria-label="Time in the lobby">
         <h3 className="flex flex-wrap items-baseline justify-between gap-x-2 text-13 font-medium">
           Lobby today
           <span className="text-12 text-secondary">
-            {visit.lobby_coins} of {LOBBY_COINS_DAILY} coins
+            {visit.lobby_coins} of {lobbyDaily} {lobbyDaily === 1 ? "coin" : "coins"}
           </span>
         </h3>
         <div className="flex h-6 items-center">
           <Progress
             className="h-2"
             aria-label="Active minutes toward today's lobby coins"
-            value={Math.min(visit.lobby_minutes, LOBBY_COIN_MINUTES * LOBBY_COINS_DAILY)}
-            max={LOBBY_COIN_MINUTES * LOBBY_COINS_DAILY}
+            value={Math.min(visit.lobby_minutes, lobbyMinutes * lobbyDaily)}
+            max={lobbyMinutes * lobbyDaily}
           />
         </div>
         <p className="text-12 text-secondary">
@@ -189,19 +191,43 @@ export function DailyCoins({ visit }: { visit: VisitState }) {
 
 /** Coins in hand and where they came from. */
 export function CoinCard({ coins, visit }: { coins: ItemPacksMe["coins"]; visit?: VisitState }) {
+  const rates = coins.rates ?? { work: WORK_XP_PER_COIN, games: WORK_XP_PER_COIN };
+  const balanced = rates.games !== rates.work;
+  const { card, lobbyMinutes, lobbyDaily } = visit?.rules ?? presenceRules(balanced);
+  const perCard = card.reduce((sum, n) => sum + n, 0);
   const sources = [
-    { label: "Work", value: coins.sources.work, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
-    { label: "Daily games", value: coins.sources.games, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
+    { label: "Work", value: coins.sources.work, how: `1 coin per ${rates.work} XP` },
+    { label: "Daily games", value: coins.sources.games, how: `1 coin per ${rates.games} XP` },
+    ...(coins.sources.effort
+      ? [
+          {
+            label: "Work rewards",
+            value: coins.sources.effort,
+            how: "first item of the week, weeks in a row, monthly goal, high levels",
+          },
+        ]
+      : []),
+    // The 2.48 rules pay none for it: weeks in a row are in the work rewards. What it paid stays listed.
+    ...(balanced && coins.sources.streak === 0
+      ? []
+      : [
+          {
+            label: "Work-day streak",
+            value: coins.sources.streak,
+            how: balanced
+              ? "from before the new rules"
+              : `${STREAK_COINS} coins every ${STREAK_COIN_EVERY} days in a row`,
+          },
+        ]),
     {
-      label: "Work-day streak",
-      value: coins.sources.streak,
-      how: `${STREAK_COINS} coins every ${STREAK_COIN_EVERY} days in a row`,
+      label: "Daily visits",
+      value: coins.sources.login ?? 0,
+      how: `${perCard} ${perCard === 1 ? "coin" : "coins"} per ${LOGIN_CARD_DAYS} visit days`,
     },
-    { label: "Daily visits", value: coins.sources.login ?? 0, how: `up to 4 coins per ${LOGIN_CARD_DAYS} visit days` },
     {
       label: "Lobby time",
       value: coins.sources.lobby ?? 0,
-      how: `1 coin per ${LOBBY_COIN_MINUTES} active minutes, ${LOBBY_COINS_DAILY} a day`,
+      how: `1 coin per ${lobbyMinutes} active minutes, ${lobbyDaily} a day`,
     },
     { label: "Found in packs", value: coins.sources.packs ?? 0, how: "a chance in every pack" },
     { label: "Starting coins", value: coins.starting, how: `from earlier work this year, up to ${STARTING_COINS_CAP}` },
@@ -218,7 +244,10 @@ export function CoinCard({ coins, visit }: { coins: ItemPacksMe["coins"]; visit?
       </div>
       <dl className="grid grid-cols-2 gap-2 @xl/page:grid-cols-4" aria-label="Where your coins came from">
         {sources.map((source) => (
-          <div key={source.label} className="flex flex-col rounded-lg bg-layer-2/50 px-3 py-2 last:col-span-2">
+          <div
+            key={source.label}
+            className="flex flex-col rounded-lg bg-layer-2/50 px-3 py-2 @max-xl/page:last:col-span-2"
+          >
             <dt className="text-12 text-secondary">{source.label}</dt>
             <dd className="text-14 font-semibold tabular-nums">{source.value}</dd>
             <dd className="text-12 text-secondary">{source.how}</dd>
@@ -313,8 +342,8 @@ export function ItemShopPage() {
             <TabsContent value="packs">
               <p className="text-13 text-secondary">
                 A pack is cheaper than an item, but you do not choose what is in it. Duplicates can drop and pay nothing
-                back. Packs also come free with level-ups, achievements, every {DAILY_ITEM_EVERY}th day of a daily pack
-                streak and season rewards.
+                back. A few also come free, for every 5th and 10th level, the achievements that take weeks, long daily
+                pack streaks and the best places of a season.
               </p>
               <div className="grid gap-3 @4xl/page:grid-cols-3">
                 {ITEM_PACK_KINDS.map((kind) => (

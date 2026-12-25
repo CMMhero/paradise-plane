@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { celShade } from "./cel";
 import { shade, type Fill, type Paint } from "./room-art-kit";
 
 /**
@@ -107,7 +108,9 @@ const sanitizerStand: Painter = (p, o) => {
 /** The wall cabinet's carcass and what is inside it; the door over it is live. */
 const firstAid: Painter = (p, { x, y, w, h }) => {
   p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, v("#f7f7f4", "#e4e4de", "#c9c9c2"), 3);
+  p.box(x, y, w, h, celShade("#f4f4ef", 0.3), 2.4);
+  p.box(x, y, w - 1.2, h - 1.4, "#f4f4ef", 2.4);
+  p.rect(x + 2, y + 0.5, w - 5, 0.8, "#ffffff");
   const { x: ox, y: oy, w: ow, h: oh } = AID_OPENING;
   p.box(x + ox, y + oy, ow, oh, v("#d9dde0", "#eef0f2"), 1.5);
   // Two shelves: a box of plasters and a bandage roll; a bottle and a pair of scissors.
@@ -150,34 +153,45 @@ const printer: Painter = (p, o) => {
   const Y = (u: number) => o.y + u * sy;
   const B = (u: number, w: number, t: number, h: number, fill: Fill, r = 1.5) =>
     p.box(X(u), Y(t), w * sx, h * sy, fill, r);
-  p.contact(X(28), Y(48), 27 * sx, 4 * sy, 0.32);
-  // The paper feeder at the back, with its stack.
-  B(12, 32, 0, 10, v("#9aa3ab", "#7d868e"), 2);
-  B(14, 28, 0.6, 7, v("#ffffff", "#ecebe6"), 1);
-  B(14, 28, 3, 0.6, "rgba(0,0,0,0.08)", 0.3);
-  // The body: a soft warm grey box, darker towards the floor.
-  B(0, 56, 7, 41, v("#f4f6f8", "#e2e6ea", "#c3c9cf"), 5);
-  // The lid on top with its smoked glass (the light bar sweeps under it).
-  B(2, 52, 7, 12, v("#d4dadf", "#bcc3c9"), 3);
+  const body = "#e9edf0";
+  p.contact(X(28), Y(49), 27 * sx, 4 * sy, 0.32);
+  // The feeder standing up at the back with its paper.
+  B(11, 34, -1, 11, celShade("#7f8a95", 0.24), 1.6);
+  B(14, 28, -3, 11, "#d9d6cd", 0.6);
+  B(14, 27, -3, 11, "#ffffff", 0.6);
+  B(12, 32, 5, 4, "#7f8a95", 1);
+  // The lid from above: smoked glass in a white rim (the light bar sweeps under it).
+  B(0, 56, 7, 15, celShade(body, 0.2), 3);
+  B(0, 56, 7, 12.4, shade(body, 0.04), 3);
+  p.rect(X(3), Y(7.6), 50 * sx, 0.9, white(0.8));
   const g = COPIER.glass;
-  B(g.x, g.w, g.y, g.h, v("#3c4650", "#2a323a"), 1.5);
-  if (p.rich) B(g.x + 1, g.w - 2, g.y + 0.6, 1.4, white(0.18), 1);
-  // The output slot and the tray lip under it.
+  B(g.x - 1, g.w + 2, g.y - 0.8, g.h + 1.6, celShade("#59636e", 0.3), 1.4);
+  B(g.x, g.w, g.y, g.h, "#36404b", 1);
+  if (p.rich)
+    p.stroke(white(0.3), 1.2, (c) => {
+      c.moveTo(X(g.x + 9), Y(g.y + 1));
+      c.lineTo(X(g.x + 5), Y(g.y + g.h - 1));
+      c.moveTo(X(g.x + 13), Y(g.y + 1));
+      c.lineTo(X(g.x + 9), Y(g.y + g.h - 1));
+    });
+  // The front: a dark waist with the paper slot, then two drawers on castors.
+  B(1, 54, 19, 28, celShade(body, 0.3), 2);
+  B(1, 52, 19, 27, body, 2);
+  B(1, 54, 19, 1.6, dark(0.2), 0.4);
   const s = COPIER.slot;
-  B(s.x - 1, s.w + 2, s.y - 1, s.h + 2, "#c3c9cf", 1);
-  B(s.x, s.w, s.y, s.h, "#2b3036", 0.8);
-  B(7, 32, 33, 2.4, v("#cfd5da", "#aab2b9"), 1);
-  // The control panel: display recess and three buttons (the display and LED are live).
+  B(s.x - 2, s.w + 4, s.y - 2, s.h + 7, celShade("#59636e", 0.2), 1.4);
+  B(s.x, s.w, s.y, s.h, "#1f252c", 0.8);
+  B(s.x - 2, s.w + 4, s.y + 4, 2.6, "#8d98a3", 1);
   const d = COPIER.display;
-  B(d.x - 1.2, d.w + 2.4, d.y - 1.2, d.h + 2.4, "#9aa3ab", 1.5);
-  B(d.x, d.w, d.y, d.h, "#1f2a24", 1);
-  for (let i = 0; i < 3; i++) B(39.5 + i * 3.8, 2.6, 29, 2, i === 2 ? "#2f9e6e" : "#7d868e", 0.8);
-  // The paper drawer with its handle.
-  B(4, 48, 37, 9, v("#e6eaee", "#cdd3d8"), 2);
-  B(4, 48, 37, 0.8, "rgba(0,0,0,0.12)", 0.4);
-  B(22, 12, 40, 1.8, v("#7d868e", "#5a6168"), 0.9);
-  // A strip of shadow under the lid's front edge.
-  B(2, 52, 19, 1, "rgba(0,0,0,0.12)", 0.5);
+  B(d.x - 1.4, d.w + 2.8, d.y - 1.4, d.h + 2.8, celShade("#59636e", 0.3), 1.4);
+  B(d.x, d.w, d.y, d.h, "#1c2a24", 0.8);
+  for (let i = 0; i < 3; i++) B(39.5 + i * 3.8, 2.8, 29, 2.2, ["#8d98a3", "#8d98a3", "#35a878"][i]!, 1);
+  for (const t of [33.4, 40.4]) {
+    B(3.4, 48, t, 6.2, celShade(body, 0.18), 1.2);
+    B(3.4, 47.2, t, 5.2, shade(body, 0.02), 1.2);
+    B(21, 14, t + 1.6, 1.8, celShade("#8d98a3", 0.2), 0.9);
+  }
+  for (const u of [5, 47]) B(u, 4, 46.6, 3, "#24272c", 1.2);
 };
 
 // ---------------------------------------------------------------------------------------------

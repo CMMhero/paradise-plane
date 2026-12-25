@@ -1,0 +1,49 @@
+/* A customer's message, and our line filling up under it. */
+.pz-spec-say {
+  position: relative;
+  border-radius: 1rem 1rem 1rem 0.25rem;
+}
+.pz-spec-bit {
+  border-radius: 0.25rem;
+  transition:
+    background-color 0.25s ease-out,
+    box-shadow 0.25s ease-out;
+}
+.pz-spec-bit[data-on] {
+  background: color-mix(in srgb, var(--bg-accent-primary) 16%, transparent);
+  box-shadow: 0 0 0 0.15em color-mix(in srgb, var(--bg-accent-primary) 16%, transparent);
+}
+.pz-spec-bit[data-done] {
+  text-decoration: underline;
+  text-decoration-color: #2f9e58;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+.pz-spec-tile {
+  transition:
+    background-color 0.15s ease-out,
+    scale 0.15s ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pz-spec-tile:active {
+    scale: 0.97;
+  }
+  html:not([data-gerak="kurangi"]) .pz-spec-in {
+    animation: pz-spec-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--i, 0) * 40ms) backwards;
+  }
+  html:not([data-gerak="kurangi"]) .pz-spec-slot[data-new] {
+    animation: pz-spec-slot 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+@keyframes pz-spec-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pz-spec-slot {
+  0% {
+    transform: translateY(14px) scale(0.85);
+    opacity: 0.2;
+  }
+}

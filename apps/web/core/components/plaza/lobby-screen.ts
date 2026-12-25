@@ -21,7 +21,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import { API_BASE_URL } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import type { HostLobbyTools, HostNasErrorCode } from "@plaza/ui";
+import type { HostLobbyTools, HostNasErrorCode, HostScreenApp } from "@plaza/ui";
 // services
 import { AplikasiSayaService } from "@/services/aplikasi-saya.service";
 // local
@@ -67,7 +67,7 @@ export function useLobbyScreen(
   slug: string,
   userId: string | undefined,
   modul: { chat: boolean; wiki: boolean; stickies: boolean }
-): TLayar {
+): { layar: TLayar; aplikasi: readonly HostScreenApp[] } {
   const { t } = useTranslation();
   const { data: aplikasi } = useSWR(
     userId ? ["PLAZA_APLIKASI_SAYA", userId] : null,
@@ -79,7 +79,7 @@ export function useLobbyScreen(
   );
 
   return useMemo(() => {
-    if (!slug || !userId) return {};
+    if (!slug || !userId) return { layar: {}, aplikasi: [] };
     const asal = window.location.origin;
     const halaman: THalamanSpace[] = [
       { kunci: "home", judul: t("sidebar.home"), path: `/${slug}/` },
@@ -94,7 +94,8 @@ export function useLobbyScreen(
       ...(modul.wiki ? [{ kunci: "wiki", judul: t("wiki_nav"), path: `/${slug}/wiki` }] : []),
       ...(modul.stickies ? [{ kunci: "stickies", judul: t("sidebar.stickies"), path: `/${slug}/stickies` }] : []),
     ];
-    const daftar = [...aplikasiLayar(aplikasi ?? [], { apiBase: API_BASE_URL, asal }), ...halamanLayar(halaman)];
+    const internal = aplikasiLayar(aplikasi ?? [], { apiBase: API_BASE_URL, asal });
+    const daftar = [...internal, ...halamanLayar(halaman)];
     const layar: TLayar = {
       screenApps: async () => daftar,
       resolveTab: async (masukan) => terimaAlamat(masukan, { slug, asal, daftar }),
@@ -112,6 +113,6 @@ export function useLobbyScreen(
         signInUrl: new URL("/api/auth/login?next=/nas", base).toString(),
       };
     }
-    return layar;
+    return { layar, aplikasi: internal };
   }, [slug, userId, aplikasi, modul.chat, modul.wiki, modul.stickies, t]);
 }

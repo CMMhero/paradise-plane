@@ -107,10 +107,10 @@ function WikiBerandaPage() {
         {!mencari && (
           <div className="flex-1 space-y-8 px-page-x py-6">
             <section>
-              <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2">
                   <h2 className="text-14 font-semibold text-primary">{t("wiki_ui.home.pick_division")}</h2>
-                  <span className="rounded-control bg-layer-3 px-2 py-0.5 text-11 text-tertiary">
+                  <span className="shrink-0 rounded-control bg-layer-3 px-2 py-0.5 text-11 whitespace-nowrap text-tertiary">
                     {t("wiki_ui.home.division_count", { count: divisi.length })}
                   </span>
                 </div>

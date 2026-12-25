@@ -11,6 +11,7 @@ import {
 } from "@plaza/contracts";
 import type { ComponentType } from "react";
 import type { ToolSection } from "./boards/lobby-tools-panel";
+import { registerAccessHandlers } from "./world-access";
 import { registerAquariumHandlers } from "./aquarium";
 import { registerAnnexHandlers } from "./world-handlers-annex";
 import { registerGymHandlers } from "./gym-props";
@@ -23,8 +24,13 @@ import { registerRoomHandlers } from "./world-handlers-rooms";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
 import { registerPropHandlers } from "./world-props";
 import { registerOfficeKitHandlers } from "./world-office-kit";
+import { registerFridge } from "./world-fridge";
 import { registerMachineHandlers } from "./world-machines";
+import { registerVacuum } from "./vacuum";
+import { registerGarageHandlers } from "./garage-bays";
 import { registerMushollaHandlers } from "./world-musholla";
+import { registerRestroomHandlers } from "./world-restroom";
+import { registerGuideHandlers } from "./guide-handler";
 
 /**
  * What using a room object does in the browser, and the registry later features plug into.
@@ -59,7 +65,7 @@ export type ObjectRunContext = {
   openTool: (tool: ToolSection) => void;
   toast: (text: string) => void;
   /** Opens one of your own panels beside the room (a display case, a pack box). Missing where there is no lobby page. */
-  openPanel?: (panel: "showcase" | "collection" | "packs" | "inventory") => void;
+  openPanel?: (panel: "showcase" | "collection" | "packs" | "inventory" | "guide") => void;
 };
 
 export type ObjectHandler = {
@@ -175,5 +181,15 @@ registerAnnexHandlers(registerObjectHandler);
 registerOfficeKitHandlers(registerObjectHandler);
 // The musholla (world-musholla.ts).
 registerMushollaHandlers(registerObjectHandler);
+// The restrooms (world-restroom.ts).
+registerRestroomHandlers(registerObjectHandler);
+// Pipo and his guide (guide-panel.tsx).
+registerGuideHandlers(registerObjectHandler);
 // The readers, the water filter and the espresso machine (world-machines.ts).
 registerMachineHandlers(registerObjectHandler);
+registerFridge(registerObjectHandler);
+// The garage's charger, wash bay and car lift (garage-bays.ts).
+registerGarageHandlers(registerObjectHandler);
+// The cashier, the "Go to" screens and the wall pieces that open Plaza's pages (world-access.ts).
+registerAccessHandlers(registerObjectHandler);
+registerVacuum(registerObjectHandler);

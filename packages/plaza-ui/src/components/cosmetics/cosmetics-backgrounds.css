@@ -65,7 +65,7 @@
 
 /* Existing, now moved off the main thread. Each keeps its base on the element. */
 .pz-bg--rain {
-  background: linear-gradient(180deg, #8d97a6 0 58%, #6b7a8b 58%);
+  background: linear-gradient(180deg, #9aa7b8, #5d6d80);
 }
 .pz-bg--rain::before {
   --t: 62px;
@@ -76,46 +76,37 @@
   animation: pz-bg-move 0.9s linear infinite;
 }
 .pz-bg--sakura {
-  background: linear-gradient(180deg, #fff0f5 0 58%, #ffd6e4 58%);
+  background: linear-gradient(180deg, #fff4f8, #ffd0e0);
 }
 .pz-bg--sakura::before {
-  --t: 54px;
-  --dx: 54px;
-  --dy: 54px;
-  background:
-    radial-gradient(ellipse 5px 3px, #f472b6cc 0 100%, transparent 100%) 0 0 / 54px 54px,
-    radial-gradient(ellipse 4px 2.5px, #fbcfe8 0 100%, transparent 100%) 27px 20px / 54px 54px,
-    radial-gradient(ellipse 3px 2px, #f9a8d4 0 100%, transparent 100%) 12px 38px / 54px 54px;
-  animation: pz-bg-move 9s linear infinite;
+  --t: 108px;
+  --dx: 108px;
+  --dy: 108px;
+  background: var(--pz-art-tile-petals) 0 0 / 108px 108px;
+  animation: pz-bg-move 16s linear infinite;
 }
 .pz-bg--confetti {
   background: none;
 }
 .pz-bg--confetti::before {
-  --t: 46px;
-  --dy: 46px;
-  background:
-    radial-gradient(circle, #ff6b9a 3.5px, transparent 3.5px) 0 0 / 46px 46px,
-    radial-gradient(circle, #6bd3ff 3.5px, transparent 3.5px) 23px 12px / 46px 46px,
-    radial-gradient(circle, #ffc46b 3.5px, transparent 3.5px) 10px 30px / 46px 46px;
-  animation: pz-bg-move 6s linear infinite;
+  --t: 92px;
+  --dy: 92px;
+  background: var(--pz-art-tile-confetti) 0 0 / 92px 92px;
+  animation: pz-bg-move 10s linear infinite;
 }
 .pz-bg--starfield {
-  background: linear-gradient(180deg, #1a1d48 0 58%, #2a1650 58%);
+  background: linear-gradient(160deg, #0f1238, #262261 55%, #4a2478);
 }
 .pz-bg--starfield::before {
   --t: 140px;
   --dx: 140px;
-  background:
-    radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent) 0 0 / 140px 140px,
-    radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent) 0 0 / 140px 140px,
-    radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent) 0 0 / 140px 140px;
+  background: var(--pz-art-tile-stars) 0 0 / 140px 140px;
   animation: pz-bg-move 40s linear infinite;
 }
 .pz-bg--cyber {
   background:
     linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
-    linear-gradient(180deg, #0b1030 0 58%, #141a52 58%);
+    linear-gradient(180deg, #0b1030, #1c1f6b 70%, #45207e);
 }
 .pz-bg--cyber::before {
   --t: 22px;
@@ -126,66 +117,43 @@
 .pz-bg--clouds::before {
   --t: 160px;
   --dx: 160px;
-  background:
-    radial-gradient(ellipse 26px 12px at 20% 30%, #fff 0 100%, transparent 100%) 0 0 / 160px 90px,
-    radial-gradient(ellipse 20px 10px at 70% 65%, #ffffffdd 0 100%, transparent 100%) 0 0 / 160px 90px;
+  background: var(--pz-art-tile-clouds) 0 0 / 160px 90px;
   animation: pz-bg-move 30s linear infinite;
 }
 .pz-bg--clouds {
-  background: linear-gradient(180deg, #7dd3fc 0 58%, #a5dcfb 58%);
+  background: linear-gradient(180deg, #5cc0f5, #bfe6fb);
 }
 .pz-bg--circuit {
-  background: linear-gradient(180deg, #064e3b 0 58%, #033a2c 58%);
+  background: linear-gradient(160deg, #075e4a, #03352a);
 }
 .pz-bg--circuit::before {
-  --t: 40px;
-  --dy: 40px;
-  background:
-    radial-gradient(circle, #34d399 2.2px, transparent 2.2px) 0 0 / 40px 40px,
-    linear-gradient(90deg, transparent 19px, #34d39966 19px 21px, transparent 21px) 0 0 / 40px 40px,
-    linear-gradient(transparent 19px, #34d39944 19px 21px, transparent 21px) 20px 0 / 40px 40px;
-  animation: pz-bg-move 8s linear infinite;
+  --t: 80px;
+  --dy: 80px;
+  background: var(--pz-art-tile-circuit) 0 0 / 80px 80px;
+  animation: pz-bg-move 16s linear infinite;
 }
 .pz-bg--aurora {
-  background: #0f1d3a33;
+  background: var(--pz-art-scene-aurora) center / cover;
 }
 .pz-bg--aurora::before {
+  /* A paler veil that slides across the curtains. */
   inset: 0 -200% 0 0;
-  background: linear-gradient(
-    90deg,
-    #22d3ee55 0 5.56%,
-    #7c3aed55 0 11.11%,
-    #34d39955 0 16.67%,
-    #22d3ee55 0 22.22%,
-    #7c3aed55 0 27.78%,
-    #34d39955 0 33.33%,
-    #22d3ee55 0 38.89%,
-    #7c3aed55 0 44.44%,
-    #34d39955 0 50%,
-    #22d3ee55 0 55.56%,
-    #7c3aed55 0 61.11%,
-    #34d39955 0 66.67%,
-    #22d3ee55 0 72.22%,
-    #7c3aed55 0 77.78%,
-    #34d39955 0 83.33%,
-    #22d3ee55 0 88.89%,
-    #7c3aed55 0 94.44%,
-    #34d39955 0
+  background: repeating-linear-gradient(
+    100deg,
+    transparent 0 9%,
+    #7ff5d42e 14%,
+    #b79bff38 18%,
+    transparent 24% 33.333%
   );
-  animation: pz-bg-move 14s linear infinite;
+  animation: pz-bg-move 24s linear infinite;
   --dx: -33.333%;
 }
 .pz-bg--nebula {
-  background:
-    radial-gradient(ellipse 30% 26% at 25% 40%, #ec489988 0 100%, transparent 100%),
-    radial-gradient(ellipse 30% 26% at 75% 60%, #6366f188 0 100%, transparent 100%),
-    linear-gradient(180deg, #1e1b4b 0 58%, #2e0a52 58%);
+  background: var(--pz-art-scene-nebula) center / cover;
 }
 .pz-bg--nebula::before {
   inset: 0;
-  background:
-    radial-gradient(1.5px 1.5px at 25% 35%, #fff 50%, transparent) 0 0 / 110px 110px,
-    radial-gradient(1px 1px at 65% 75%, #fff 50%, transparent) 0 0 / 110px 110px;
+  background: var(--pz-art-tile-stars) 30px 20px / 140px 140px;
   animation: pz-bg-fade 5s ease-in-out infinite;
 }
 
@@ -193,7 +161,7 @@
 
 /* Snowfall: two sheets of flakes at different sizes and speeds over a winter dusk. */
 .pz-bg--snowfall {
-  background: linear-gradient(180deg, #9db7d6 0 58%, #7f9bc0 58%);
+  background: var(--pz-art-scene-pines) center / cover;
 }
 .pz-bg--snowfall::before {
   --t: 180px;
@@ -215,7 +183,7 @@
   background:
     radial-gradient(ellipse 38% 20% at 14% 104%, #06150e 0 100%, transparent 100%),
     radial-gradient(ellipse 44% 24% at 78% 106%, #071a10 0 100%, transparent 100%),
-    linear-gradient(180deg, #0f3322 0 58%, #0a2418 58%);
+    linear-gradient(180deg, #0a2230, #14513a);
 }
 .pz-bg--fireflies::before {
   --t: 160px;
@@ -238,12 +206,12 @@
 
 /* Koi pond: lily pads and two koi drifting by on slow water. */
 .pz-bg--pond {
-  background: linear-gradient(180deg, #2aa6cf 0 58%, #1b8db3 58%);
+  background: linear-gradient(160deg, #3fc0dc, #14739b);
 }
 .pz-bg--pond::before {
-  --t: 160px;
-  --dx: -160px;
-  background: var(--pz-art-pond-pads) 0 0 / 160px 160px;
+  --t: 110px;
+  --dx: -110px;
+  background: var(--pz-art-pond-pads) 24px 58px / 110px 110px;
   animation: pz-bg-move 120s linear infinite;
 }
 .pz-bg--pond::after {
@@ -256,8 +224,8 @@
 /* Forge: sparks rising off hot steel. */
 .pz-bg--forge {
   background:
-    radial-gradient(ellipse 80% 34% at 50% 112%, #ff6a1acc 0 100%, transparent 100%),
-    linear-gradient(180deg, #1b1410 0 58%, #2a1a12 58%);
+    radial-gradient(ellipse 80% 34% at 50% 112%, #ffb347 0, #ff6a1acc 40%, #ff6a1a00 100%),
+    linear-gradient(180deg, #171110, #3a1d12);
 }
 .pz-bg--forge::before {
   --t: 130px;
@@ -274,9 +242,103 @@
   animation: pz-bg-move 8.5s linear infinite;
 }
 
+/*
+ * A card frame over a background (2.48). The frame paints no fill, so the one background shows inside it too and in
+ * the gaps between the plates. The line is the frame's own paint masked down to its rim. Frames that turn do it on a
+ * small conic tile scaled up over the card: only the compositor works, where the filled frame repaints the whole card.
+ */
+.pz-bg:not(.pz-bg--none) {
+  padding: var(--pz-rim, 1rem);
+}
+.pz-card.pz-card--line {
+  padding: calc(var(--pz-frame-w) + var(--pz-gap, 0.75rem));
+  border-radius: calc(var(--pz-inner) + var(--pz-gap, 0.75rem) + var(--pz-frame-w));
+  background: none;
+  animation: none;
+}
+.pz-card > .pz-line {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+  padding: var(--pz-frame-w);
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.pz-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pz-frame);
+}
+.pz-card--holo > .pz-line,
+.pz-card--aurora > .pz-line,
+.pz-card--season-champion > .pz-line {
+  container-type: size;
+}
+.pz-card--holo > .pz-line::before,
+.pz-card--aurora > .pz-line::before,
+.pz-card--season-champion > .pz-line::before {
+  /* A tenth of the longer side, scaled past the diagonal (at most 1.42 of it). */
+  inset: calc(50% - 5cqmax) auto auto calc(50% - 5cqmax);
+  width: 10cqmax;
+  height: 10cqmax;
+  scale: 14.4;
+  will-change: transform;
+  animation: pz-line-turn 7s linear infinite;
+}
+.pz-card--aurora > .pz-line::before {
+  background: conic-gradient(#22d3ee 0 33.33%, #7c3aed 0 66.67%, #34d399 0);
+  animation-duration: 8s;
+}
+.pz-card--season-champion > .pz-line::before {
+  animation-duration: 5s;
+}
+@keyframes pz-line-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/*
+ * The worn background behind the app itself (2.48), for the person who wears it. One layer the host puts behind its
+ * panels: it does not scroll, so scrolling repaints nothing, and a wash of the surface colour quiets it. Text never
+ * stands on it, only on the opaque panels in front. Still on touch screens (battery) and under reduced motion.
+ */
+.pz-app-bg {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  contain: strict;
+  pointer-events: none;
+  background: var(--bg-canvas);
+}
+.pz-app-bg > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+.pz-app-bg > .pz-app-wash {
+  background: color-mix(in srgb, var(--bg-canvas) 38%, transparent);
+}
+@media (pointer: coarse) {
+  .pz-app-bg > .pz-bg::before,
+  .pz-app-bg > .pz-bg::after {
+    animation-play-state: paused;
+  }
+}
+@media print {
+  .pz-app-bg {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pz-bg::before,
-  .pz-bg::after {
+  .pz-bg::after,
+  .pz-line::before {
     animation: none !important;
   }
 }

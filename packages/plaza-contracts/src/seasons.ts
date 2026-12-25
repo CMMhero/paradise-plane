@@ -403,9 +403,9 @@ export function seasonGreetingKey(season: Pick<LobbySeason, "id" | "start" | "so
  * - `exclusive`: parts made for the season. Everyone may pick them while it is on; outside it they
  *   open only at a high level (the `lobby-unlocks.ts` table), so they stay rare.
  *
- * Slots match `LobbyAvatar` fields (`hat`, `extra`, `aura`, `outfit`).
+ * Slots match `LobbyAvatar` fields (`hat`, `extra`, `aura`, `outfit`, `pet`).
  */
-export type SeasonalPart = { slot: "hat" | "extra" | "aura" | "outfit"; id: string };
+export type SeasonalPart = { slot: "hat" | "extra" | "aura" | "outfit" | "pet"; id: string };
 
 export const SEASONAL_PARTS: Readonly<Record<SeasonId, { featured: SeasonalPart[]; exclusive: SeasonalPart[] }>> = {
   christmas: {
@@ -413,6 +413,8 @@ export const SEASONAL_PARTS: Readonly<Record<SeasonId, { featured: SeasonalPart[
       { slot: "aura", id: "snow" },
       { slot: "extra", id: "scarf" },
       { slot: "outfit", id: "sweater" },
+      { slot: "pet", id: "snowman" },
+      { slot: "pet", id: "gingerbread" },
     ],
     exclusive: [
       { slot: "hat", id: "santa" },
@@ -431,7 +433,10 @@ export const SEASONAL_PARTS: Readonly<Record<SeasonId, { featured: SeasonalPart[
     exclusive: [{ slot: "hat", id: "heart-band" }],
   },
   imlek: {
-    featured: [{ slot: "aura", id: "sparkle" }],
+    featured: [
+      { slot: "pet", id: "barongsai" },
+      { slot: "aura", id: "sparkle" },
+    ],
     exclusive: [
       { slot: "hat", id: "imlek-cap" },
       { slot: "outfit", id: "cheongsam" },
@@ -471,7 +476,10 @@ export const SEASONAL_PARTS: Readonly<Record<SeasonId, { featured: SeasonalPart[
     exclusive: [{ slot: "outfit", id: "kebaya" }],
   },
   merdeka: {
-    featured: [{ slot: "hat", id: "headband" }],
+    featured: [
+      { slot: "pet", id: "ondel-ondel" },
+      { slot: "hat", id: "headband" },
+    ],
     exclusive: [{ slot: "hat", id: "merdeka-band" }],
   },
   halloween: {
@@ -479,6 +487,8 @@ export const SEASONAL_PARTS: Readonly<Record<SeasonId, { featured: SeasonalPart[
       { slot: "hat", id: "wizard" },
       { slot: "extra", id: "cape" },
       { slot: "aura", id: "flames" },
+      { slot: "pet", id: "pumpkin" },
+      { slot: "pet", id: "bat" },
     ],
     exclusive: [
       { slot: "hat", id: "witch" },

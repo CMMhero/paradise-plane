@@ -1,4 +1,5 @@
 import { Crowns, SeasonBoard, type WeekId } from "@plaza/contracts";
+import { Archive, FileText, Package, SquareKanban, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Button } from "../../components/ui/button";
@@ -152,7 +153,11 @@ function SeasonsShelf() {
   );
 }
 
-const KIND_GLYPH: Record<HostArchiveItem["kind"], string> = { "work-item": "🗂️", page: "📄", other: "📦" };
+const KIND_GLYPH: Record<HostArchiveItem["kind"], LucideIcon> = {
+  "work-item": SquareKanban,
+  page: FileText,
+  other: Package,
+};
 
 /** The host's archived work: a search box and the results, each opening in the host. */
 export function HostShelf({ archive }: { archive: HostArchive }) {
@@ -211,12 +216,13 @@ export function HostShelf({ archive }: { archive: HostArchive }) {
         <ul className="flex flex-col gap-1">
           {found.items.map((item) => {
             const href = safeHref(item.href);
+            const Glyph = KIND_GLYPH[item.kind];
             return (
               <li
                 key={item.id}
                 className="flex items-start gap-2 rounded-md p-1.5 text-13 hover:bg-[rgba(127,127,127,0.08)]"
               >
-                <span aria-hidden>{KIND_GLYPH[item.kind]}</span>
+                <Glyph aria-hidden className="size-4 shrink-0 text-secondary" />
                 <span className="min-w-0 flex-1">
                   {href ? (
                     <a
@@ -251,9 +257,7 @@ export function HostShelf({ archive }: { archive: HostArchive }) {
 function NoHostShelf() {
   return (
     <div className="flex flex-col items-center gap-2 p-4 text-center">
-      <span aria-hidden className="text-32">
-        🗃️
-      </span>
+      <Archive aria-hidden className="size-8 text-secondary" />
       <p className="text-14 font-medium">Archived work lives in Space</p>
       <p className="text-12 text-secondary">
         Open the lobby from Space to search closed work items and archived pages here. Plaza keeps the crowns and

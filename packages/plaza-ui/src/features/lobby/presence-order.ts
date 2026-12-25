@@ -44,7 +44,7 @@ export function peopleSections(
   const needle = query.trim().toLocaleLowerCase();
   const matches = (person: LobbyOnline) =>
     !needle ||
-    [person.name, person.badge?.code ?? "", roomName(person.room)].some((text) =>
+    [person.name, person.badge?.code ?? "", person.moment ? "" : roomName(person.room)].some((text) =>
       text.toLocaleLowerCase().includes(needle),
     );
   const sectionOf = (person: LobbyOnline): PeopleSectionId =>

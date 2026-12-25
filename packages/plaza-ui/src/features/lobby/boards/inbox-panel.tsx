@@ -1,3 +1,4 @@
+import { useHostPageClick } from "../lobby-openers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -101,6 +102,7 @@ function InboxDetail({
   onSnooze: (choice: "later" | "tomorrow") => void;
 }) {
   const href = safeHref(item.href);
+  const openHere = useHostPageClick(href ?? "");
   return (
     <article className="flex flex-col gap-3" aria-label="Inbox item">
       <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +151,7 @@ function InboxDetail({
       </div>
       {href && (
         <Button variant="outline" size="sm" className="w-fit" asChild>
-          <a href={href} target="_blank" rel="noopener noreferrer">
+          <a href={href} target="_blank" rel="noopener noreferrer" onClick={openHere}>
             Open in {tools.hostName ?? "a new tab"} <ExternalLink aria-hidden />
           </a>
         </Button>
@@ -160,6 +162,7 @@ function InboxDetail({
 
 /** The Inbox work panel. */
 export function InboxPanel({ tools }: { tools: HostLobbyTools }) {
+  const openInbox = useHostPageClick(tools.links?.inbox ?? "");
   const client = useQueryClient();
   const now = useNow(60_000).getTime();
   const [filter, setFilter] = useState<HostInboxFilter>("all");
@@ -292,7 +295,7 @@ export function InboxPanel({ tools }: { tools: HostLobbyTools }) {
           )}
           {tools.links?.inbox && safeHref(tools.links.inbox) && (
             <Button variant="link" size="sm" className="w-fit px-0 pointer-coarse:min-h-11" asChild>
-              <a href={safeHref(tools.links.inbox)} target="_blank" rel="noopener noreferrer">
+              <a href={safeHref(tools.links.inbox)} target="_blank" rel="noopener noreferrer" onClick={openInbox}>
                 Open the full inbox <ExternalLink aria-hidden />
               </a>
             </Button>

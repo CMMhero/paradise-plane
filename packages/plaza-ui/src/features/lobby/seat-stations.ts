@@ -1,8 +1,10 @@
-import type { Seat } from "@plaza/contracts";
+import { isPrivateSeat, type Seat } from "@plaza/contracts";
+import { restroomStation } from "./world-restroom";
 import type { DrawPerson } from "./lobby-draw";
 import { figureSeed } from "./figure-draw";
 import { lerp, noise1, smoothstep } from "./procedural";
-import { deskTop } from "./room-art";
+import { FAR_KEYS, FAR_MOUSE } from "./prop-desk";
+import { deskEdge } from "./room-art";
 import { registerSeatStations, type Station } from "./stations";
 
 /**
@@ -21,6 +23,9 @@ const writing = new Set<string>();
 export const typingPace = (t: number, seed: number): number =>
   smoothstep(noise1(t / 4.5 + (seed % 97), seed % 13) * 2.2 + 0.55);
 
+/** Off the desk on the way between the keys and the mouse. */
+const lifted = (k: number) => 4 * k * (1 - k);
+
 const atDesk: Station = {
   spots: (o) => [{ x: o.x, y: o.y }],
   mountMs: 700,
@@ -31,15 +36,18 @@ const atDesk: Station = {
     const beat = b.t * 21 + noise1(b.t * 3, seed % 31) * 2;
     const l = Math.max(0, Math.sin(beat)) * pace;
     const r = Math.max(0, Math.sin(beat + 2.4)) * pace;
-    // The right hand goes to the mouse between bursts now and then.
-    const mouse = b.still ? 0 : smoothstep((noise1(b.t / 3.1 + (seed % 53), 7) - 0.35) * 5) * (1 - pace);
-    const keys = deskTop({ y: s.object.y, facing: "down" }) + 15 - s.object.y;
+    // Their right hand, on our left as they face us, goes to the mouse between bursts now and then.
+    const mouse = b.still ? 0 : smoothstep((noise1(b.t / 3.1 + (seed % 53), 7) - 0.2) * 5) * (1 - pace);
+    // Over the keys, the elbows stay bent at the sides; on the mouse it slides a little and clicks.
+    const { y, slope } = deskEdge(s.object);
+    const edge = y - s.object.y;
+    const slide = noise1(b.t * 1.6, seed % 23);
+    const click = Math.max(0, Math.sin(b.t * 2.3 + seed) - 0.94) * 12;
     p.hands = true;
-    p.armStretch = 3.2;
-    p.lx = -4.6 + noise1(b.t * 2.2, seed % 17) * 1.4 * pace;
-    p.ly = keys - l * 1.7;
-    p.rx = lerp(4.6 + noise1(b.t * 2.4, seed % 19) * 1.4 * pace, 15, mouse);
-    p.ry = keys - r * 1.7 + mouse * 1.5;
+    p.lx = lerp(FAR_KEYS.x - 4.7 + noise1(b.t * 2.2, seed % 17) * 1.3 * pace, FAR_MOUSE.x + slide * 0.7, mouse);
+    p.ly = edge + slope * p.lx + lerp(FAR_KEYS.y - l * 1.5, FAR_MOUSE.y - 1 + click * 0.5, mouse) - lifted(mouse) * 1.8;
+    p.rx = FAR_KEYS.x + 4.7 + noise1(b.t * 2.4, seed % 19) * 1.3 * pace;
+    p.ry = edge + slope * p.rx + FAR_KEYS.y - r * 1.5;
   },
 };
 
@@ -121,7 +129,6 @@ const onRug: Station = {
     p.ownSit = true;
     p.armsFar = true;
     p.facing = "up";
-    p.armStretch = 1.8;
     p.sit = lerp(from.sit, to.sit, k);
     p.bow = lerp(from.bow, to.bow, k);
     p.crouch = lerp(from.crouch, to.crouch, k) * (1 - p.sit);
@@ -150,6 +157,7 @@ function rule(room: { id: string }, seat: Seat, drawn: DrawPerson, now: number):
     else writing.delete(person.sub);
     return atDesk;
   }
+  if (isPrivateSeat(seat)) return restroomStation(room, seat);
   return room.id === "musholla" && seat.id.startsWith("rug-") ? onRug : null;
 }
 

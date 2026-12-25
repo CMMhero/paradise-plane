@@ -144,7 +144,8 @@ describe("the cup in the hand", () => {
     expect(drinkInHand("ana", status("latte"), NOW - 1)).toBeNull();
     expect(drinkInHand("ana", status("latte"), NOW + 1)).toBe("latte");
     expect(drinkInHand("ana", status("latte"), NOW + 20_000)).toBeNull();
-    expect(drinkInHand("ana", status(), NOW + 1)).toBeNull();
+    // The older machines do not name the drink: a plain cup of it.
+    expect(drinkInHand("ana", status(), NOW + 1)).toBe("americano");
     leaveCup("ana", NOW + 30_000);
     expect(drinkInHand("ana", status("latte"), NOW + 1)).toBeNull();
     takeCup("ana");

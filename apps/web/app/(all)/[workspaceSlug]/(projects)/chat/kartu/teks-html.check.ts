@@ -62,6 +62,8 @@ const kartu = bacaKartuTugas(
   label
 );
 assert.equal(kartu.detail.komentar, "Halo @Budi Santoso");
-assert.deepEqual(kartu.detail.perubahan, ["description → baru dua"]);
+assert.deepEqual(kartu.detail.perubahan, [
+  { field: "description", lama: "lama", baru: "baru dua", tambah: [], hapus: [] },
+]);
 
 console.log("teks-html: semua pemeriksaan lolos");

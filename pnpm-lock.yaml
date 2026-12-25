@@ -727,6 +727,9 @@ importers:
       '@plaza/contracts':
         specifier: workspace:*
         version: link:../../packages/plaza-contracts
+      '@plaza/ui':
+        specifier: workspace:*
+        version: link:../../packages/plaza-ui
       '@react-router/node':
         specifier: 'catalog:'
         version: 7.15.0(react-router@7.15.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(typescript@5.8.3)

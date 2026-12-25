@@ -1,17 +1,16 @@
 import {
   buildWarehouse,
-  dockPose,
   overlap,
   PuzzleDate,
   TRUCK_BODY,
-  TRUCK_SPEED,
   type RackRunLoad,
   type RackRunMove,
   type RackRunToday,
 } from "@plaza/contracts";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { debrief, placeOf } from "./debrief";
-import { KNOCK_SPEED, newTruck, STEP_S, stepTruck, stickControls, topSpeed, wrap, type Controls } from "./drive";
+import { CARRY } from "./drive";
+import { neighbour, spotsOf } from "./floor-spots";
 import { createSession, type Answer, type SessionEvent } from "./session";
 
 /** A browser's storage, without a browser. */
@@ -19,80 +18,6 @@ const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
   getItem: (key: string) => store.get(key) ?? null,
   setItem: (key: string, value: string) => void store.set(key, value),
-});
-
-const IDLE: Controls = { throttle: 0, steer: 0 };
-const run = (truck: ReturnType<typeof newTruck>, controls: Controls, seconds: number, solids = NOTHING) => {
-  let hit = 0;
-  for (let t = 0; t < seconds; t += STEP_S) hit = Math.max(hit, stepTruck(truck, controls, solids, "none"));
-  return hit;
-};
-const NOTHING: { x: number; y: number; w: number; h: number }[] = [];
-
-describe("driving", () => {
-  test("gathers speed, coasts to a stop and brakes harder than it coasts", () => {
-    const truck = newTruck({ x: 0, y: 0, h: 0 });
-    run(truck, { throttle: 1, steer: 0 }, 2);
-    expect(truck.v).toBeCloseTo(TRUCK_SPEED);
-    const braking = { ...truck };
-    run(truck, IDLE, 0.3);
-    run(braking, { throttle: -1, steer: 0 }, 0.3);
-    expect(truck.v).toBeGreaterThan(braking.v);
-    run(truck, IDLE, 2);
-    expect(truck.v).toBe(0);
-  });
-
-  test("steers with the rear wheels: the front turns in while the tail swings out", () => {
-    const truck = newTruck({ x: 0, y: 0, h: 0 });
-    const tail = () => truck.y - Math.sin(truck.h) * 54;
-    run(truck, { throttle: 0.4, steer: 1 }, 0.5);
-    expect(truck.h).toBeGreaterThan(0.1);
-    expect(tail()).toBeLessThan(-3);
-  });
-
-  test("backing up with the wheel to the right turns the other way", () => {
-    const truck = newTruck({ x: 0, y: 0, h: 0 });
-    run(truck, { throttle: -1, steer: 1 }, 0.6);
-    expect(truck.h).toBeLessThan(-0.1);
-  });
-
-  test("crawls with the forks up", () => {
-    const truck = newTruck({ x: 0, y: 0, h: 0 });
-    truck.mast = 2;
-    expect(topSpeed(truck, true)).toBeLessThan(TRUCK_SPEED / 2);
-  });
-
-  test("stops at a wall, never inside it, and only a fast hit is a knock", () => {
-    const wall = [{ x: 100, y: -100, w: 50, h: 200 }];
-    const fast = newTruck({ x: 0, y: 0, h: 0 });
-    expect(run(fast, { throttle: 1, steer: 0 }, 2, wall)).toBeGreaterThan(KNOCK_SPEED);
-    expect(Math.abs(overlap(fast, TRUCK_BODY, wall[0]!)?.x ?? 0)).toBeLessThan(1);
-    const slow = newTruck({ x: 70, y: 0, h: 0 });
-    expect(run(slow, { throttle: 0.2, steer: 0 }, 2, wall)).toBeLessThan(KNOCK_SPEED);
-  });
-
-  test("slides along a rack it touches at an angle", () => {
-    const rack = [{ x: -500, y: 40, w: 2000, h: 50 }];
-    const truck = newTruck({ x: 0, y: 0, h: 0.35 });
-    run(truck, { throttle: 1, steer: 0 }, 2, rack);
-    expect(truck.x).toBeGreaterThan(60);
-    expect(
-      rack.every((rect) => Math.hypot(...Object.values(overlap(truck, TRUCK_BODY, rect) ?? { x: 0, y: 0 })) < 0.5),
-    ).toBe(true);
-  });
-
-  test("the stick turns the truck to where it points, and backs up when that is behind", () => {
-    for (const angle of [-3, -2, -1, 0, 1, 2, 3]) {
-      const truck = newTruck({ x: 0, y: 0, h: 0 });
-      let reversing = false;
-      for (let t = 0; t < 4; t += STEP_S) {
-        const wish = stickControls(truck.h, angle, 1, reversing);
-        reversing = wish.reversing;
-        stepTruck(truck, wish, NOTHING, "none");
-      }
-      expect(Math.abs(wrap(Math.atan2(truck.y, truck.x) - angle)), `stick at ${angle}`).toBeLessThan(0.5);
-    }
-  });
 });
 
 const goods = { kind: "flange", material: "carbon", grade: "A105 carbon steel", rating: "Class 150" } as const;
@@ -128,6 +53,8 @@ const day = (over: Partial<RackRunToday> = {}): RackRunToday => ({
   loads: [load({}), load({ id: "O1", dir: "out", pad: null, weight: null, name: "Blind flange" })],
   stock: [{ ...goods, name: "Blind flange", size: '3"', bin: "A-02-2", weight: 600, lot: "2026-02-01" }],
   carrying: null,
+  jobs: [],
+  allowed: 5,
   max_mistakes: 3,
   mistakes: [],
   knocks: 0,
@@ -141,108 +68,179 @@ const day = (over: Partial<RackRunToday> = {}): RackRunToday => ({
 describe("a shift", () => {
   beforeEach(() => store.clear());
 
-  function shift(start: RackRunToday, reply: (move: RackRunMove) => { answer: Answer; today: RackRunToday | null }) {
+  function shift(start = day(), { reply = "ok" as Answer, still = false } = {}) {
     const events: SessionEvent["type"][] = [];
-    const said: string[] = [];
-    const send = vi.fn(async (move: RackRunMove) => reply(move));
+    const sent: RackRunMove[] = [];
+    const ago: number[] = [];
     const session = createSession({
       today: start,
-      send,
-      say: (text) => said.push(text),
-      emit: (e) => events.push(e.type),
+      send: async (move, since) => {
+        sent.push(move);
+        if (move.type === "done") ago.push(since());
+        return move.type === "send" ? reply : "ok";
+      },
+      emit: (event) => events.push(event.type),
+      still: () => still,
     });
-    const wait = async (seconds: number, controls = IDLE) => {
+    const seen = { moved: 0, speed: 0, back: false, mast: 0 };
+    const play = async (seconds: number) => {
       for (let t = 0; t < seconds; t += 1 / 60) {
-        session.frame(1 / 60, controls);
+        const { x, y } = session.truck;
+        session.frame(1 / 60);
+        seen.moved = Math.max(seen.moved, Math.hypot(session.truck.x - x, session.truck.y - y));
+        seen.speed = Math.max(seen.speed, session.truck.v);
+        seen.back ||= session.truck.v < -20;
+        seen.mast = Math.max(seen.mast, session.truck.mast);
         await Promise.resolve();
       }
     };
-    const stand = (stop: Parameters<typeof dockPose>[0], back: number) =>
-      Object.assign(session.truck, dockPose(stop, back), { v: 0 });
-    return { session, send, events, said, wait, stand };
+    const settle = async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    };
+    return { session, sent, ago, events, play, settle, seen };
   }
 
-  test("picks a delivery up, carries it and puts it in the bin and level the forks are at", async () => {
-    const start = day();
-    const carrying = day({ status: "playing", carrying: "D1" });
-    const placed = day({ status: "playing", loads: [load({ placed: "A-02-1" }), start.loads[1]!] });
-    const s = shift(start, (move) => ({ answer: "ok", today: move.type === "place" ? placed : carrying }));
-    s.session.act();
-    expect(s.said).toEqual(["Drive the forks up to a load"]);
-    s.stand(s.session.waiting[0]!, 40);
-    await s.wait(0.1);
-    expect(s.session.hud).toMatchObject({ ready: true, action: "Pick up", look: "D1" });
-    s.session.act();
-    await s.wait(3);
-    expect(s.session.carrying?.id).toBe("D1");
-    const bay = buildWarehouse(start.floor).bays.find((entry) => entry.code === "A-02")!;
-    s.stand(bay, 60);
-    await s.wait(0.1);
-    expect(s.session.hud.action).toBe("Put in A-02-1");
-    s.session.act();
-    await s.wait(3);
-    expect(s.send.mock.calls.map(([move]) => move)).toEqual([
-      { type: "pick", load: "D1" },
-      { type: "place", load: "D1", bin: "A-02-1", knocks: 0 },
+  test("one job: the truck fetches the pallet, sets it down in its bin and backs out", async () => {
+    const s = shift();
+    expect(s.session.give("D1", null, "A-02-1")).toBeNull();
+    await s.play(20);
+    expect(s.sent).toEqual([
+      { type: "send", load: "D1", from: null, bin: "A-02-1" },
+      { type: "done", load: "D1", ago: 0 },
     ]);
-    expect(s.session.carrying).toBeNull();
     expect(s.session.bins.get("A-02-1")).toMatchObject({ id: "D1" });
-    expect(s.events).toContain("right");
-    expect(s.session.op).toBeNull();
+    expect(s.session.waiting).toHaveLength(0);
+    expect(s.session).toMatchObject({ carrying: null, doing: null, inside: null, busy: false });
+    expect(s.events).toEqual(["queue", "lift", "set", "right"]);
+    expect(s.seen.back).toBe(true);
+    // Never faster on the screen than it drives: no jumps.
+    expect(s.seen.moved).toBeLessThan(s.seen.speed / 60 + 2);
+    expect(s.session.warehouse.solids.some((rect) => overlap(s.session.truck, TRUCK_BODY, rect))).toBe(false);
+    expect(s.session.truck.v).toBe(0);
   });
 
-  test("a wrong bin leaves the load on the forks, clear of the rack; a full one is never sent", async () => {
-    const carrying = day({ status: "playing", carrying: "D1" });
-    const wrong = { ...carrying, mistakes: [{ load: "D1", bin: "A-02-3", why: "level" as const }] };
-    const s = shift(carrying, () => ({ answer: "wrong", today: wrong }));
-    const bay = s.session.warehouse.bays.find((entry) => entry.code === "A-02")!;
-    s.stand(bay, 60);
-    s.session.level(2);
-    await s.wait(1);
-    s.session.act();
-    expect(s.said).toEqual(["A-02-2 is full"]);
-    s.session.level(3);
-    await s.wait(1);
-    s.session.act();
-    await s.wait(3);
-    expect(s.session.carrying?.id).toBe("D1");
-    expect(s.session.op).toBeNull();
-    await s.wait(0.5);
-    s.session.act();
-    expect(s.said.at(-1)).toBe("Already tried A-02-3");
-    expect(s.send).toHaveBeenCalledTimes(1);
+  test("planned ahead, one job runs on into the next, and the lot comes from its level", async () => {
+    const s = shift();
+    s.session.give("O1", "A-02-2", "OUT-1");
+    // The bin an order empties can be given away at once.
+    expect(s.session.give("D1", null, "A-02-2")).toBeNull();
+    expect(s.session.planned().get("A-02-2")).toMatchObject({ id: "D1" });
+    await s.play(32);
+    expect(s.sent.map((move) => `${move.type} ${move.load}`)).toEqual(["send O1", "send D1", "done O1", "done D1"]);
+    expect(s.session.bins.get("OUT-1")).toMatchObject({ id: "O1" });
+    expect(s.session.bins.get("A-02-2")).toMatchObject({ id: "D1" });
+    expect(s.seen.mast).toBeCloseTo(1 + CARRY, 1);
   });
 
-  test("takes an ordered pallet from its bin and leaves the rest of the stock alone", async () => {
-    const start = day();
-    const s = shift(start, () => ({ answer: "ok", today: day({ status: "playing", carrying: "O1", stock: [] }) }));
-    const bay = s.session.warehouse.bays.find((entry) => entry.code === "A-02")!;
-    s.stand(bay, 50);
-    s.session.level(2);
-    await s.wait(1);
-    expect(s.session.hud.action).toBe("Take from A-02-2");
-    s.session.act();
-    await s.wait(3);
-    expect(s.send).toHaveBeenCalledWith({ type: "take", bin: "A-02-2" });
-    expect(s.session.carrying?.id).toBe("O1");
-    expect(s.session.bins.has("A-02-2")).toBe(false);
+  test("what cannot be is said in one line and never sent", async () => {
+    const s = shift();
+    expect(s.session.give("D1", null, "A-02-2")).toBe("A-02-2 is full. Ship order O1 first, then it is free.");
+    s.session.give("D1", null, "A-02-1");
+    expect(s.session.give("D1", null, "A-02-3")).toBe("D1 is already planned.");
+    expect(s.session.give("O1", "A-02-2", "A-02-1")).toBe("A-02-1 is full.");
+    await s.play(18);
+    expect(s.session.give("D1", null, "A-02-3")).toBe("D1 is already in its place.");
+    const tried = day({ mistakes: [{ load: "D1", bin: "A-03-1", why: "bay" }] });
+    expect(shift(tried).session.give("D1", null, "A-03-1")).toBe("You already tried A-03-1.");
+    expect(s.sent.filter((move) => move.type === "send")).toHaveLength(1);
   });
 
-  test("a reload puts the truck back where it was, with what the server says it carries", async () => {
-    const carrying = day({ status: "playing", carrying: "D1" });
-    const reply = () => ({ answer: "ok" as const, today: null });
-    const first = shift(carrying, reply);
-    Object.assign(first.session.truck, { x: 400, y: 160, h: 0, v: 0 });
-    await first.wait(0.6);
-    const second = shift(carrying, reply);
-    expect(second.session.truck).toMatchObject({ x: 400, y: 160, h: 0 });
+  test("a wrong place leaves the plan and the truck where they were", async () => {
+    const s = shift(day(), { reply: "wrong" });
+    const { x, y } = s.session.truck;
+    s.session.give("D1", null, "A-03-1");
+    await s.play(3);
+    expect(s.session).toMatchObject({ busy: false, truck: { x, y } });
+    expect(s.session.waiting).toHaveLength(1);
+    expect(s.events).toEqual(["wrong"]);
+  });
+
+  test("a planned move can be taken back, and takes along the one that needs its bin", async () => {
+    const three = day({ loads: [...day().loads, load({ id: "D2", pad: 1, size: '6"', weight: 1000 })] });
+    const s = shift(three);
+    s.session.give("D2", null, "A-04-1");
+    s.session.give("O1", "A-02-2", "OUT-1");
+    s.session.give("D1", null, "A-02-2");
+    await s.play(1);
+    expect(s.session.doing?.load).toBe("D2");
+    s.session.undo("D2");
+    expect(s.session.doing?.load).toBe("D2");
+    s.session.undo("O1");
+    expect(s.session.queue).toHaveLength(0);
+    await s.play(20);
+    expect(s.sent.at(-2)).toEqual({ type: "undo", load: "O1" });
+    expect(s.session.waiting.map((pad) => pad.load.id)).toEqual(["D1"]);
+  });
+
+  test("a hidden tab catches up at once, with the times the truck would have had", async () => {
+    const s = shift();
+    s.session.give("O1", "A-02-2", "OUT-1");
+    s.session.give("D1", null, "A-02-2");
+    await s.settle();
+    s.session.tick(1000);
+    s.session.tick(61_000);
+    await s.settle();
+    expect(s.session.busy).toBe(false);
+    expect(s.ago).toHaveLength(2);
+    expect(s.ago[0]!).toBeGreaterThan(s.ago[1]! + 6000);
+    expect(s.ago[1]!).toBeGreaterThan(25_000);
+  });
+
+  test("reduced motion: the truck shows up at the next stop, without driving there", async () => {
+    const s = shift(day(), { still: true });
+    s.session.give("D1", null, "A-02-1");
+    await s.play(12);
+    expect(s.session.bins.get("A-02-1")).toMatchObject({ id: "D1" });
+    expect(s.seen.speed).toBe(0);
+    expect(s.session.shown).toBe(1);
+  });
+
+  test("a reload goes on with the plan from the server, and with what was on the forks", async () => {
+    const jobs = [{ load: "D1", from: null, bin: "A-02-1" }];
+    const first = shift();
+    first.session.give("D1", null, "A-02-1");
+    while (!first.session.carrying) await first.play(0.1);
+    const second = shift(day({ status: "playing", jobs }));
     expect(second.session.carrying?.id).toBe("D1");
-    localStorage.setItem("plaza-rack-run-2027-03-10", JSON.stringify({ x: 300, y: 10, h: 0, mast: 0, knocks: 2 }));
-    const inside = shift(carrying, reply);
-    expect(inside.session.warehouse.solids.some((rect) => overlap(inside.session.truck, TRUCK_BODY, rect))).toBe(false);
-    expect(inside.session.hud.knocks).toBe(2);
-    localStorage.setItem("plaza-rack-run-2027-03-10", "{broken");
-    expect(shift(carrying, reply).session.truck).toMatchObject({ x: 150, y: 320 });
+    await second.play(12);
+    expect(second.sent).toEqual([{ type: "done", load: "D1", ago: 0 }]);
+    store.set("plaza-rack-run-2027-03-10", "{broken");
+    expect(shift(day({ status: "playing", jobs })).session).toMatchObject({
+      carrying: null,
+      truck: { x: 138, y: 320 },
+    });
+    // Saved by the version where the player drove.
+    store.set("plaza-rack-run-2027-03-10", JSON.stringify({ x: 300, y: 10, h: 0, mast: 0, knocks: 2 }));
+    expect(shift().session.truck).toMatchObject({ x: 138, y: 320 });
+  });
+
+  test("a load picked up before 2.48 is still on the forks and only needs its place", async () => {
+    const s = shift(day({ status: "playing", carrying: "D1", allowed: 3 }));
+    expect(s.session.give("O1", "A-02-2", "OUT-1")).toBe("D1 is on the forks. Place it first.");
+    s.session.give("D1", null, "A-02-1");
+    await s.play(12);
+    expect(s.session.bins.get("A-02-1")).toMatchObject({ id: "D1" });
+  });
+});
+
+describe("the arrow keys", () => {
+  const session = createSession({ today: day(), send: async () => "ok", emit: () => undefined });
+  const spots = spotsOf(session);
+  test("reach every spot from the first, upright or not", () => {
+    for (const turned of [false, true]) {
+      const seen = new Set([spots[0]!.id]);
+      for (const id of seen)
+        for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+          const next = neighbour(spots, id, key, turned);
+          if (next) seen.add(next.id);
+        }
+      expect(seen.size).toBe(spots.length);
+    }
+  });
+  test("go the way they point", () => {
+    expect(neighbour(spots, "A-03", "ArrowRight", false)?.id).toBe("A-04");
+    expect(neighbour(spots, "A-03", "ArrowDown", false)?.id).toBe("B-03");
+    expect(neighbour(spots, "A-03", "ArrowDown", true)?.id).toBe("A-04");
   });
 });
 

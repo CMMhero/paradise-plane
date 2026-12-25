@@ -12,6 +12,7 @@ import {
 } from "../../components/ui/dialog";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { PageHeader } from "../../components/ui/page-header";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { cn } from "../../lib/utils";
@@ -20,6 +21,7 @@ import { ensureLiveHeartbeat } from "./live-heartbeat";
 import { LiveStationsAdmin } from "./live-stations-admin";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
 import { playerPhase, radioPlayer, useRadioPlayer } from "./radio-player";
+import { StationSign } from "./station-sign";
 import { Thumb } from "./thumb";
 import { AutoplaySelect, enabledPresets } from "./autoplay-select";
 import { useCreateRoom, usePresets } from "./use-radio";
@@ -51,6 +53,34 @@ export function RoomBadge({ emoji, className }: { emoji: string | null; classNam
   );
 }
 
+/** Header link from a room back to the grid: the same page without `?room=`. */
+export const ROOMS_BACK = { to: "?", label: "Rooms" };
+
+/** A 24/7 station's cover, or its sign on its own colour. */
+export function StationArt({
+  emoji,
+  artwork,
+  color,
+  className,
+}: {
+  emoji: string | null;
+  artwork: string | null;
+  color: string | null;
+  className?: string;
+}) {
+  if (artwork) return <Thumb url={artwork} className={className} />;
+  const own = color ?? "#6366f1";
+  return (
+    <span
+      aria-hidden
+      className={cn("grid shrink-0 place-items-center rounded-lg", className)}
+      style={{ backgroundColor: `${own}26`, color: own }}
+    >
+      <StationSign emoji={emoji} className="size-1/2" />
+    </span>
+  );
+}
+
 function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) => void }) {
   const player = useRadioPlayer();
   const phase = playerPhase(player, room.station.id);
@@ -69,7 +99,7 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
       >
         <span className="flex items-center gap-2">
           <RoomBadge emoji={room.station.emoji} className="size-8 text-16" />
-          <span className="min-w-0 flex-1 truncate text-16 font-semibold">{room.station.name}</span>
+          <span className="min-w-0 flex-1 truncate text-14 font-semibold">{room.station.name}</span>
           {room.station.visibility === "unlisted" && <Lock className="size-3.5 text-secondary" aria-label="Unlisted" />}
           {here && (
             <span className="text-12 font-medium text-accent-primary">
@@ -103,14 +133,16 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
           </span>
         </span>
         <span className="flex items-center gap-2 text-12 text-secondary">
-          <span className="flex -space-x-1.5">
-            {room.faces.map((face) => (
-              <Avatar key={face.sub} size="sm" className="ring-2 ring-layer-1">
-                {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
-                <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
-              </Avatar>
-            ))}
-          </span>
+          {room.faces.length > 0 && (
+            <span className="flex -space-x-1.5">
+              {room.faces.map((face) => (
+                <Avatar key={face.sub} size="sm" className="ring-2 ring-(--bg-layer-1)">
+                  {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
+                  <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
+                </Avatar>
+              ))}
+            </span>
+          )}
           <span>
             {room.listeners} listening · {room.queue_length} queued
           </span>
@@ -138,32 +170,23 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
   const info = room.live_station;
   const phase = playerPhase(player, station.id);
   const here = phase !== "off";
-  const color = info?.color ?? "#6366f1";
   return (
-    <li
-      className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-layer-1 p-4", here && "ring-2 ring-accent-strong/60")}
-      style={{ borderTop: `3px solid ${color}` }}
-    >
+    <li className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-layer-1 p-4", here && "ring-2 ring-accent-strong/60")}>
       <Button
         type="button"
         variant="ghost"
         onClick={() => onOpen(station.id)}
         className="h-auto items-start justify-start gap-3 rounded-lg p-0 text-left font-regular whitespace-normal hover:bg-transparent"
       >
-        {info?.artwork_url ? (
-          <Thumb url={info.artwork_url} className="size-12" />
-        ) : (
-          <span
-            aria-hidden
-            className="grid size-12 shrink-0 place-items-center rounded-lg text-24"
-            style={{ backgroundColor: `${color}26`, color }}
-          >
-            {station.emoji ?? <Headphones className="size-5" />}
-          </span>
-        )}
+        <StationArt
+          emoji={station.emoji}
+          artwork={info?.artwork_url ?? null}
+          color={info?.color ?? null}
+          className="size-12 text-24"
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="min-w-0 truncate text-16 font-semibold">{station.name}</span>
+            <span className="min-w-0 truncate text-14 font-semibold">{station.name}</span>
             <LiveBadge />
           </span>
           <span className="block truncate text-12 text-secondary">
@@ -173,16 +196,18 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
         </span>
       </Button>
       <span className="flex items-center gap-2 text-12 text-secondary">
-        <span className="flex -space-x-1.5">
-          {room.faces.map((face) => (
-            <OpenProfile key={face.sub} sub={face.sub} name={face.name} variant="face">
-              <Avatar size="sm" className="ring-2 ring-layer-1">
-                {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
-                <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
-              </Avatar>
-            </OpenProfile>
-          ))}
-        </span>
+        {room.faces.length > 0 && (
+          <span className="flex -space-x-1.5">
+            {room.faces.map((face) => (
+              <OpenProfile key={face.sub} sub={face.sub} name={face.name} variant="face">
+                <Avatar size="sm" className="ring-2 ring-(--bg-layer-1)">
+                  {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
+                  <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
+                </Avatar>
+              </OpenProfile>
+            ))}
+          </span>
+        )}
         <span className="min-w-0 flex-1 truncate">{room.listeners} listening</span>
         {room.off === null &&
           (here ? (
@@ -194,7 +219,7 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
                 aria-label={phase === "paused" ? `Resume ${station.name}` : `Pause ${station.name}`}
               >
                 {phase === "paused" ? <Play /> : <Pause />}
-                {phase === "paused" ? "Paused" : "Pause"}
+                {phase === "paused" ? "Play" : "Pause"}
               </Button>
               <Button
                 size="sm"
@@ -341,15 +366,20 @@ export function RoomsGrid({
   const { rooms, live } = splitRooms(list.rooms);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => setCreating(true)} disabled={block !== null}>
-          <Plus />
-          New room
-        </Button>
-        <p className="text-14 text-secondary" role="status">
-          {block ? createBlockCopy(block, list) : `${list.live} of ${list.max_live} rooms live`}
-        </p>
-      </div>
+      <PageHeader
+        title="Radio"
+        actions={
+          <>
+            <p className="text-13 text-secondary" role="status">
+              {block ? createBlockCopy(block, list) : `${list.live} of ${list.max_live} rooms live`}
+            </p>
+            <Button onClick={() => setCreating(true)} disabled={block !== null}>
+              <Plus />
+              New room
+            </Button>
+          </>
+        }
+      />
       <ul className="grid gap-3 @xl/page:grid-cols-2">
         {rooms.map((room) => (
           <RoomCard key={room.station.id} room={room} onOpen={onOpen} />
@@ -358,7 +388,7 @@ export function RoomsGrid({
       {live.length > 0 && (
         <section aria-labelledby="radio-live-heading" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h2 id="radio-live-heading" className="shrink-0 text-16 font-semibold">
+            <h2 id="radio-live-heading" className="shrink-0 text-14 font-semibold">
               Live 24/7
             </h2>
             <p className="text-12 text-secondary">Always on, straight from each station. No queue.</p>

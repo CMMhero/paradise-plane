@@ -16,7 +16,6 @@ const ctx = () =>
 const draw = (extra: (typeof LOBBY_EXTRAS)[number], facing: LobbyFacing, over: Partial<Figure> = {}) =>
   drawFigure(ctx(), {
     avatar: { ...DEFAULT_AVATAR, extra },
-    initials: "AB",
     photo: null,
     facing,
     seated: false,
@@ -87,7 +86,7 @@ describe("anchors", () => {
 describe("worn pieces", () => {
   test("every extra is worn on the body or is part of the head", () => {
     for (const extra of LOBBY_EXTRAS)
-      if (!["none", "headphones", "earrings", "mask", "headset"].includes(extra))
+      if (!["none", "headphones", "earrings", "mask", "headset", "earbuds"].includes(extra))
         expect(wornOf(extra), extra).not.toBeNull();
   });
 

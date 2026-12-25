@@ -82,7 +82,11 @@ export const IssuesHeader = observer(function IssuesHeader(props: TIssuesHeaderP
 
   return (
     <Header>
-      <Header.LeftItem className={cn({ "max-md:max-w-none max-md:flex-nowrap": !!mobileToolbar })}>
+      <Header.LeftItem
+        className={cn({
+          "scrollbar-hide max-md:max-w-none max-md:flex-nowrap max-md:overflow-x-auto": !!mobileToolbar,
+        })}
+      >
         {mobileToolbar}
         <div className={cn("flex items-center gap-2.5", { "max-md:hidden": !!mobileToolbar })}>
           <Breadcrumbs onBack={() => router.back()} isLoading={loader === "init-loader"} className="flex-grow-0">

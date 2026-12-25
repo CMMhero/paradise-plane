@@ -5,6 +5,7 @@
  */
 
 import * as React from "react";
+import { useNarrowerThan } from "@plane/hooks";
 import { ChevronRightIcon } from "@plane/propel/icons";
 import { Tooltip } from "@plane/propel/tooltip";
 import { cn } from "../utils";
@@ -28,17 +29,7 @@ export function BreadcrumbItemLoader() {
 }
 
 function Breadcrumbs({ className, children, onBack, isLoading = false }: BreadcrumbsProps) {
-  const [isSmallScreen, setIsSmallScreen] = React.useState(false);
-
-  React.useEffect(() => {
-    const handleResize = () => {
-      setIsSmallScreen(window.innerWidth <= 640); // Adjust this value as per your requirement
-    };
-
-    window.addEventListener("resize", handleResize);
-    handleResize(); // Call it initially to set the correct state
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const isSmallScreen = useNarrowerThan(641);
 
   const childrenArray = React.Children.toArray(children);
   const lastChild = childrenArray[childrenArray.length - 1];

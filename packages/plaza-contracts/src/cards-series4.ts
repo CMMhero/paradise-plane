@@ -48,9 +48,9 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Step Count", "Walks to the printer and calls it cardio", 15],
     ],
     rows: [
-      ["sport", "Smart Watch Sport", "44mm", "ALUMINIUM", "common", "Congratulates you for walking to the pantry."],
+      ["sport", "Smart Watch Sport", "44mm", "ALUMINUM", "common", "Congratulates you for walking to the pantry."],
       ["round", "Smart Watch Classic", "46mm", "STEEL", "uncommon", "Looks like a watch. Behaves like a manager."],
-      ["rugged", "Smart Watch Rugged", "49mm", "TITANIUM", "rare", "Good to 100 metres deep. Mostly sees rain."],
+      ["rugged", "Smart Watch Rugged", "49mm", "TITANIUM", "rare", "Good to 100 meters deep. Mostly sees rain."],
     ],
   },
   {
@@ -65,7 +65,7 @@ const FAMILIES: readonly Fam[] = [
     rows: [
       ["basic", "Tablet Everyday", "10.9in", "LCD", "common", "Bought for work. Mostly plays cartoons on Sunday."],
       ["pen", "Tablet Pro with Pen", "11in", "OLED", "uncommon", "Signs drawings, circles valves, asks why."],
-      ["rugged", "Tablet Rugged Yard", "10in", "IP68", "rare", "Dropped off a flange stack. The flange apologised."],
+      ["rugged", "Tablet Rugged Yard", "10in", "IP68", "rare", "Dropped off a flange stack. The flange apologized."],
     ],
   },
   {
@@ -91,7 +91,7 @@ const FAMILIES: readonly Fam[] = [
         "blue",
         "Smartphone Sky Blue",
         "6.3in",
-        "ALUMINIUM",
+        "ALUMINUM",
         "uncommon",
         "The case costs less than the regret of no case.",
       ],
@@ -151,7 +151,7 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Fast Charge", "Forty percent before the lift arrives", 15],
     ],
     rows: [
-      ["slim", "Power Bank Slim", "10Ah", "ALUMINIUM", "common", "Fully charged only on days you do not need it."],
+      ["slim", "Power Bank Slim", "10Ah", "ALUMINUM", "common", "Fully charged only on days you do not need it."],
       ["display", "Power Bank Display", "20Ah", "100W PD", "uncommon", "Shows the exact percent of your confidence."],
       ["magnet", "Power Bank Magnetic", "5Ah", "MAGNET", "rare", "Clicks on. Falls off in the taxi. Clicks on."],
     ],
@@ -192,12 +192,12 @@ const FAMILIES: readonly Fam[] = [
     type: "Gadgets & Power · Wireless charger · Qi",
     label: "OUT",
     moves: [
-      ["■", "Drop and Charge", "Two millimetres off centre, zero percent by dawn", 30],
+      ["■", "Drop and Charge", "Two millimeters off center, zero percent by dawn", 30],
       ["◎", "Bedside", "Glows gently at everything you forgot", 15],
     ],
     rows: [
-      ["pad", "Wireless Charging Pad", "15W", "ALUMINIUM", "uncommon", "Wireless, except for the wire."],
-      ["stand", "3-in-1 Charging Stand", "25W", "ALUMINIUM", "rare", "Phone, watch, earbuds. The family portrait."],
+      ["pad", "Wireless Charging Pad", "15W", "ALUMINUM", "uncommon", "Wireless, except for the wire."],
+      ["stand", "3-in-1 Charging Stand", "25W", "ALUMINUM", "rare", "Phone, watch, earbuds. The family portrait."],
     ],
   },
   {
@@ -296,7 +296,7 @@ const FAMILIES: readonly Fam[] = [
         "uncommon",
         "Built one shelf. Talks about it like a house.",
       ],
-      ["pen", "Electric Screwdriver Pen", "3Nm", "ALUMINIUM", "rare", "For very small screws and very large feelings."],
+      ["pen", "Electric Screwdriver Pen", "3Nm", "ALUMINUM", "rare", "For very small screws and very large feelings."],
     ],
   },
   {
@@ -305,7 +305,7 @@ const FAMILIES: readonly Fam[] = [
     type: "Hand & Power Tools · Impact driver · brushless",
     label: "TORQUE",
     moves: [
-      ["▲", "Hammer Blows", "Loosens the bolt and the neighbour's nerves", 30],
+      ["▲", "Hammer Blows", "Loosens the bolt and the neighbor's nerves", 30],
       ["■", "Hold On", "The tool stays still. You rotate", 15],
     ],
     rows: [
@@ -395,7 +395,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["red", "Pipe Wrench 14 Inch", "350mm", "CAST IRON", "common", "Leaves a signature on everything it touches."],
-      ["alu", "Pipe Wrench 36 Inch", "900mm", "ALUMINIUM", "uncommon", "The light one. It still needs its own chair."],
+      ["alu", "Pipe Wrench 36 Inch", "900mm", "ALUMINUM", "uncommon", "The light one. It still needs its own chair."],
     ],
   },
   {
@@ -525,7 +525,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["red", "Scooter Matic Red", "125cc", "PETROL", "common", "Left indicator on since the fuel station."],
-      ["grey", "Scooter Matic Grey", "150cc", "PETROL", "common", "Parked with six hundred others just like it."],
+      ["grey", "Scooter Matic Gray", "150cc", "PETROL", "common", "Parked with six hundred others just like it."],
       ["electric", "Electric Scooter Retro", "3kW", "ELECTRIC", "uncommon", "So quiet the security guard waves twice."],
     ],
   },
@@ -787,7 +787,7 @@ const FAMILIES: readonly Fam[] = [
         "1.5t/arm",
         "HEAVY DUTY",
         "rare",
-        "Holds twelve metres of pipe and its breath.",
+        "Holds twelve meters of pipe and its breath.",
       ],
     ],
   },

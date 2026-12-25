@@ -282,6 +282,28 @@ function nearestNode(grid: Grid, p: Point, comp: number | null, legRects: readon
   return best !== -1 ? best : any;
 }
 
+/**
+ * Where someone who should stand at `p` can stand: `p` itself, or, inside a solid thing or walled in between
+ * some, the nearest floor that is connected to where people come in. For places saved before something was put
+ * there, and for anybody set down beside someone else.
+ */
+export function standingSpot(room: NavRoom & Pick<LobbyRoomDef, "spawn">, p: Point): Point {
+  const at = clampToWalk(room, p);
+  if (!room.blocks?.length) return at;
+  const { spawn } = room;
+  const grid = gridFor(room);
+  const home = nearestNode(grid, { x: spawn.x + spawn.w / 2, y: spawn.y + spawn.h / 2 }, null, []);
+  if (home === -1) return at;
+  const comp = grid.comp[home]!;
+  if (!isBlocked(room, at)) {
+    const near = nearestNode(grid, at, comp, navFor(room).raw);
+    const q = near === -1 ? null : nodeAt(grid, near);
+    if (q && dist(q, at) <= NAV_CELL * 2 && clear(navFor(room).raw, at, q)) return at;
+  }
+  const best = nearestNode(grid, at, comp, []);
+  return best === -1 ? at : nodeAt(grid, best);
+}
+
 const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 

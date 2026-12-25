@@ -71,7 +71,7 @@ export const HeaderWidgetTrigger = React.forwardRef<HTMLButtonElement, TriggerPr
         <span
           aria-hidden
           data-slot="header-widget-count"
-          className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-primary px-1 text-[10px] leading-none font-semibold text-on-color tabular-nums ring-2 ring-surface-1"
+          className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-primary px-1 text-[10px] leading-none font-semibold text-on-color tabular-nums ring-2 ring-(--bg-surface-1)"
         >
           {count > 9 ? "9+" : count}
         </span>
@@ -82,7 +82,7 @@ export const HeaderWidgetTrigger = React.forwardRef<HTMLButtonElement, TriggerPr
             data-slot="header-widget-dot"
             data-tone={dot}
             className={cn(
-              "absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface-1",
+              "absolute top-1 right-1 size-2 rounded-full ring-2 ring-(--bg-surface-1)",
               DOT_TONE[dot],
               dot === "live" && "motion-safe:animate-pulse",
             )}

@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Progress as ProgressPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
+import "./motion.css";
 
-/** `indicatorClassName` colours the bar; the track keeps Space's layer colour. */
+/** `indicatorClassName` colours the bar; the track keeps Space's layer colour. With the class `ui-fill` the bar fills once when it appears. */
 function Progress({
   className,
   indicatorClassName,
@@ -21,7 +22,10 @@ function Progress({
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className={cn("h-full w-full flex-1 bg-accent-primary transition-transform", indicatorClassName)}
+        className={cn(
+          "h-full w-full flex-1 bg-accent-primary transition-transform duration-700 ease-out motion-reduce:transition-none",
+          indicatorClassName,
+        )}
         style={{ transform: `translateX(-${100 - percent}%)` }}
       />
     </ProgressPrimitive.Root>

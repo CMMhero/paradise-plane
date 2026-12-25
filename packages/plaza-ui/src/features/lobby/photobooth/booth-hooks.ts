@@ -26,7 +26,7 @@ export function boothStore(): BoothStore {
     },
     person: (sub) => {
       const person = session.getView().people.find((p) => p.sub === sub);
-      return person ? { avatar: person.avatar, initials: person.initials, name: person.name } : null;
+      return person ? { avatar: person.avatar, name: person.name } : null;
     },
     roomName: () => roomById(session.getView().room).name,
     walk: (point, dt) => session.walk({ tx: point.x, ty: point.y }, dt),

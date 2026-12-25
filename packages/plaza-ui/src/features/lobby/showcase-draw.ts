@@ -1,3 +1,4 @@
+import { toneColour } from "./tone-colour";
 import { AVATAR_RADIUS, isAway, SHOWCASE_MAX, type ShowcaseItem } from "@plaza/contracts";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
@@ -15,22 +16,6 @@ import { seatPose } from "./world-draw";
 const R = AVATAR_RADIUS;
 const ORBIT_MS = 5_200;
 const EASE_MS = 420;
-
-/** Chip tints by tone: card rarities and the tier words. */
-const TONES: Record<string, string> = {
-  common: "#aab2bd",
-  uncommon: "#4fae7a",
-  rare: "#4b8fe0",
-  epic: "#a46be8",
-  legendary: "#f0b94a",
-  mythic: "#ff9ad5",
-  exotic: "#2fd6c3",
-  class2500: "#ff5a36",
-  bronze: "#c98a55",
-  silver: "#b9c2cf",
-  gold: "#f2c14e",
-};
-export const toneColour = (tone: string): string => TONES[tone] ?? "#8f98a6";
 
 /** How far each chip has settled into its orbit (0 resting in the row, 1 orbiting), per person. */
 const settled = new Map<string, number>();

@@ -1,13 +1,31 @@
 import type { RoomObject } from "@plaza/contracts";
-import { openLaptop } from "./prop-desk";
-import { rod } from "./prop-kit";
-import { pullupAt } from "./gym-geometry";
+import { celShade } from "./cel";
+import { flatPanel, keyboard, laptopBack, mouse, openLaptop } from "./prop-desk";
+import { facesAway } from "./desk-side";
+import { drawerCabinet, packCrate, trophyCase } from "./prop-store";
+import { punchbag, pullup, treadmill, yoga } from "./prop-gym";
+import { bookcase } from "./prop-appliances";
+import { bigPlant } from "./prop-green";
+import { EDGE, rod, slab, WALNUT } from "./prop-kit";
+import {
+  directorySheet,
+  ledHousing,
+  letterBox,
+  millPicture,
+  switchPlate,
+  tearCalendar,
+  tipBoard,
+  wallScreen,
+  whiteboard,
+} from "./prop-walls";
+import { ACCESS_ART } from "./prop-access";
+import { receptionDesk } from "./prop-reception";
 import { shade, type Fill, type Paint, type Radius } from "./room-art-kit";
-import { paintDirectory, paintReception } from "./room-art-ground";
 import { UPSTAIRS_THINGS } from "./room-art-upstairs";
 import { ANNEX_THINGS } from "./room-art-annex";
 import { MUSHOLLA_ART } from "./room-art-musholla";
 import { WARDROBE_ART } from "./room-art-wardrobe";
+import { RESTROOM_ART } from "./room-art-restroom";
 import { PHONE_ART } from "./room-art-phone";
 import { PAPER_ART } from "./room-art-paper";
 import { STICKY_ART } from "./room-art-stickies";
@@ -74,75 +92,7 @@ const windowFrame: Painter = (p, { x, y, w, h }) => {
 
 /** The rocker switch's wall plate; the rocker itself is drawn live. */
 const lightPlate: Painter = (p, { x, y, w, h }) => {
-  wallShadow(p, x, y, w, h, 1.5);
-  p.box(x, y, w, h, v("#fbf8f1", "#ece6d8", "#d6ceba"), 2.5);
-  p.box(x + w / 2 - 3, y + 3.5, 6, h - 7, v("#cfc6b2", "#e4ddcc"), 1.5);
-  gloss(p, x, y, w, 2, 2.5, 0.6);
-};
-
-// ---------------------------------------------------------------------------------------------
-// Gym corner
-// ---------------------------------------------------------------------------------------------
-
-const treadmill: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 4, y + h - 1, w - 8, 6, 0.32);
-  p.shadow(x + 4, y + 14, w - 8, h - 16, 3);
-  // The deck, with its belt recessed (the belt's ribs scroll live).
-  p.box(x + 4, y + 14, w - 8, h - 16, lit("#3a3f45"), 6);
-  p.box(x + 10, y + 18, w - 20, h - 26, v("#2a2e33", "#34393f", "#2a2e33"), 3);
-  // Side rails along the deck.
-  p.box(x + 4, y + 16, 5, h - 20, METAL, 2.5);
-  p.box(x + w - 9, y + 16, 5, h - 20, METAL, 2.5);
-  // Uprights and the console with its display.
-  p.box(x + 5, y + 5, 4, 22, CHROME, 2);
-  p.box(x + w - 9, y + 5, 4, 22, CHROME, 2);
-  p.box(x, y, w, 12, lit("#4a525a"), 5);
-  p.box(x + w / 2 - 11, y + 2, 22, 7, v("#101418", "#1c232a"), 2);
-  gloss(p, x, y, w, 3, 5, 0.25);
-  // A handle bar each side of the console.
-  p.box(x - 1, y + 4, 4, 9, "#2b2f34", 2);
-  p.box(x + w - 3, y + 4, 4, 9, "#2b2f34", 2);
-};
-
-const punchbag: Painter = (p, { x, y, w, h }) => {
-  // A stand behind the bag: post, foot and the arm its chain hangs from; the bag swings live.
-  p.contact(x + w + 4, y + h - 1, w * 0.9, 5, 0.3);
-  p.box(x + w - 4, y + h - 6, 26, 6, lit(INK), 3);
-  p.box(x + w + 6, y - 8, 6, h + 6, hz("#4d555c", "#8d969e", "#4d555c"), 3);
-  p.box(x + w / 2 - 4, y - 8, w / 2 + 15, 6, METAL, 3);
-  p.contact(x + w / 2, y + h - 1, w * 0.6, 4, 0.24);
-};
-
-const yoga: Painter = (p, { x, y, w, h }) => {
-  foot(p, x, y + h, w, 3, 0.18);
-  p.box(x, y + 4, w, h - 4, v("#9c91ea", "#8b7fe0", "#7a6dd2"), 4, 0.8);
-  p.box(x + 3, y + 8, w - 6, h - 11, v("#a99fee", "#988ce6"), 3);
-  // The rolled-up end: a soft cylinder.
-  p.box(x - 1, y, w + 2, 9, v("#b2a8f2", "#7a6dd2", "#5f53b4"), 4.5);
-  gloss(p, x, y, w, 2, 4, 0.35);
-  // Grip texture lines.
-  p.stroke(white(0.14), 0.8, (c) => {
-    for (let ly = y + 14; ly < y + h - 6; ly += 6) {
-      c.moveTo(x + 6, ly);
-      c.lineTo(x + w - 6, ly);
-    }
-  });
-};
-
-const pullup: Painter = (p, o) => {
-  const { x, w, h, y } = o;
-  const { bar } = pullupAt(o);
-  foot(p, x - 2, y + h, 14, 3, 0.3);
-  foot(p, x + w - 12, y + h, 14, 3, 0.3);
-  p.box(x, bar - 5, 6, y + h - bar + 3, hz("#4d555c", "#8d969e", "#4d555c"), 3);
-  p.box(x + w - 6, bar - 5, 6, y + h - bar + 3, hz("#4d555c", "#8d969e", "#4d555c"), 3);
-  p.box(x - 2, bar - 2, w + 4, 4, CHROME, 2);
-  // Foam grips on the bar, where the hands go.
-  p.box(x + 9, bar - 2.5, 13, 5, lit("#2b2f34"), 2.5);
-  p.box(x + w - 22, bar - 2.5, 13, 5, lit("#2b2f34"), 2.5);
-  // Wide feet.
-  p.box(x - 5, y + h - 5, 16, 5, lit(INK), 2.5);
-  p.box(x + w - 11, y + h - 5, 16, 5, lit(INK), 2.5);
+  switchPlate(p, { x, y, w, h });
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -248,76 +198,16 @@ const piano: Painter = (p, { x, y, w, h }) => {
 };
 
 /** A glass display case on a wooden plinth, a gold trophy and a ribbon inside. */
-const vitrine: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
-  p.shadow(x, y, w, h, 3);
-  p.box(x, y + h - 22, w, 22, lit(WOOD, 0.06), 2);
-  p.box(x + 2, y + h - 20, w - 4, 2, WOOD_LIGHT, 1);
-  p.box(x, y, w, h - 20, METAL, 3);
-  p.box(x + 3, y + 3, w - 6, h - 26, v("#cfe9f5", "#a8cfe2", "#8fb9d0"), 2);
-  p.box(x + 3, y + h - 36, w - 6, 3, WOOD_DARK, 1);
-  p.box(x + w / 2 - 5, y + h - 41, 10, 5, "#d9a93a", 1);
-  p.box(x + w / 2 - 1.5, y + h - 48, 3, 8, "#d9a93a", 1);
-  p.ellipse(x + w / 2, y + h - 55, 8, 6.5, v("#ffe08a", "#d9a93a"));
-  p.ellipse(x + w / 2, y + 18, 3.2, 3.2, "#e5533d");
-  p.stroke(white(0.55), 1, (c) => {
-    c.moveTo(x + 8, y + 6);
-    c.lineTo(x + 18, y + 6);
-  });
-  gloss(p, x + 3, y + 3, w - 6, h - 28, 2, 0.2);
-};
+const vitrine: Painter = (p, o) => trophyCase(p, o);
 
 /** A bookcase of albums: coloured spines on three shelves. */
-const albumshelf: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 2, y + h + 1, w - 4, 5, 0.32);
-  p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, lit(WOOD_DARK, 0.05), 3);
-  const colours = ["#4b8fe0", "#e5533d", "#4fae7a", "#f0b94a", "#a46be8", "#ff9ad5"];
-  const rows = 3;
-  const rowH = (h - 8) / rows;
-  for (let r = 0; r < rows; r++) {
-    const top = y + 4 + r * rowH;
-    p.box(x + 3, top, w - 6, rowH - 2, dark(0.35), 1.5);
-    let bx = x + 4.5;
-    for (let i = 0; bx < x + w - 8; i++) {
-      const bw = 5 + ((i + r) % 3);
-      const bh = rowH - 5 - ((i * 2 + r) % 4);
-      p.box(bx, top + rowH - 2.5 - bh, bw, bh, lit(colours[(i + r * 2) % colours.length]!, 0.06), 1);
-      bx += bw + 0.8;
-    }
-    p.box(x + 2, top + rowH - 2.5, w - 4, 2, WOOD_LIGHT, 1);
-  }
-  gloss(p, x, y, w, 3, 3, 0.2);
-};
+const albumshelf: Painter = (p, o) => bookcase(p, o, WALNUT, 3, 5);
 
 /** A wooden crate with a lid ajar and a card pack standing in it. */
-const packbox: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 2, y + h + 1, w - 4, 5, 0.32);
-  p.shadow(x, y + 10, w, h - 10, 3);
-  p.box(x + w / 2 - 9, y, 18, 22, v("#ff9ad5", "#a46be8"), 2);
-  p.ellipse(x + w / 2, y + 10, 4, 4, "#fff4b0");
-  p.box(x, y + 14, w, h - 14, lit(WOOD, 0.06), 3);
-  p.box(x + 3, y + 18, w - 6, 3, dark(0.35), 1);
-  p.box(x + 3, y + h - 12, w - 6, 3, WOOD_DARK, 1);
-  p.box(x - 1, y + 12, w + 2, 5, WOOD_LIGHT, 2);
-  gloss(p, x, y + 14, w, 3, 3, 0.2);
-};
+const packbox: Painter = (p, o) => packCrate(p, o);
 
 /** A tall filing cabinet with four drawers, handles and name slots. */
-const cabinet: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
-  p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, lit("#6f8aa6", 0.07), 3);
-  const drawers = 4;
-  const dh = (h - 8) / drawers;
-  for (let i = 0; i < drawers; i++) {
-    const top = y + 4 + i * dh;
-    p.box(x + 4, top, w - 8, dh - 2.5, lit("#8aa4be", 0.07), 2);
-    p.box(x + w / 2 - 7, top + dh / 2 - 3, 14, 3, METAL, 1.5);
-    p.box(x + w / 2 - 6, top + 2.5, 12, 4, "#f1eee6", 1);
-  }
-  gloss(p, x, y, w, 3, 3, 0.2);
-};
+const cabinet: Painter = (p, o) => drawerCabinet(p, o, "#7f9ab5");
 
 const jukebox: Painter = (p, { x, y, w, h }) => {
   foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
@@ -445,32 +335,28 @@ const globe: Painter = (p, { x, y, w, h }) => {
   p.stroke("#c9a227", 1.1, (c) => c.arc(cx, y + h / 2 - 3, 8.2, Math.PI * 0.6, Math.PI * 2.4));
 };
 
-const laptop: Painter = (p, { x, y, w, h }) => {
+const laptop: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.32);
+  if (facesAway(o)) return laptopBack(p, x, y, w, h);
   // Its screen is drawn live (laptop-draw.ts).
   openLaptop(p, x, y, w, h, null);
 };
 
-const mailbox: Painter = (p, { x, y, w, h }) => {
-  wallShadow(p, x, y, w, h, 3);
-  // A wall box with a rounded top, a letter slot and a name card; the flag is drawn live.
-  p.box(x, y, w, h, v("#e0473f", "#c81e2c", "#9e1720"), [10, 10, 3, 3]);
-  p.box(x + 4, y + 11, w - 8, 3, v("#1c1c22", "#3a3a42"), 1.5);
-  p.box(x + 6, y + 19, w - 12, 10, v("#fbf8f1", "#e6e0d2"), 1.5);
-  p.box(x + 9, y + 22, w - 18, 1.4, dark(0.35), 0.7);
-  p.box(x + 9, y + 25, w - 22, 1.4, dark(0.25), 0.7);
-  p.ellipse(x + w - 3, y + 8, 1.6, 1.6, METAL);
-  gloss(p, x + 2, y + 1, w - 4, 4, 8, 0.32);
-};
+/** Its flag is drawn live. */
+const mailbox: Painter = (p, o) => letterBox(p, o);
 
-const inbox: Painter = (p, { x, y, w, h }) => {
+const inbox: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.32);
   // Two stacked wire trays with paper in them.
   p.box(x, y + h - 6, w, 6, v(WOOD_LIGHT, WOOD_DARK), 1.5);
   p.box(x + 1.5, y + 2, w - 3, 4, v("#ffffff", "#eef3f8"), 0.8);
   p.box(x + 2, y + 5, w - 4, 3, v("#f8f5ee", "#e4ddd0"), 0.8);
   p.box(x, y + 8, w, h - 12, v("#a5b0bc", "#7d8894"), 1.5);
-  p.box(x + 2, y + 10, w - 4, 1.4, dark(0.4), 0.7);
+  // The slot they take their mail out of is on their side; from behind, two ribs hold the tray.
+  if (facesAway(o)) for (const rx of [x + 3.4, x + w - 4.6]) p.box(rx, y + 9.4, 1.2, h - 14.4, dark(0.18), 0.5);
+  else p.box(x + 2, y + 10, w - 4, 1.4, dark(0.4), 0.7);
   gloss(p, x, y + 8, w, 1.4, 1.5, 0.35);
 };
 
@@ -505,29 +391,8 @@ const fishtank: Painter = (p, { x, y, w, h }) => {
   foot(p, x - 2, y + h + 2, w + 4, 5, 0.34);
 };
 
-const wallcalendar: Painter = (p, { x, y, w, h }) => {
-  wallShadow(p, x, y + 2, w, h - 2, 2.5);
-  p.box(x, y + 2, w, h - 2, v("#ffffff", "#f4f1ea", "#e6e0d2"), 2);
-  p.box(x, y + 2, w, 12, v("#e0473f", "#c81e2c"), [2, 2, 0, 0]);
-  // Spiral rings and the hook.
-  for (let rx = x + 5; rx < x + w - 3; rx += 4) p.box(rx, y + 0.5, 1.4, 4, METAL, 0.7);
-  p.ellipse(x + w / 2, y + 0.5, 1.6, 1.6, INK);
-  // A faint row of days under the big date (drawn live).
-  p.stroke("rgba(120,110,100,0.18)", 0.5, (c) => {
-    for (let gx = x + 4; gx <= x + w - 4; gx += (w - 8) / 7) {
-      c.moveTo(gx, y + h - 10);
-      c.lineTo(gx, y + h - 4);
-    }
-  });
-  p.box(x + 4, y + h - 8, w - 8, 1.2, "#d5dadd", 0.6);
-  // The page's corner curling up.
-  p.shape({ x: x + w - 7, y: y + h - 7, w: 7, h: 7 }, v("#ffffff", "#d9d2c3"), (c) => {
-    c.moveTo(x + w, y + h - 7);
-    c.lineTo(x + w - 7, y + h);
-    c.lineTo(x + w - 5, y + h - 5);
-    c.closePath();
-  });
-};
+/** The month and the date are drawn live. */
+const wallcalendar: Painter = (p, o) => tearCalendar(p, o);
 
 const planes: Painter = (p, { x, y, w, h }) => {
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.28);
@@ -627,20 +492,8 @@ const vane: Painter = (p, { x, y, w, h }) => {
   p.ellipse(cx, y + 14, 2, 2, "#c9a227");
 };
 
-const fern: Painter = (p, { x, y, w, h }) => {
-  // A glazed pot: the fronds are drawn live and sway.
-  const top = y + h - 24;
-  p.contact(x + w / 2, y + h, w * 0.45, 4, 0.34);
-  p.shape({ x: x + 6, y: top, w: w - 12, h: 24 }, hz("#7d4426", "#c27a48", "#8e4f2c"), (c) => {
-    c.moveTo(x + 6, top + 2);
-    c.lineTo(x + w - 6, top + 2);
-    c.lineTo(x + w - 10, y + h - 1);
-    c.quadraticCurveTo(x + w / 2, y + h + 1, x + 10, y + h - 1);
-    c.closePath();
-  });
-  p.box(x + 5, top, w - 10, 5, v("#d9955f", "#b06a3a"), 2.5);
-  p.ellipse(x + w / 2, top + 1.6, w / 2 - 7, 1.6, "#3a2618");
-};
+/** The office fern: a tall plant like the others, so its leaves sway with theirs (world-ambient.ts). */
+const fern: Painter = (p, { x, y, w, h }) => bigPlant(p, x + w / 2, y + h - 24);
 
 // ---------------------------------------------------------------------------------------------
 // Desk gadgets (16 × 18 units on the office desks)
@@ -684,8 +537,24 @@ const newton: Painter = (p, { x, y, w, h }) => {
 
 const spinner: Painter = (p, { x, y, w, h }) => p.contact(x + w / 2, y + h / 2 + 2, 6, 3, 0.22);
 
-const calendar: Painter = (p, { x, y, w, h }) => {
+const calendar: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.55, 2, 0.3);
+  if (facesAway(o)) {
+    // From behind: the card of the stand, the flap that props it up, the rings over the top.
+    p.box(x, y + 2, w, h - 3, celShade("#cfc3a8", 0.14), 1.5);
+    p.box(x, y + 2, w - 1.4, h - 4.2, "#d8cdb4", 1.5);
+    p.shape({ x: x + 3, y: y + 6, w: w - 6, h: h - 7 }, celShade("#c4b797", 0.12), (c) => {
+      c.moveTo(x + 4.4, y + 6);
+      c.lineTo(x + w - 4.4, y + 6);
+      c.lineTo(x + w - 2.8, y + h - 0.6);
+      c.lineTo(x + 2.8, y + h - 0.6);
+      c.closePath();
+    });
+    p.rect(x + 4.4, y + 6, w - 8.8, 0.7, "rgba(90,70,40,0.35)");
+    for (let rx = x + 3; rx < x + w - 2; rx += 3.2) p.box(rx, y + 0.6, 1, 3, METAL, 0.5);
+    return;
+  }
   // A tent calendar: the stand behind, the page with its red band and rings.
   p.box(x + 1, y + 3, w - 2, h - 3, "#c9c2b4", 1.5);
   p.box(x, y + 2, w, h - 3, v("#ffffff", "#f4f1ea", "#e6e0d2"), 1.5);
@@ -711,8 +580,23 @@ const snowglobe: Painter = (p, { x, y, w, h }) => {
   p.ellipse(cx - r * 0.35, cy - r * 0.4, r * 0.3, r * 0.18, white(0.55));
 };
 
-const radio: Painter = (p, { x, y, w, h }) => {
+const radio: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.55, 2, 0.32);
+  if (facesAway(o)) {
+    // From behind: the aerial on the other side, a pressed back board with slots, the battery lid, the cable.
+    p.stroke("#9aa3ab", 0.6, (c) => {
+      c.moveTo(x + 3, y + 4.5);
+      c.lineTo(x + 1, y);
+    });
+    p.box(x, y + 4, w, h - 4, v("#c48a5c", "#a86f44", "#8a5733"), 3);
+    p.box(x + 1.5, y + 5.6, w - 3, h - 7.2, "#7a5a44", 1.8);
+    for (let i = 0; i < 4; i++) p.box(x + 3, y + 7 + i * 1.3, w * 0.42, 0.6, dark(0.45), 0.3);
+    p.box(x + w * 0.58, y + 9.6, w * 0.28, 4.2, "#8c6a52", 0.6);
+    p.ellipse(x + w * 0.72, y + 7.6, 0.8, 0.8, dark(0.5));
+    gloss(p, x, y + 4, w, 1.4, 3, 0.3);
+    return;
+  }
   p.stroke("#9aa3ab", 0.6, (c) => {
     c.moveTo(x + w - 3, y + 4.5);
     c.lineTo(x + w - 1, y);
@@ -744,13 +628,7 @@ const miniplant: Painter = (p, { x, y, w, h }) => {
 // ---------------------------------------------------------------------------------------------
 
 /** A slim wall TV; the picture (watch-draw.ts) fills the glass 5 units in. */
-const tv: Painter = (p, { x, y, w, h }) => {
-  wallShadow(p, x, y, w, h, 4);
-  p.box(x, y, w, h, v("#2a2d34", "#121418"), 3.5);
-  p.box(x + 4, y + 4, w - 8, h - 8, v("#1a1e26", "#0b0d11"), 1.5);
-  gloss(p, x + 1, y + 0.5, w - 2, 1.2, 3, 0.35);
-  p.box(x + w / 2 - 5, y + h - 3.2, 10, 1.4, "#3a3f47", 0.7);
-};
+const tv: Painter = (p, o) => wallScreen(p, o, 5);
 
 /**
  * The office's security wall, after the real control room: a two-by-two video wall of big panels
@@ -781,39 +659,44 @@ export function monitorPanel(o: Pick<RoomObject, "x" | "y" | "w" | "h">, i: numb
 const cctvWall: Painter = (p, o) => {
   const { x, y, w, h } = o;
   const m = MONITOR_WALL.wall;
-  // The wall mount behind the panels.
-  wallShadow(p, x + w * m.x, y, w * m.w, h * m.h, 3);
-  p.box(x + w * m.x - 1.5, y - 1.5, w * m.w + 3, h * m.h + 3, v("#2b2f35", "#16191d"), 2.5);
+  // The panels on their mount; what they show is live.
+  const [wx, ww, wh] = [x + w * m.x, w * m.w, h * m.h];
+  p.box(wx + ww * 0.24, y + wh - 2, 6, h * 0.12, "#2b3038", 1);
+  p.box(wx + ww * 0.72, y + wh - 2, 6, h * 0.12, "#2b3038", 1);
+  p.shadow(wx, y, ww, wh, 6);
+  p.box(wx - 3, y - 3, ww + 6, wh + 6, celShade("#3a414b", 0.36), 2.4);
+  p.box(wx - 3, y - 3, ww + 4.4, wh + 4.4, "#3a414b", 2.4);
+  p.rect(wx, y - 2.4, ww - 2, 0.9, EDGE);
   for (let i = 0; i < 4; i++) {
     const panel = monitorPanel(o, i);
-    p.box(panel.x, panel.y, panel.w, panel.h, v("#3a4248", "#262c31"), 1);
+    p.box(panel.x, panel.y, panel.w, panel.h, "#1c232b", 0.6);
   }
-  // A small monitor each side.
+  // A small monitor on an arm each side.
   const mw = w * m.x - 3;
   for (const sx of [x + 1, x + w - w * m.x + 2]) {
-    p.box(sx, y + 10, mw, 13, v("#22262b", "#111418"), 1.5, 2);
-    p.box(sx + 1, y + 11, mw - 2, 11, v("#3c4a52", "#1f292f"), 1);
+    p.box(sx - 0.8, y + 9, mw + 1.6, 15, celShade("#3a414b", 0.36), 1.4);
+    p.box(sx - 0.8, y + 9, mw + 0.6, 14, "#3a414b", 1.4);
+    p.box(sx + 1, y + 11, mw - 2, 10, "#24323a", 0.6);
   }
-  // The operators' desk.
+  // The operators' desk: a grey top on a panelled front, two keyboards, a phone and a small screen.
   const dy = y + h * 0.68;
-  foot(p, x + 4, y + h + 1, w - 8, 5, 0.34);
-  p.box(x, dy, w, h - (dy - y), v("#7f8a94", "#5b6671", "#47515b"), 3, 3);
-  p.box(x, dy, w, 4, v("#9aa5ae", "#7f8a94"), [3, 3, 0, 0]);
-  gloss(p, x, dy, w, 1.2, 3, 0.35);
-  // Two keyboards, a mouse each, and a little screen between them.
-  for (const kx of [x + w * 0.16, x + w * 0.6]) {
-    p.box(kx, dy + 7, w * 0.22, 5, v("#2b2f35", "#1a1d21"), 1.5);
-    p.stroke(white(0.18), 0.4, (c) => {
-      for (let r = 0; r < 3; r++) {
-        c.moveTo(kx + 1.5, dy + 8.4 + r * 1.3);
-        c.lineTo(kx + w * 0.22 - 1.5, dy + 8.4 + r * 1.3);
-      }
-    });
-    p.ellipse(kx + w * 0.22 + 4, dy + 9.5, 1.8, 2.4, v("#3a3f46", "#1a1d21"));
+  const grey = "#8b96a2";
+  p.shadow(x, dy, w, y + h - dy, 7);
+  p.contact(x + w / 2, y + h + 1, w * 0.52, 5, 0.34);
+  p.box(x + 4, y + h - 3, w - 8, 3, "#24272c", 1);
+  p.box(x, dy + 15, w, y + h - dy - 17, celShade(grey, 0.34), [0, 0, 2.4, 2.4]);
+  for (let i = 0; i < 3; i++) {
+    const px = x + 4 + (i * (w - 8)) / 3;
+    p.box(px, dy + 20, (w - 8) / 3 - 2, y + h - dy - 25, celShade(grey, 0.22), 1.2);
+    p.box(px + (w - 8) / 6 - 7, dy + 23, 12, 1.8, "#c3cad1", 0.9);
   }
-  p.box(x + w / 2 - 9, dy - 8, 18, 11, v("#22262b", "#111418"), 1.5, 2);
-  p.box(x + w / 2 - 8, dy - 7, 16, 8, v("#e9eef2", "#b9c4cc"), 1);
-  p.box(x + w / 2 - 1.5, dy + 3, 3, 3, "#2b2f35", 1);
+  slab(p, x - 2, dy - 3, w + 4, 17, 3, grey, 2.6);
+  keyboard(p, x + w * 0.14, dy + 5, w * 0.24, 6.4, "#e2e7eb");
+  mouse(p, x + w * 0.42, dy + 8.6, "#e2e7eb");
+  keyboard(p, x + w * 0.62, dy + 5, w * 0.24, 6.4, "#e2e7eb");
+  mouse(p, x + w * 0.9, dy + 8.6, "#e2e7eb");
+  flatPanel(p, x + w / 2 - 10, dy - 11, 21, 12.4, "chart", 3);
+  p.box(x + w / 2 - 5, dy + 2.4, 11, 2.4, "#2b3038", 1.2);
 };
 
 /** The hallway camera's wall bracket (the camera itself turns live). */
@@ -822,37 +705,28 @@ const cctv: Painter = (p, { x, y, w }) => {
   p.box(x + w / 2 - 1.5, y + 1, 3, 6, hz("#4d555c", "#9aa3ab", "#4d555c"), 1);
 };
 
+/** The training room's drawing board; the strokes on its sheet are live (doodle-board.ts). */
 const drawing: Painter = (p, { x, y, w, h }) => {
-  // An easel whiteboard: legs and feet, an aluminium frame, the white board, the pen tray.
-  foot(p, x + 4, y + h + 26, w - 8, 5, 0.3);
-  for (const lx of [x + 10, x + w - 14]) {
-    p.box(lx, y + h - 6, 4, 30, hz("#4d555c", "#a9b1b8", "#4d555c"), 2);
-    p.box(lx - 4, y + h + 22, 12, 3, lit(INK), 1.5);
-  }
-  p.box(x, y, w, h, CHROME, 3, 3);
-  p.box(x + 4, y + 4, w - 8, h - 10, v("#ffffff", "#f7f7f3"), 1.5);
-  p.box(x + 6, y + 5, w * 0.35, 4, white(0.6), 2);
-  p.box(x + 8, y + h - 6, w - 16, 4, v("#9aa3ab", "#5f6870"), 1.5);
-  p.box(x + 14, y + h - 7.5, 10, 2.5, "#c81e2c", 1.2);
-  p.box(x + 28, y + h - 7.5, 10, 2.5, "#3c64b1", 1.2);
+  whiteboard(p, { x, y, w, h: h + 1 }, false);
 };
 
 const PAINTERS: Record<string, Painter> = {
   // v2.35: the lobby's reception desk and directory, the gym's machines, the meeting room's screens.
-  reception: paintReception,
-  directory: paintDirectory,
+  reception: receptionDesk,
+  // The shop, the "Go to" screens and the wall pieces for Plaza's pages (prop-access.ts).
+  ...ACCESS_ART,
+  directory: (p, o) => directorySheet(p, o),
   ...UPSTAIRS_THINGS,
   // The server room's racks and the archive's shelving rails (room-art-annex.ts).
   ...ANNEX_THINGS,
   // The musholla's mihrab, shelf, jadwal board and taps (room-art-musholla.ts).
   ...MUSHOLLA_ART,
+  // The hall's painting: the mill at first light; its hidden line is live.
+  painting: (p, o) => millPicture(p, o),
   // Clocks: the face and digits are drawn live, crisp at any zoom; the wall gets a shadow and a housing.
   analog: (p, o) => p.ellipse(o.x + o.w / 2 + 1.5, o.y + o.h / 2 + 2.5, o.w / 2, o.h / 2, "rgba(24,14,30,0.18)"),
   digital: (p, o) => {
-    wallShadow(p, o.x, o.y, o.w, o.h, 3);
-    p.box(o.x, o.y, o.w, o.h, v("#2a2e37", "#14171d"), 5);
-    p.box(o.x + 3, o.y + 3, o.w - 6, o.h - 6, v("#0f1218", "#07090d"), 3);
-    gloss(p, o.x, o.y, o.w, 1.6, 5, 0.3);
+    ledHousing(p, o);
   },
   lights: lightPlate,
   blinds: windowFrame,
@@ -899,8 +773,12 @@ const PAINTERS: Record<string, Painter> = {
   radio,
   miniplant,
   planes,
+  // Pipo moves, so nothing of him is in the painted room (mascots.ts).
+  "mascot-pipo": () => {},
   // Shoe racks and mirrors (room-art-wardrobe.ts).
   ...WARDROBE_ART,
+  // The restrooms (room-art-restroom.ts); doors, water and air are live (world-restroom.ts).
+  ...RESTROOM_ART,
   // Desk phones (room-art-phone.ts); the handset and the ring are live (world-phone.tsx).
   ...PHONE_ART,
   // Sticky note pads (room-art-stickies.ts); the top sheet curls live (world-stickies.tsx).
@@ -914,12 +792,12 @@ const PAINTERS: Record<string, Painter> = {
   golfcard: paintGolfBoard,
   // Painted by the room's own decor, or entirely live.
   arcade: () => {},
-  painting: () => {},
+  fridge: () => {},
   // The dumbbell rack is the gym's decor too (room-art-upstairs.ts); two pairs on it are live.
   dumbbells: () => {},
   // The gym's locker row is painted by the gym's decor (room-art-upstairs.ts).
   locker: () => {},
-  tips: () => {},
+  tips: (p, o) => tipBoard(p, o),
   duck: () => {},
   rubik: (p, o) => p.contact(o.x + o.w / 2, o.y + o.h - 1, o.w * 0.55, 2.5, 0.3),
 };

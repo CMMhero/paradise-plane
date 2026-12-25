@@ -282,12 +282,13 @@
   font-weight: 800;
   background-image: linear-gradient(
     90deg,
-    var(--pz-n-m1) 0 18%,
-    var(--pz-n-m2) 0 40%,
-    var(--pz-n-m3) 0 52%,
-    var(--pz-n-m2) 0 64%,
-    var(--pz-n-m1) 0 82%,
-    var(--pz-n-m2) 0
+    var(--pz-n-m2),
+    var(--pz-n-m1) 14%,
+    var(--pz-n-m2) 32%,
+    var(--pz-n-m3) 48%,
+    var(--pz-n-m2) 64%,
+    var(--pz-n-m1) 80%,
+    var(--pz-n-m2)
   );
   background-size: 200% 100%;
   background-position: var(--pz-x) 0;
@@ -397,7 +398,7 @@
   font-weight: 800;
   background-image:
     linear-gradient(105deg, transparent 0 42%, var(--pz-n-ice-glint) 47% 53%, transparent 58%),
-    linear-gradient(180deg, var(--pz-n-ice) 0 52%, color-mix(in srgb, var(--pz-n-ice) 72%, #0c4a6e) 52%);
+    linear-gradient(180deg, var(--pz-n-ice) 24%, color-mix(in srgb, var(--pz-n-ice) 66%, #0c4a6e) 82%);
   background-size:
     300% 100%,
     100% 100%;
@@ -437,12 +438,7 @@
 .pz-name--cinder {
   position: relative;
   font-weight: 800;
-  background-image: linear-gradient(
-    0deg,
-    var(--pz-n-cinder-1) 0 34%,
-    var(--pz-n-cinder-2) 34% 68%,
-    var(--pz-n-cinder-3) 68%
-  );
+  background-image: linear-gradient(0deg, var(--pz-n-cinder-1) 18%, var(--pz-n-cinder-2) 48%, var(--pz-n-cinder-3) 80%);
 }
 .pz-name--cinder::before,
 .pz-name--cinder::after {
@@ -486,7 +482,7 @@
 /* Chalk: dusty hand lettering that wobbles a touch, like a redrawn frame. */
 .pz-name--chalk {
   display: inline-block;
-  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", cursive;
+  font-family: "Shantell Sans Variable", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", cursive;
   font-weight: 700;
   color: var(--pz-n-chalk);
   text-shadow: 0.04em 0.04em 0 color-mix(in srgb, var(--pz-n-chalk) 28%, transparent);
@@ -522,7 +518,7 @@
 .pz-name--frost {
   background-image:
     linear-gradient(105deg, transparent 0 42%, #ffffff 47% 53%, transparent 58%),
-    linear-gradient(180deg, #38bdf8 0 55%, #0369a1 55%);
+    linear-gradient(180deg, #2aa9ea 20%, #0369a1 78%);
   background-size:
     300% 100%,
     100% 100%;
@@ -535,7 +531,7 @@
 [data-theme*="dark"] .pz-name--frost {
   background-image:
     linear-gradient(105deg, transparent 0 42%, #ffffff 47% 53%, transparent 58%),
-    linear-gradient(180deg, #e0f2fe 0 55%, #7dd3fc 55%);
+    linear-gradient(180deg, #f0faff 20%, #7dd3fc 80%);
 }
 
 @media (prefers-reduced-motion: reduce) {

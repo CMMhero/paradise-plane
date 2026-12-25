@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 import { paintDuck, paintRcCar, paintTireMarks } from "./item-art";
 import {
   blurSteps,
@@ -8,7 +9,6 @@ import {
   cradle,
   easeInOutCubic,
   easeOutCubic,
-  flutter,
   lavaBlob,
   noise1,
   pendulum,
@@ -147,9 +147,19 @@ export function drawFan(ctx: Ctx, o: RoomObject, now: number) {
   }
   ctx.arc(0, 0, r * 0.6, 0, TAU);
   ctx.stroke();
+  const back = facesAway(o);
+  if (back) {
+    // It blows at a sitter beyond the desk: the motor is on our side of the blades.
+    ctx.fillStyle = "#7f8891";
+    circle(ctx, 0.3, 0.5, r * 0.46);
+    ctx.fillStyle = "#b9c1c8";
+    circle(ctx, 0, 0, r * 0.42);
+    ctx.fillStyle = "#6b747d";
+    for (let i = -1; i <= 1; i++) round(ctx, -r * 0.24, i * r * 0.17 - r * 0.04, r * 0.48, r * 0.08, 0.3);
+  }
   ctx.restore();
-  // The power light on the foot.
-  ctx.fillStyle = on ? "#3fe08e" : "#3a3f46";
+  // The power light on the foot, on its front.
+  ctx.fillStyle = back ? "transparent" : on ? "#3fe08e" : "#3a3f46";
   circle(ctx, o.x + o.w / 2 + 3, o.y + o.h - 2.4, 0.7);
   // A breeze: soft streaks drifting off, as strong as the fan is fast.
   if (!still && power > 0.05) {
@@ -159,10 +169,20 @@ export function drawFan(ctx: Ctx, o: RoomObject, now: number) {
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
       const k = (((now / (700 - power * 300) + i / 3) % 1) + 1) % 1;
+      const wave = Math.sin(k * 6 + i) * 1.2;
+      const long = 5 * (1 - k) + 1.5;
+      if (back) {
+        // Away from us, over to the chair.
+        const sx = cx + r * 0.7 + k * 14 * power + (i - 1) * 3;
+        const sy = cy - r * 0.8 - k * 13 * power + (i - 1) * 2 + wave;
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + long * 0.7, sy - long * 0.65);
+        continue;
+      }
       const sx = cx + r + k * 24 * power;
-      const sy = cy - 4 + i * 4 + Math.sin(k * 6 + i) * 1.2;
+      const sy = cy - 4 + i * 4 + wave;
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 5 * (1 - k) + 1.5, sy);
+      ctx.lineTo(sx + long, sy);
     }
     ctx.stroke();
   }
@@ -532,34 +552,6 @@ export function drawHerbs(ctx: Ctx, o: RoomObject, stage: number, wilted: boolea
   }
 }
 
-/** The office fern: arching fronds of little leaflets that sway, perk up when talked to, rustle in the fan. */
-export function drawFern(ctx: Ctx, o: RoomObject, now: number, wind: number) {
-  const t = clock(now);
-  const happy = sinceUse(o.id, now) < 1_400 && !reduced() ? Math.sin((sinceUse(o.id, now) / 1400) * Math.PI) : 0;
-  const cx = o.x + o.w / 2;
-  const by = o.y + o.h - 24;
-  const FRONDS = 7;
-  for (let f = 0; f < FRONDS; f++) {
-    const spread = (f / (FRONDS - 1) - 0.5) * 2.4;
-    const len = 30 + ((f * 7) % 5) * 3;
-    const angle = spread + sway(t, f, 0.06 + wind * 0.12, 3.5) + flutter(t, f, wind) * 0.15 - happy * spread * 0.2;
-    ctx.fillStyle = f % 2 ? "#3f8f5a" : "#2f7d4a";
-    ctx.beginPath();
-    for (let s = 1; s <= 7; s++) {
-      const k = s / 7;
-      // Fronds arch out and droop toward the tip.
-      const bend = angle * (0.6 + k * 0.5);
-      const x = cx + Math.sin(bend) * len * k;
-      const y = by - Math.cos(bend) * len * k + k * k * 10;
-      const size = 3.4 * (1 - k * 0.6);
-      // One leaflet pair as a single rotated ellipse across the frond; one fill per frond.
-      ctx.moveTo(x + Math.cos(bend) * size, y + Math.sin(bend) * size);
-      ctx.ellipse(x, y, size, size * 0.5, bend, 0, TAU);
-    }
-    ctx.fill();
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Desk gadgets
 // ---------------------------------------------------------------------------------------------
@@ -738,10 +730,12 @@ export function drawRadio(ctx: Ctx, o: RoomObject, on: boolean, now: number, pau
   if (level < 0.02) return;
   const t = paused ? g.mark : clock(now);
   ctx.globalAlpha = level;
-  ctx.fillStyle = "rgba(255,226,140,0.5)";
+  const back = facesAway(o);
+  ctx.fillStyle = back ? "transparent" : "rgba(255,226,140,0.5)";
   ctx.fillRect(o.x + o.w * 0.58, o.y + 6.5, o.w * 0.34, 3.2);
+  // Its dial and bars face the sitter.
   ctx.fillStyle = "#3fe08e";
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (back ? 0 : 3); i++) {
     const h = reduced() ? 2.5 : 1 + (0.5 + 0.5 * noise1(t * 4 + i * 5, 11)) * 4;
     ctx.fillRect(o.x + o.w * 0.6 + i * 1.8, o.y + o.h - 2.5 - h, 1.2, h);
   }

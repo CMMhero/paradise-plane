@@ -30,6 +30,8 @@ export type InteractView = {
   you?: string | null;
   /** Someone is on your back: your own name tag hangs under your feet. */
   carrying?: boolean;
+  /** The room's seats, in room units: the prompt keeps off them, a click on a chair must reach it. */
+  seats?: readonly Point[];
   stage: { width: number; height: number };
 };
 

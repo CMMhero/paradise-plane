@@ -63,11 +63,20 @@ export const PROFILE_CARD_STYLE_LABEL: Record<ProfileCardStyle, string> = {
 /** Accent hue 0..359 for the `kustom` accent, the same scale as Space's own custom scheme. */
 export const AccentHue = z.int().min(0).max(359);
 
+/**
+ * Who sees the Wrapped role in the profile header: colleagues (the default, stored as nothing), everybody with the
+ * public link too, or nobody.
+ */
+export const ProfileRoleShare = z.enum(["colleagues", "public", "off"]);
+export type ProfileRoleShare = z.infer<typeof ProfileRoleShare>;
+
 export const ProfileTheme = z.object({
   banner: ProfileBanner,
   /** Used when the accent is `kustom`; kept when the owner switches back, so it isn't lost. */
   hue: AccentHue.nullable(),
   card: ProfileCardStyle,
+  /** Missing is `colleagues`. A save without it (an older editor) keeps what is stored. */
+  role: ProfileRoleShare.optional(),
 });
 export type ProfileTheme = z.infer<typeof ProfileTheme>;
 
@@ -76,10 +85,12 @@ export const DEFAULT_PROFILE_THEME: ProfileTheme = { banner: { kind: "auto" }, h
 /** A stored theme made whole: each part that doesn't parse falls back to its default on its own. */
 export function normalizeTheme(stored: unknown): ProfileTheme {
   const raw = (typeof stored === "object" && stored !== null ? stored : {}) as Record<string, unknown>;
+  const role = ProfileRoleShare.safeParse(raw.role).data;
   return {
     banner: ProfileBanner.safeParse(raw.banner).data ?? DEFAULT_PROFILE_THEME.banner,
     hue: AccentHue.safeParse(raw.hue).data ?? null,
     card: ProfileCardStyle.safeParse(raw.card).data ?? DEFAULT_PROFILE_THEME.card,
+    ...(role === undefined ? {} : { role }),
   };
 }
 

@@ -24,7 +24,7 @@ describe("emotes", () => {
     for (const emote of EMOTES) expect(emote.glyph).toBe(EMOTE_GLYPH[emote.id]);
   });
 
-  test("favourites: nine, saved per browser, unknown or repeated ids replaced by defaults", () => {
+  test("favorites: nine, saved per browser, unknown or repeated ids replaced by defaults", () => {
     const store = memory();
     expect(readFavourites(store)).toEqual(DEFAULT_FAVOURITES);
     store.setItem("plaza-lobby-emote-favourites", JSON.stringify(["dance", "dance", "moonwalk", "rocket"]));
@@ -37,7 +37,7 @@ describe("emotes", () => {
     expect(readFavourites(store)[0]).toBe("ghost");
   });
 
-  test("putting a favourite on a key it already has elsewhere swaps the two", () => {
+  test("putting a favorite on a key it already has elsewhere swaps the two", () => {
     const next = setFavourite(DEFAULT_FAVOURITES, 0, "heart");
     expect(next[0]).toBe("heart");
     expect(next[DEFAULT_FAVOURITES.indexOf("heart")]).toBe(DEFAULT_FAVOURITES[0]);
@@ -51,7 +51,7 @@ describe("emotes", () => {
 });
 
 describe("quickEmote", () => {
-  test("a number key plays that favourite while the picker is open", () => {
+  test("a number key plays that favorite while the picker is open", () => {
     expect(quickEmote("1", DEFAULT_FAVOURITES, { query: "", editing: false })).toBe(DEFAULT_FAVOURITES[0]);
     expect(quickEmote("9", DEFAULT_FAVOURITES, { query: "", editing: false })).toBe(DEFAULT_FAVOURITES[8]);
   });

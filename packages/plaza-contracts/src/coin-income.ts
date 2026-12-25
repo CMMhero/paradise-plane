@@ -8,6 +8,21 @@ import type { PackKind } from "./card-packs.ts";
  * (`tests/coin-income.test.ts` works it out, docs/item-packs.md shows the table).
  */
 
+/**
+ * What being here pays. Since the 2.48 rules (`balanced`) coins come from work, so a visit and the lobby are a small extra with a cap,
+ * and the work-day streak pays none: a click or a game a day keeps it, and weeks in a row (`effort.ts`) pay for real work.
+ */
+export type PresenceRules = {
+  /** Coins of each stamp on the visit card. */
+  card: readonly number[];
+  lobbyMinutes: number;
+  lobbyDaily: number;
+};
+export const presenceRules = (balanced: boolean): PresenceRules =>
+  balanced
+    ? { card: [0, 0, 0, 0, 0, 0, 1], lobbyMinutes: 60, lobbyDaily: 1 }
+    : { card: LOGIN_COINS, lobbyMinutes: LOBBY_COIN_MINUTES, lobbyDaily: LOBBY_COINS_DAILY };
+
 // The daily visit
 
 /**
@@ -22,12 +37,16 @@ export const LOGIN_CARD_DAYS = LOGIN_COINS.length;
 export const loginStamp = (visits: number): number => (visits <= 0 ? 0 : ((visits - 1) % LOGIN_CARD_DAYS) + 1);
 
 /** The coins of the `visits`th visit ever. */
-export const loginCoins = (visits: number): number => LOGIN_COINS[loginStamp(visits) - 1] ?? 0;
+export const loginCoins = (visits: number, card: readonly number[] = LOGIN_COINS): number =>
+  card[loginStamp(visits) - 1] ?? 0;
 
 /** The next visit that pays after `stamp`: how many visits away, and how much. */
-export function nextLoginCoins(stamp: number): { visits: number; coins: number } {
+export function nextLoginCoins(
+  stamp: number,
+  card: readonly number[] = LOGIN_COINS,
+): { visits: number; coins: number } {
   for (let visits = 1; visits <= LOGIN_CARD_DAYS; visits += 1) {
-    const coins = LOGIN_COINS[(stamp + visits - 1) % LOGIN_CARD_DAYS]!;
+    const coins = card[(stamp + visits - 1) % LOGIN_CARD_DAYS]!;
     if (coins > 0) return { visits, coins };
   }
   return { visits: LOGIN_CARD_DAYS, coins: 0 };
@@ -42,8 +61,8 @@ export const LOBBY_COINS_DAILY = 2;
 export const LOBBY_ACTIVE_MS = 3 * 60_000;
 
 /** The coins `seconds` of active lobby time on one day make. */
-export const lobbyCoins = (seconds: number): number =>
-  Math.min(LOBBY_COINS_DAILY, Math.floor(Math.max(0, seconds) / (LOBBY_COIN_MINUTES * 60)));
+export const lobbyCoins = (seconds: number, { lobbyMinutes, lobbyDaily } = presenceRules(false)): number =>
+  Math.min(lobbyDaily, Math.floor(Math.max(0, seconds) / (lobbyMinutes * 60)));
 
 // The bonus in a pack
 
@@ -113,6 +132,10 @@ export const VisitState = z.object({
   /** Whole active minutes in the lobby today, and the coins they made. */
   lobby_minutes: z.int().nonnegative(),
   lobby_coins: z.int().nonnegative(),
+  /** What visits and lobby time pay (2.48). Absent from an older server. */
+  rules: z
+    .object({ card: z.array(z.int().nonnegative()), lobbyMinutes: z.int().positive(), lobbyDaily: z.int().positive() })
+    .optional(),
 });
 export type VisitState = z.infer<typeof VisitState>;
 

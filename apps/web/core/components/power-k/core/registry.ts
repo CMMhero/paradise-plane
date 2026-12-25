@@ -33,6 +33,18 @@ export interface IPowerKCommandRegistry {
 }
 
 /**
+ * Kustomisasi Paradise: letters alone never trigger a command ("n" then "i", "s", "shift+e"): people
+ * set them off by accident while typing. Only combinations with Cmd/Ctrl or Alt stay. Every command
+ * is still in the palette (Cmd+K).
+ */
+export const withoutTypingShortcuts = (command: TPowerKCommandConfig): TPowerKCommandConfig => ({
+  ...command,
+  shortcut: undefined,
+  keySequence: undefined,
+  modifierShortcut: /^(cmd|alt)\+/i.test(command.modifierShortcut ?? "") ? command.modifierShortcut : undefined,
+});
+
+/**
  * Stores commands and provides lookup by shortcuts, search, etc.
  */
 export class PowerKCommandRegistry implements IPowerKCommandRegistry {
@@ -55,7 +67,7 @@ export class PowerKCommandRegistry implements IPowerKCommandRegistry {
   // ============================================================================
 
   register: IPowerKCommandRegistry["register"] = action((command) => {
-    this.commands.set(command.id, command);
+    this.commands.set(command.id, withoutTypingShortcuts(command));
   });
 
   registerMultiple: IPowerKCommandRegistry["registerMultiple"] = action((commands) => {

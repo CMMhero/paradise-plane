@@ -217,12 +217,7 @@ function showGel(room: LobbyRoomDef, object: RoomObject, key: string, n: number,
   gels.set(k, { level: (n % 1000) / 100, at: now });
   pumps.set(k, { at: now, squirted });
   markUse(object.id, now);
-  say(
-    squirted ? `🍋 ${pickBy(SANITIZER_LINES, chance(key))}` : "🫧 Pfft… empty. It refills slowly.",
-    over(object),
-    2_000,
-    now,
-  );
+  say(squirted ? pickBy(SANITIZER_LINES, chance(key)) : "Pfft… empty. It refills slowly.", over(object), 2_000, now);
 }
 
 const runSanitizer: Run = ({ object, room }, now) => {
@@ -329,7 +324,7 @@ function showAid(
   const p = PLASTERS[plaster % PLASTERS.length]!;
   plasters.set(sub, { until: now + PLASTER_MS, plaster: plaster % PLASTERS.length, at: now });
   feelBetter(sub, now);
-  say(`🩹 ${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}. Feel better!`, overHead(at), 2_600, now);
+  say(`${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}. Feel better!`, overHead(at), 2_600, now);
 }
 
 const runFirstAid: Run = ({ object, room }, now) => {
@@ -440,14 +435,14 @@ function showCandy(room: LobbyRoomDef, object: RoomObject, key: string, n: numbe
   if (n <= 0) {
     const jar = jarNow(jars.get(k), now);
     jars.set(k, { left: 0, emptyAt: jar.left <= 0 && jar.emptyAt !== null ? jar.emptyAt : now });
-    say(`🫙 Empty! Refill in ${clockText(refillIn(jars.get(k), now))}. The intern is on it.`, over(object), 2_600, now);
+    say(`Empty! Refill in ${clockText(refillIn(jars.get(k), now))}. The intern is on it.`, over(object), 2_600, now);
     return;
   }
   const left = n - 1;
   jars.set(k, { left, emptyAt: left === 0 ? now : null });
   const candy = pickBy(CANDIES, chance(key));
   wrappers.set(k, { at: now, colour: candy.colour });
-  say(left === 0 ? `🍬 ${candy.flavour}! That was the last one.` : `🍬 ${candy.flavour}!`, over(object), 2_000, now);
+  say(left === 0 ? `${candy.flavour}! That was the last one.` : `${candy.flavour}!`, over(object), 2_000, now);
 }
 
 const runCandy: Run = ({ object, room }, now) => {
@@ -536,13 +531,13 @@ function showPrint(room: LobbyRoomDef, object: RoomObject, key: string, now: num
   const page = Math.floor(chance(key) * TEST_PAGES.length) % TEST_PAGES.length;
   jobs.set(roomKey(room, object), { at: now, jam, page, told: false });
   markUse(object.id, now);
-  say("🖨️ Printing a test page…", over(object), 1_800, now);
+  say("Printing a test page…", over(object), 1_800, now);
 }
 
 const runPrinter: Run = ({ object, room }, now) => {
   const job = jobs.get(roomKey(room, object));
   if (job && printBusy(now - job.at)) {
-    say("🖨️ Busy. One page at a time!", over(object), 1_600, now);
+    say("Busy. One page at a time!", over(object), 1_600, now);
     return;
   }
   const seed = String(now);
@@ -558,7 +553,7 @@ export function printerNews(job: Job | undefined, now: number): string | null {
   const due = job.jam ? SCAN_MS + FEED_MS * JAM_AT : SCAN_MS + FEED_MS;
   if (ms < due || ms > due + 4_000) return null;
   job.told = true;
-  return job.jam ? "⚠️ PC LOAD LETTER (what does that even mean?)" : `📄 Test page: ${TEST_PAGES[job.page]}`;
+  return job.jam ? "PC LOAD LETTER (what does that even mean?)" : `Test page: ${TEST_PAGES[job.page]}`;
 }
 
 /** A tiny drawing on a test page, in the page's box: what it shows depends on the page. */
@@ -712,7 +707,7 @@ const drawPrinter: Draw = (ctx, o, now) => {
   }
 
   const news = printerNews(job, now);
-  if (news) say(news, over(o), news.startsWith("⚠️") ? 3_400 : 2_600, now);
+  if (news) say(news, over(o), news.startsWith("PC LOAD") ? 3_400 : 2_600, now);
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -723,7 +718,7 @@ function showRummage(room: LobbyRoomDef, object: RoomObject, key: string, now: n
   const drawer = Math.floor(chance(`${key}:drawer`) * 3) % 3;
   drawers.set(roomKey(room, object), { at: now, drawer });
   markUse(object.id, now);
-  say(`📁 Found a folder: "${pickBy(FOLDERS, chance(key))}"`, over(object), 3_000, now);
+  say(`Found a folder: "${pickBy(FOLDERS, chance(key))}"`, over(object), 3_000, now);
 }
 
 const runCabinet: Run = ({ object, room }, now) => {

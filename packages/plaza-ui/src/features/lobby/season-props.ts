@@ -1,3 +1,5 @@
+import { drawAs, pointAlong, restPose } from "./critter-art";
+import type { Coat } from "./figure-pets-coats";
 import { celPair, celShade, celShadow } from "./cel";
 import { mix, rgba, shade } from "./room-art-kit";
 
@@ -223,7 +225,11 @@ const TREE_LIGHTS: readonly Light[] = TREE_TIERS.flatMap((tier, i) => {
   return out;
 });
 
-function bough(c: C, cx: number, top: number, w: number, h: number) {
+const FIR = ["#2a7a45", "#3a9a5a", "#226a3b", "#154a29"] as const;
+/** The deep green of the real lobby's tree. */
+const DARK_FIR = ["#17512f", "#226a40", "#134628", "#0b301b"] as const;
+
+function bough(c: C, cx: number, top: number, w: number, h: number, green: readonly string[] = FIR) {
   const left = cx - w / 2;
   const scallops = Math.max(3, Math.round(w / 12));
   const shapeOf = (p: C, inset: number) => {
@@ -239,7 +245,7 @@ function bough(c: C, cx: number, top: number, w: number, h: number) {
   };
   // The shade the tier above casts, then the needles, lit from the left.
   path(c, "rgba(8,30,16,0.45)", (p) => shapeOf(p, -1.5));
-  path(c, lin(c, left, 0, left + w, 0, ["#2a7a45", "#3a9a5a", "#226a3b", "#154a29"]), (p) => shapeOf(p, 0));
+  path(c, lin(c, left, 0, left + w, 0, [...green]), (p) => shapeOf(p, 0));
   path(c, lin(c, 0, top, 0, top + h, ["rgba(170,230,170,0.22)", "rgba(170,230,170,0)"]), (p) => shapeOf(p, 3));
   // Needle strokes along the bottom edge.
   line(c, "rgba(10,40,20,0.35)", 0.9, (p) => {
@@ -251,10 +257,11 @@ function bough(c: C, cx: number, top: number, w: number, h: number) {
   });
 }
 
+/** Variant 1 is the main lobby's: dark green, with red and green presents at its foot. */
 const xmasTree: PropDef = {
   bounds: { x: -40, y: -128, w: 80, h: 134 },
   foot: { x: -32, y: -14, w: 64, h: 18 },
-  still: (c) => {
+  still: (c, variant) => {
     contact(c, 0, 0, 38, 7, 0.34);
     // A woven basket for the trunk.
     path(c, lin(c, -14, 0, 14, 0, ["#7a4a24", "#b8834f", "#6d3f1d"]), (p) => {
@@ -272,7 +279,7 @@ const xmasTree: PropDef = {
     });
     rr(c, -16, -16, 32, 4, 2, "#c9925a");
     rr(c, -3, -24, 6, 10, 1, "#5a3a1e");
-    for (const tier of TREE_TIERS) bough(c, 0, tier.y, tier.w, tier.h);
+    for (const tier of TREE_TIERS) bough(c, 0, tier.y, tier.w, tier.h, variant === 1 ? DARK_FIR : FIR);
     // Gold tinsel swags across the tiers.
     for (let i = 0; i < 4; i++) {
       const tier = TREE_TIERS[i]!;
@@ -307,6 +314,11 @@ const xmasTree: PropDef = {
     const sy = -112;
     path(c, lin(c, -9, sy - 9, 9, sy + 9, ["#fff3b0", "#f2c94c", "#c8901e"]), (p) => starPath(p, 0, sy, 9.5));
     line(c, "rgba(150,100,20,0.6)", 0.7, (p) => starPath(p, 0, sy, 9.5));
+    if (variant !== 1) return;
+    gift(c, -37, 1, 17, 15, "#b3202a", "#f2c94c");
+    gift(c, 20, 1, 17, 17, "#1f7a47", "#e8434a");
+    gift(c, -21, 4, 16, 11, "#1f7a47", "#f4efe6");
+    gift(c, 5, 4, 17, 12, "#c8242f", "#2a8a55");
   },
   live: (c, t) => {
     for (let i = 0; i < TREE_LIGHTS.length; i++) {
@@ -1271,43 +1283,23 @@ const eggBasket: PropDef = {
 };
 
 const bunny: PropDef = {
-  bounds: { x: -17, y: -48, w: 34, h: 52 },
+  bounds: { x: -21, y: -48, w: 42, h: 52 },
   foot: { x: -14, y: -8, w: 28, h: 10 },
   variants: 2,
   still: (c, v) => {
-    const fur = v === 0 ? "#f4f1ea" : "#c9b39a";
     contact(c, 0, 0, 15, 3.5, 0.3);
-    ell(c, 10, -10, 4, 4, "#ffffff");
-    ell(c, 0, -12, 12, 11, ballFill(c, 0, -12, 12, fur, 0.1));
-    ell(c, -5, -1.5, 5, 2.4, shade(fur, -0.06));
-    ell(c, 5, -1.5, 5, 2.4, shade(fur, -0.06));
-    // Head and ears.
-    for (const s of [-1, 1]) {
-      c.save();
-      c.translate(s * 3.5, -30);
-      c.rotate(s * 0.18);
-      ell(c, 0, -9, 3.4, 10, ballFill(c, 0, -9, 10, fur, 0.1));
-      ell(c, 0, -9, 1.7, 7.5, "#f4b6c6");
-      c.restore();
-    }
-    ell(c, 0, -27, 9, 8, ballFill(c, 0, -27, 9, fur, 0.12));
-    for (const s of [-1, 1]) {
-      ell(c, s * 3.3, -28, 1.4, 1.7, "#2b2233");
-      ell(c, s * 5.2, -24.5, 1.8, 1.1, "rgba(244,150,170,0.5)");
-    }
-    ell(c, 0, -25, 1.3, 0.9, "#e58aa0");
-    line(c, "rgba(90,70,60,0.6)", 0.5, (p) => {
-      p.moveTo(0, -24.2);
-      p.lineTo(0, -23);
-      for (const s of [-1, 1]) {
-        p.moveTo(s * 1.5, -24.5);
-        p.lineTo(s * 7, -25.5);
-        p.moveTo(s * 1.5, -24);
-        p.lineTo(s * 7, -23);
-      }
-    });
+    const m = pointAlong(animal, v === 0 ? 0.75 : Math.PI - 0.75, 0.25);
+    animal.t = 0;
+    animal.sit = 1;
+    animal.air = 0;
+    animal.beat = 0;
+    drawAs(c, "rabbit", v === 0 ? SNOW_RABBIT : BROWN_RABBIT, animal, m, 1.65);
   },
 };
+const animal = restPose();
+const SNOW_RABBIT: Coat = { body: "#f7f3ec", belly: "#ffffff", dark: "#d3c9ba", accent: "#f2a3b3", stars: false };
+const BROWN_RABBIT: Coat = { body: "#c49a70", belly: "#f6e8d4", dark: "#8d6641", accent: "#f2a3b3", stars: false };
+const NIGHT_BAT: Coat = { body: "#4a3d5c", belly: "#7d6c94", dark: "#2b2233", accent: "#ffd447", stars: false };
 
 const tulips: PropDef = {
   bounds: { x: -17, y: -50, w: 34, h: 54 },
@@ -1990,35 +1982,17 @@ const bat: PropDef = {
   live: (c, t, seed) => {
     const x = Math.sin(t * 0.7 + seed * 20) * 9 + Math.sin(t * 1.9 + seed * 4) * 3;
     const y = Math.sin(t * 1.1 + seed * 13) * 4;
-    const flap = Math.sin(t * 9 + seed * 30);
     c.save();
-    c.translate(x, y);
+    c.translate(x, y + 14);
     c.rotate(Math.cos(t * 0.7 + seed * 20) * 0.18);
-    const wing = (s: number) => {
-      const lift = flap * 5;
-      path(c, "#2b2233", (p) => {
-        p.moveTo(s * 2, -1);
-        p.quadraticCurveTo(s * 8, -4 - lift, s * 14, -2 - lift * 1.2);
-        p.quadraticCurveTo(s * 11.5, 0 - lift * 0.4, s * 12, 2 - lift * 0.3);
-        p.quadraticCurveTo(s * 9, 0.5, s * 8, 3);
-        p.quadraticCurveTo(s * 5.5, 1, s * 4.5, 3.5);
-        p.quadraticCurveTo(s * 3, 1, s * 2, 2);
-        p.closePath();
-      });
-    };
-    wing(-1);
-    wing(1);
-    ell(c, 0, 0.5, 3, 3.6, "#3a2e44");
-    path(c, "#3a2e44", (p) => {
-      p.moveTo(-2.6, -2);
-      p.lineTo(-1.8, -5.2);
-      p.lineTo(-0.6, -2.6);
-      p.moveTo(2.6, -2);
-      p.lineTo(1.8, -5.2);
-      p.lineTo(0.6, -2.6);
-    });
-    ell(c, -1, -0.6, 0.6, 0.6, "#ffd447");
-    ell(c, 1, -0.6, 0.6, 0.6, "#ffd447");
+    // It turns the way it flits.
+    const m = pointAlong(animal, Math.cos(t * 0.7 + seed * 20) >= 0 ? 0.6 : Math.PI - 0.6, 0);
+    animal.t = t * 1000;
+    animal.sit = 0;
+    animal.air = 1;
+    animal.flap = t * 9 + seed * 30;
+    animal.beat = 1;
+    drawAs(c, "bat", NIGHT_BAT, animal, m, 0.95);
     c.restore();
   },
 };

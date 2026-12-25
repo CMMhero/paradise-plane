@@ -349,7 +349,7 @@ export function ItemPlayer({
         </p>
         <h2 className="text-16 font-semibold">{view.title}</h2>
         {view.kind === "process" ? (
-          <blockquote className="mt-1 rounded-lg rounded-tl-none bg-layer-2 p-3 text-14">
+          <blockquote className="mt-1 rounded-lg bg-layer-2 p-3 text-14">
             <span className="block text-12 font-semibold text-secondary">{view.from}</span>
             {view.prompt}
           </blockquote>

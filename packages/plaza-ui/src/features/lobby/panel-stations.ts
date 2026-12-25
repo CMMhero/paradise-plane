@@ -107,7 +107,7 @@ const arcade: Station = {
   pose(p, s, rig, b) {
     const { x, y, w } = s.object;
     p.facing = "up";
-    p.armStretch = 2.3;
+    p.near = 16;
     // Body English: they lean the way they steer.
     p.turn = rig.a.x * 0.05;
     p.lift = b.still ? 0 : Math.max(0, noise1(b.t * 1.7, 12)) * 1.2 * s.e.x;
@@ -152,6 +152,8 @@ export const keyX = (o: RoomObject, key: number): number =>
 /** How long before its note a hand sets off, and how long the key stays down. */
 const LEAD_MS = 130;
 const DOWN_MS = 170;
+/** The hands are at most this far apart: the one that rests comes along, or it would not reach. */
+const SPREAD = 22;
 type Pianist = {
   /** Where they stand to reach the last note. */
   at: number;
@@ -171,12 +173,12 @@ const pianist = (s: Session): Pianist => {
     p = {
       at: cx,
       body: spring(cx),
-      l: spring(cx - 16),
-      r: spring(cx + 16),
+      l: spring(cx - SPREAD / 2),
+      r: spring(cx + SPREAD / 2),
       ld: spring(0),
       rd: spring(0),
-      lt: cx - 16,
-      rt: cx + 16,
+      lt: cx - SPREAD / 2,
+      rt: cx + SPREAD / 2,
     };
     pianists.set(s, p);
   }
@@ -184,7 +186,7 @@ const pianist = (s: Session): Pianist => {
 };
 
 const piano: Station = {
-  spots: (o) => [{ x: o.x + o.w / 2, y: o.y + 52 }],
+  spots: (o) => [{ x: o.x + o.w / 2, y: o.y + 38 }],
   pose(p, s, _rig, b) {
     const o = s.object;
     const me = pianist(s);
@@ -195,9 +197,9 @@ const piano: Station = {
       const x = keyX(o, note.key);
       // The nearer hand takes it.
       const left = Math.abs(x - me.lt) <= Math.abs(x - me.rt);
-      if (left) me.lt = x;
-      else me.rt = x;
-      me.at = x + (left ? 13 : -13);
+      if (left) me.rt = Math.min(me.rt, (me.lt = x) + SPREAD);
+      else me.lt = Math.max(me.lt, (me.rt = x) - SPREAD);
+      me.at = x + (left ? SPREAD / 2 : -SPREAD / 2);
       if (note.at <= b.now) {
         if (left) ld = 1;
         else rd = 1;
@@ -206,6 +208,9 @@ const piano: Station = {
     // Hands never cross, and stay clear of each other.
     if (me.rt - me.lt < 9) me.rt = me.lt + 9;
     const mid = clamp(me.at, o.x + 24, o.x + o.w - 24);
+    // The hand that rests comes along: left where it last played, it pulled the body away from the other's key.
+    me.lt = clamp(me.lt, mid - 18, mid - 5);
+    me.rt = clamp(me.rt, mid + 5, mid + 18);
     const quick = b.still ? 0.001 : 1;
     smoothDamp(me.body, mid, 0.2 * quick, b.dt);
     smoothDamp(me.l, me.lt, 0.05 * quick, b.dt);
@@ -215,7 +220,7 @@ const piano: Station = {
     const beat = b.still ? 0 : Math.sin(b.t * 2.4);
     p.x = me.body.x;
     p.facing = "up";
-    p.armStretch = 2.8;
+    p.near = 16;
     p.turn = beat * 0.03 + (me.ld.x - me.rd.x) * -0.02;
     p.lift = Math.max(0, beat) * 0.4;
     p.hands = true;

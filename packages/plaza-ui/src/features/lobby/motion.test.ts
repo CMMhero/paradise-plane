@@ -165,7 +165,7 @@ describe("corrections", () => {
   });
 
   test("rejoining after a drop resends what the server had not walked, from where it stood", () => {
-    const p = createPredictor(lounge, { x: 300, y: 300 }, "down");
+    const p = createPredictor(lounge, { x: 500, y: 500 }, "down");
     for (let i = 0; i < 5; i++) {
       predict(p, right, 100);
       seal(p);
@@ -174,7 +174,7 @@ describe("corrections", () => {
     expect(sent.map((input) => input.seq)).toEqual([1, 2, 3, 4, 5]);
     const at = { ...p.pos };
     // The old server walked inputs 1 and 2 before the socket dropped.
-    const walked = createPredictor(lounge, { x: 300, y: 300 }, "down");
+    const walked = createPredictor(lounge, { x: 500, y: 500 }, "down");
     predict(walked, right, 200);
     rejoin(p, walked.pos, 2);
     expect(p.pos.x).toBeCloseTo(at.x, 6);

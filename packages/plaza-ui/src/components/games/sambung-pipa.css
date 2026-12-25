@@ -1,0 +1,109 @@
+/* Sambung Pipa: steel pipe with a sight glass. Strokes over each other give the round look without a gradient. */
+.pz-pipeboard {
+  position: relative;
+  width: 100%;
+  max-width: 28rem;
+}
+.pz-pipetile {
+  width: 100%;
+  height: 100%;
+}
+.pz-p-hub {
+  fill: #9ba7b3;
+  stroke: #4c5762;
+  stroke-width: 3;
+}
+.pz-p-edge {
+  stroke: #4c5762;
+  stroke-width: 34;
+}
+.pz-p-steel {
+  stroke: #9ba7b3;
+  stroke-width: 29;
+}
+.pz-p-light {
+  stroke: #dfe5ea;
+  stroke-width: 21;
+}
+.pz-p-glass {
+  stroke: #56626e;
+  stroke-width: 13;
+}
+.pz-p-water {
+  stroke: #0c9be8;
+  stroke-width: 13;
+  opacity: 0;
+}
+.pz-p-gleam {
+  stroke: #a6e3ff;
+  stroke-width: 4;
+  opacity: 0;
+}
+.pz-p-flange {
+  fill: #7b8793;
+  stroke: #414b55;
+  stroke-width: 2;
+}
+.pz-p-joint {
+  fill: #b9c4cd;
+}
+.pz-pipetile[data-wet] :is(.pz-p-water, .pz-p-gleam) {
+  opacity: 1;
+}
+/* What comes from the tank and goes to the valve: a stub of the same pipe outside the board, in the page's margin. */
+.pz-stub {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 18px;
+  margin-top: -9px;
+  background: linear-gradient(#4c5762, #9ba7b3 14%, #dfe5ea 30%, #56626e 31% 69%, #dfe5ea 70%, #9ba7b3 86%, #4c5762);
+}
+.pz-stub[data-end="tank"] {
+  left: -14px;
+  border-radius: 4px 0 0 4px;
+}
+.pz-stub[data-end="valve"] {
+  right: -14px;
+  border-radius: 0 4px 4px 0;
+}
+.pz-stub[data-end="tank"],
+.pz-pipeboard[data-connected] .pz-stub {
+  background: linear-gradient(#4c5762, #9ba7b3 14%, #dfe5ea 30%, #0c9be8 31% 69%, #dfe5ea 70%, #9ba7b3 86%, #4c5762);
+}
+.pz-stub svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  fill: none;
+  stroke: #d8232c;
+  stroke-width: 3.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .pz-pipetile {
+    transition: transform 0.24s cubic-bezier(0.3, 1.45, 0.5, 1);
+  }
+  html:not([data-gerak="kurangi"]) .pz-pipetile[data-wet] :is(.pz-p-water, .pz-p-gleam) {
+    transition: opacity 0.16s linear var(--wait, 0ms);
+  }
+  html:not([data-gerak="kurangi"]) .pz-pipeboard[data-connected] .pz-p-gleam {
+    stroke-dasharray: 16 9;
+    animation: pz-run 0.5s linear 6;
+  }
+  html:not([data-gerak="kurangi"]) .pz-pipeboard[data-connected] .pz-stub svg {
+    animation: pz-wheel 1.1s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+}
+@keyframes pz-run {
+  to {
+    stroke-dashoffset: -50;
+  }
+}
+@keyframes pz-wheel {
+  from {
+    transform: rotate(-450deg);
+  }
+}

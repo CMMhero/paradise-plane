@@ -57,8 +57,8 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["black", "Black", "Blue", "common", "Loud enough to be heard in the next meeting room.", { first: true }],
-      ["cream", "Cream", "Brown", "common", "Quiet-ish. The neighbours forgive you, mostly."],
-      ["rgb", "RGB", "Red", "uncommon", "Sixteen million colours. Typing speed unchanged.", { g: "PBT" }],
+      ["cream", "Cream", "Brown", "common", "Quiet-ish. The neighbors forgive you, mostly."],
+      ["rgb", "RGB", "Red", "uncommon", "Sixteen million colors. Typing speed unchanged.", { g: "PBT" }],
       [
         "split",
         "Split Ergo",
@@ -90,7 +90,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["black", "Black", "1000", "common", "The pointer shakes a little. So does everyone before a demo."],
-      ["white", "White", "1200", "common", "Was white once. Now it is the colour of every desk."],
+      ["white", "White", "1200", "common", "Was white once. Now it is the color of every desk."],
       [
         "ergo",
         "Ergonomic",
@@ -160,7 +160,7 @@ const FAMILIES: readonly Fam[] = [
       ["white", "Wireless", "40mm", "uncommon", "Battery at two percent right when the meeting starts."],
       [
         "anc",
-        "Noise Cancelling",
+        "Noise Canceling",
         "50mm",
         "rare",
         "Cancels the open office. Cannot cancel the Monday meeting.",
@@ -174,7 +174,7 @@ const FAMILIES: readonly Fam[] = [
     name: "Office Laptop",
     type: "Desk Gear · Notebook computer · 14 inch",
     label: "RAM",
-    grade: "ALUMINIUM",
+    grade: "ALUMINUM",
     moves: [
       ["◎", "Boot Up", "Ready in two minutes, if it feels like it", 30],
       ["▲", "Update Later", "Postponed again. The restart survives", 15],
@@ -265,10 +265,10 @@ const FAMILIES: readonly Fam[] = [
     name: "Desk Lamp",
     type: "Desk Gear · Lighting · LED · adjustable arm",
     label: "WATT",
-    grade: "ALUMINIUM",
+    grade: "ALUMINUM",
     moves: [
       ["◎", "Spotlight", "Lights the page and the guilt", 30],
-      ["▲", "Warm Glow", "Makes midnight work look cosy", 15],
+      ["▲", "Warm Glow", "Makes midnight work look cozy", 15],
     ],
     rows: [
       ["led", "LED", "9W", "common", "Bright enough to proofread. Not enough to find the pen."],
@@ -506,7 +506,7 @@ const FAMILIES: readonly Fam[] = [
       ["■", "Edge", "Doubles as a letter opener and a back scratcher", 15],
     ],
     rows: [
-      ["plastic", "Plastic", "30cm", "common", "Clear, scratched and missing its first centimetre since 2017."],
+      ["plastic", "Plastic", "30cm", "common", "Clear, scratched and missing its first centimeter since 2017."],
       [
         "steel",
         "Steel",
@@ -592,7 +592,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["yellow", "Yellow", "4mm", "common", "Every important line is now yellow. So nothing is, again."],
-      ["pink", "Pink", "4mm", "common", "Pink for the second reading. The first reading is a rumour."],
+      ["pink", "Pink", "4mm", "common", "Pink for the second reading. The first reading is a rumor."],
     ],
   },
   {
@@ -603,12 +603,12 @@ const FAMILIES: readonly Fam[] = [
     label: "SIZE",
     grade: "VINYL",
     moves: [
-      ["■", "Rub Out", "Removes the mistake, leaves a grey smudge", 30],
+      ["■", "Rub Out", "Removes the mistake, leaves a gray smudge", 30],
       ["◎", "Crumbs", "Leaves a little pile of regrets on the desk", 15],
     ],
     rows: [
       ["white", "White", "4cm", "common", "Rubbed down to a stub, thanks to a long afternoon of corrections."],
-      ["kneaded", "Kneaded", "5cm", "uncommon", "Squishy grey putty. Fidget toy first, eraser second.", { g: "PUTTY" }],
+      ["kneaded", "Kneaded", "5cm", "uncommon", "Squishy gray putty. Fidget toy first, eraser second.", { g: "PUTTY" }],
     ],
   },
   {
@@ -619,7 +619,7 @@ const FAMILIES: readonly Fam[] = [
     label: "HOLE",
     grade: "METAL",
     moves: [
-      ["■", "Sharpen", "One point, perfectly sharp, three centimetres shorter", 30],
+      ["■", "Sharpen", "One point, perfectly sharp, three centimeters shorter", 30],
       ["◎", "Shavings", "A neat spiral for the bin, and one for the carpet", 15],
     ],
     rows: [["metal", "", "8mm", "common", "Gets the pencil sharp and the bin full. The blade has not been changed."]],
@@ -639,10 +639,10 @@ const FAMILIES: readonly Fam[] = [
       ["black", "Black", "2mm", "common", "Half dry, and the cap lands under the sofa every single meeting."],
       [
         "set",
-        "Four Colours",
+        "Four Colors",
         "4pc",
         "uncommon",
-        "Four colours, one still wet. Never the red one. Never the red.",
+        "Four colors, one still wet. Never the red one. Never the red.",
         { g: "DRY-ERASE" },
       ],
     ],
@@ -752,10 +752,10 @@ const FAMILIES: readonly Fam[] = [
       ["steel", "Steel", "100", "common", "Starts as a clip, ends as a straight wire in a desk drawer."],
       [
         "colour",
-        "Colour",
+        "Color",
         "100",
         "uncommon",
-        "Colour-coded by someone who then left for another company.",
+        "Color-coded by someone who then left for another company.",
         { g: "COATED" },
       ],
     ],
@@ -795,7 +795,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Misfile", "Hides in the wrong drawer for a decade", 15],
     ],
     rows: [
-      ["manila", "Manila", "A4", "common", "The colour of every office since 1950. Smells like the archive room."],
+      ["manila", "Manila", "A4", "common", "The color of every office since 1950. Smells like the archive room."],
       [
         "plastic",
         "Plastic",
@@ -912,7 +912,7 @@ const FAMILIES: readonly Fam[] = [
       ["◎", "Rattle", "Announces the maintenance guy from two floors away", 15],
     ],
     rows: [
-      ["red", "Red", "16in", "common", "Red, dented, with a half-finished plan to organise it on the lid."],
+      ["red", "Red", "16in", "common", "Red, dented, with a half-finished plan to organize it on the lid."],
       [
         "plastic",
         "Plastic",
@@ -1003,7 +1003,7 @@ const FAMILIES: readonly Fam[] = [
         "Rubber Mallet",
         "12oz",
         "uncommon",
-        "Bangs without leaving a mark, apart from one neighbour complaint.",
+        "Bangs without leaving a mark, apart from one neighbor complaint.",
         { g: "RUBBER" },
       ],
     ],
@@ -1035,7 +1035,7 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Hammer Mode", "Wakes the whole floor, and the dog next door", 15],
     ],
     rows: [
-      ["corded", "Corded", "600W", "common", "The cable is always two metres short. It always has been."],
+      ["corded", "Corded", "600W", "common", "The cable is always two meters short. It always has been."],
       [
         "cordless",
         "Cordless",
@@ -1060,20 +1060,20 @@ const FAMILIES: readonly Fam[] = [
     name: "Spirit Level",
     type: "Tools & Workshop · Measuring · 60 cm · 3 vials",
     label: "LENGTH",
-    grade: "ALUMINIUM",
+    grade: "ALUMINUM",
     moves: [
       ["◎", "Level", "Proves the shelf is straight. The floor disagrees", 30],
-      ["■", "Bubble", "Sits dead centre. Never yours", 15],
+      ["■", "Bubble", "Sits dead center. Never yours", 15],
     ],
     rows: [
       ["yellow", "Yellow", "60cm", "common", "The bubble says straight. The wall says it knows better."],
       [
         "alu",
-        "Aluminium",
+        "Aluminum",
         "120cm",
         "uncommon",
         "Long, true and always leaned against the one wobbly door.",
-        { g: "ALUMINIUM" },
+        { g: "ALUMINUM" },
       ],
     ],
   },
@@ -1209,7 +1209,7 @@ const FAMILIES: readonly Fam[] = [
         "Orange",
         "XL",
         "uncommon",
-        "Safety orange. The only colour never lost in the warehouse.",
+        "Safety orange. The only color never lost in the warehouse.",
         { g: "CLASS 2" },
       ],
     ],
@@ -1243,7 +1243,7 @@ const FAMILIES: readonly Fam[] = [
     name: "Flashlight",
     type: "Safety & Workwear · Lighting · LED · rechargeable",
     label: "LUMEN",
-    grade: "ALUMINIUM",
+    grade: "ALUMINUM",
     moves: [
       ["◎", "Beam", "Lights the dark, and the one thing you wanted hidden", 30],
       ["■", "Flicker", "Dies the second the power cut ends", 15],
@@ -1320,7 +1320,7 @@ const FAMILIES: readonly Fam[] = [
         "Big 40oz",
         "1200ml",
         "rare",
-        "Half a litre of cold water and a whole personality.",
+        "Half a liter of cold water and a whole personality.",
         { g: "DOUBLE WALL" },
       ],
     ],
@@ -1369,7 +1369,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["clear", "Clear", "220ml", "common", "Used once, then somehow lives on the desk for a month."],
-      ["red", "Red", "220ml", "common", "Party colour. Only appears at the farewell snack."],
+      ["red", "Red", "220ml", "common", "Party color. Only appears at the farewell snack."],
       ["stack", "Stack", "50pc", "uncommon", "A tower of cups. One pull and the whole pantry watches.", { g: "BULK" }],
     ],
   },
@@ -1525,7 +1525,7 @@ const FAMILIES: readonly Fam[] = [
     ],
     rows: [
       ["white", "White", "3-speed", "common", "Worn like headphones. Looks like a very small, very calm life jacket."],
-      ["mint", "Mint", "3-speed", "common", "Soft colour, hard fight with the lanyard around the same neck."],
+      ["mint", "Mint", "3-speed", "common", "Soft color, hard fight with the lanyard around the same neck."],
       ["black", "Black LED", "4-speed", "uncommon", "Glows on call. Makes the stand-up look like a night shift."],
       ["sport", "Sport", "5-speed", "uncommon", "Built for the gym. Used mostly in the car park at lunch."],
     ],
@@ -1558,7 +1558,7 @@ const FAMILIES: readonly Fam[] = [
         "9-speed",
         "epic",
         "No blades, no rattle. Costs a monthly salary and gets used as a coat stand.",
-        { n: "Tower Bladeless Fan", g: "ALUMINIUM" },
+        { n: "Tower Bladeless Fan", g: "ALUMINUM" },
       ],
     ],
   },
@@ -1592,7 +1592,7 @@ const TOP_UP: readonly TopUp[] = [
   [
     "s2-organizer",
     "anodised-wood",
-    "Archive Organiser",
+    "Archive Organizer",
     "9 slot",
     "ANODISED",
     "epic",

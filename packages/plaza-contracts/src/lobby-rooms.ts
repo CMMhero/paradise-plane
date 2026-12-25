@@ -1,10 +1,14 @@
+import { curvedPlace, curvedStand, CURVED_SEATS, GARDEN_UMBRELLA } from "./lobby-curve.ts";
 import type { LobbyFacing, LobbyRoomDef, LobbyRoomId, RoomDoor, Seat, SeatKind } from "./lobby.ts";
 import type { ObjectKind, RoomObject } from "./lobby-objects.ts";
+import { accessObjects } from "./lobby-access.ts";
 import { aquarium } from "./lobby-aquarium.ts";
 import { wardrobeObjects } from "./lobby-wardrobe.ts";
 import { phoneObjects } from "./lobby-phone.ts";
 import { paperStackObjects } from "./lobby-paper.ts";
 import { stickyPadObjects } from "./lobby-stickies.ts";
+import { fireDoor } from "./lobby-stairs.ts";
+import { vacuumBox, vacuumDock } from "./lobby-vacuum.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { GOLF_OBJECTS, GOLF_SEATS } from "./lobby-golf.ts";
 
@@ -51,6 +55,12 @@ export const topDoor = (to: LobbyRoomId, x: number, minY: number): RoomDoor => (
   facing: "down",
 });
 
+/** The robot vacuum of `room`, on its dock (lobby-vacuum.ts). `bind` names the room, for the dock's art. */
+export const robotVacuum = (room: LobbyRoomId, walk: LobbyRoomDef["walk"]): RoomObject => {
+  const { x, y } = vacuumDock({ id: room, walk })!.dock;
+  return { id: "vacuum", kind: "vacuum", bind: room, ...vacuumBox(x, y) };
+};
+
 /** A door in the left or right wall, `h` tall from `y`. People arriving face into the room. */
 export const sideDoor = (
   to: LobbyRoomId,
@@ -95,14 +105,6 @@ const TRAINING_WALK = { minX: 34, minY: 124, maxX: 1246, maxY: 806 };
 const WAREHOUSE_WALK = { minX: 34, minY: 124, maxX: 1566, maxY: 998 };
 const GARAGE_WALK = { minX: 34, minY: 124, maxX: 1566, maxY: 934 };
 const GYM_WALK = { minX: 34, minY: 124, maxX: 1246, maxY: 806 };
-const MEETING_WALK = { minX: 34, minY: 124, maxX: 862, maxY: 678 };
-/**
- * The meeting table (v2.47): it runs away from the wall screen, so both sides see it. Its chairs sit
- * at `MEETING_CHAIRS` (y) along both long sides; plaza-ui paints the table and a notepad at each.
- */
-export const MEETING_TABLE = { x: 368, y: 226, w: 160, h: 312 } as const;
-export const MEETING_CHAIRS = [258, 320, 382, 444, 506];
-
 /** A lift in the top wall whose doors open at `x` (its centre). */
 export const liftAt = (x: number, minY: number) => ({
   id: "lift",
@@ -149,18 +151,28 @@ export const thing = (
   id = bind,
 ): RoomObject => ({ id, kind, bind, label, x, y, w, h, stand });
 
+/** A tall potted plant at `x`, `y` that can be watered, from its `side` (v2.48; plaza-ui paints the office fern's). */
+export const tallPlant = (x: number, y: number, side: -1 | 1, id = "plant"): RoomObject =>
+  thing("prop", "fern", "Potted plant", [x - 20, y - 46, 40, 70], { x: x + side * 44, y: y + 8 }, id);
+
 /**
  * v2.43: desk chairs face the room, so the sitter is seen from the front. A desk is anchored at
  * `x`, `y` (its top spans `y - 58` to `y - 24`, where it always was); its chair, facing down, sits
- * this far above the anchor, behind the desk. plaza-ui `deskTop` draws the desk from the chair.
+ * this far above the anchor, drawn up to the desk with the knees under it. plaza-ui `deskTop` draws the desk from the chair.
  */
-export const DESK_CHAIR_RISE = 82;
+export const DESK_CHAIR_RISE = 62;
 /** Where a desk thing is used from: the floor in front of the desk anchored at `x`, `y`, left of the middle. */
 export const deskStand = (x: number, y: number) => ({ x: x - 48, y: y + 4 });
 
 /** A small gadget on the desk anchored at `x`, `y`; used from the floor in front, left of the chair. */
 const deskGadget = (kind: "prop" | "toggle", bind: string, label: string, x: number, y: number): RoomObject =>
   thing(kind, bind, label, [x - 32, y - 56, 16, 18], deskStand(x, y));
+
+/** The same on the curved desk, at place `at`. */
+const curveGadget = (bind: string, label: string, at: Parameters<typeof curvedPlace>[0]): RoomObject => {
+  const { x, y } = curvedPlace(at, -24);
+  return thing("prop", bind, label, [x - 32, y - 56, 16, 18], curvedStand(at));
+};
 
 /** The warehouse's racks: two per row, three rows. `stand` is the aisle in front of each. */
 const RACKS: readonly { bind: string; label: string; x: number; y: number }[] = [
@@ -240,29 +252,30 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "🫖",
     blurb: "Coffee your way, filtered water, a microwave and a snack machine.",
     capacity: 24,
-    // 2: v2.47 centred the tables on the room.
-    layout: 2,
+    // 2: v2.47 centred the tables on the room. 3: v2.48 moved the door into the right wall.
+    layout: 3,
     size: { width: 960, height: 640 },
     walk: PANTRY_WALK,
-    spawn: { x: 400, y: 540, w: 160, h: 36 },
+    spawn: { x: 740, y: 500, w: 120, h: 40 },
     // On Level 2, off the lounge's left wall.
-    doors: [bottomDoor("lounge", { x: 400, w: 160 }, PANTRY_WALK.maxY)],
+    doors: [sideDoor("lounge", "right", PANTRY_WALK, 375)],
     seats: [...tableOfFour("table-a-", 330, 370), ...tableOfFour("table-b-", 630, 370)],
-    areas: [
-      { id: "counter", name: "Counter", emoji: "☕", x: 40, y: 104, w: 640, h: 110, link: null },
-      { id: "tables", name: "Tables", emoji: "🍽️", x: 220, y: 270, w: 520, h: 200, link: null },
-    ],
+    areas: [],
     objects: [
       ...paperStackObjects("pantry"),
       { id: "coffee", kind: "coffee", x: 84, y: 54, w: 56, h: 60, stand: { x: 112, y: 176 } },
       // v2.47: the filter took the bottle cooler's gap between the counters; the coolers stay in the rest area and the gym.
       { id: "filter", kind: "filter", x: 202, y: 44, w: 44, h: 104, stand: { x: 222, y: 180 } },
+      // The fridge the room's decor paints: an apple for whoever opens it, only for show (plaza-ui act-things.ts).
+      thing("prop", "fridge", "Fridge", [440, 20, 64, 128], { x: 472, y: 184 }),
       { id: "microwave", kind: "microwave", x: 300, y: 70, w: 68, h: 42, stand: { x: 334, y: 176 } },
       // On the counter right of the sink, under the cabinets.
       { id: "espresso", kind: "espresso", x: 624, y: 47, w: 72, h: 58, stand: { x: 660, y: 176 } },
       { id: "vending", kind: "vending", x: 812, y: 30, w: 80, h: 120, stand: { x: 852, y: 188 } },
       wallClock("clock", 760, 52, 172),
       lightSwitch(24, { x: 60, y: 200 }),
+      tallPlant(900, 290, -1),
+      thing("prop", "sink", "Kitchen sink", [556, 81, 68, 74], { x: 584, y: 176 }),
       ...wardrobeObjects("pantry"),
       // Office kit: sanitizer, first aid (lobby-office-kit.ts).
       ...officeKitObjects("pantry"),
@@ -275,18 +288,19 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "😴",
     blurb: "Beds, hammocks and sofas. Lie down for a nap; you show as away.",
     capacity: 24,
-    // 2: v2.47 brought the bean bags into the middle.
-    layout: 2,
+    // 2: v2.47 brought the bean bags into the middle. 3: v2.48 put its doors where the floor plan has them.
+    layout: 3,
     size: { width: 1152, height: 768 },
     walk: REST_WALK,
-    spawn: { x: 500, y: 668, w: 160, h: 36 },
-    // Level 3's landing: the lift opens here, the bottom door leads out to the roof garden and the
-    // left one into the gym (the gym corner moved there in v2.35, ids and all).
+    spawn: { x: 700, y: 640, w: 160, h: 40 },
+    // Level 3's landing: the lift opens here. The cafe and the roof garden lie before it, the musholla beside it.
     doors: [
-      bottomDoor("garden", { x: 500, w: 160 }, REST_WALK.maxY),
-      sideDoor("gym", "left", REST_WALK, 320),
+      bottomDoor("cafe", { x: 250, w: 160 }, REST_WALK.maxY),
+      bottomDoor("garden", { x: 950, w: 160 }, REST_WALK.maxY),
       // v2.36: the musholla, through the right wall below the hammocks.
-      sideDoor("musholla", "right", REST_WALK, 560),
+      sideDoor("musholla", "right", REST_WALK, 504),
+      // v2.48: the fire stairs, left of the lift as on every floor.
+      fireDoor("stairwell", 810, 54, REST_WALK.minY),
     ],
     seats: [
       ...seatRow("bed-", "bed", "up", 214, [110, 250, 390, 530, 670]),
@@ -296,18 +310,18 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       ...seatRow("sofa-", "sofa", "down", 560, [140, 196, 252]),
       ...seatRow("beanbag-", "sofa", "down", 452, [530, 640]),
     ],
-    areas: [
-      { id: "beds", name: "Nap beds", emoji: "🛏️", x: 60, y: 140, w: 680, h: 160, link: null },
-      { id: "hammocks", name: "Hammocks", emoji: "🌴", x: 846, y: 204, w: 188, h: 296, link: null },
-      { id: "sofas", name: "Sofas", emoji: "🛋️", x: 76, y: 500, w: 240, h: 136, link: null },
-    ],
+    areas: [],
     objects: [
+      // Ways into Plaza's pages (lobby-access.ts).
+      ...accessObjects("rest"),
       liftAt(920, REST_WALK.minY),
       { id: "water", kind: "water", x: 1000, y: 44, w: 44, h: 104, stand: { x: 1022, y: 180 } },
       lightSwitch(40, { x: 60, y: 160 }),
-      thing("toggle", "blinds", "Blinds", [280, 12, 72, 34], { x: 316, y: 160 }),
+      tallPlant(60, 340, 1),
+      tallPlant(860, 716, -1, "plant-2"),
+      thing("toggle", "blinds", "Blinds", [280, 12, 72, 34], { x: 316, y: 174 }),
       thing("toggle", "fan", "Desk fan", [466, 128, 16, 18], { x: 470, y: 170 }),
-      thing("prop", "tips", "Tip board", [760, 20, 80, 28], { x: 760, y: 168 }),
+      thing("prop", "tips", "Tip board", [600, 20, 80, 28], { x: 640, y: 136 }),
       ...wardrobeObjects("rest"),
       ...officeKitObjects("rest"),
     ],
@@ -320,39 +334,47 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     blurb: "Fresh air up on the roof: trees, flowers, a pond with benches, a picnic table and mini golf.",
     capacity: 48,
     // 2: v2.47 moved the east bench to the end of the flower beds.
-    layout: 2,
+    // 3: v2.48 put chairs round the terrace table and set the golf benches side by side.
+    layout: 3,
     size: { width: 2112, height: 960 },
     walk: GARDEN_WALK,
     spawn: { x: 72, y: 580, w: 120, h: 60 },
-    doors: [sideDoor("rest", "left", GARDEN_WALK, 420)],
+    // v2.48: the cafe through the left hedge and the gym through the net on the right, in one line across the
+    // lawn; the rest area behind the parapet.
+    doors: [
+      sideDoor("cafe", "left", GARDEN_WALK, 543),
+      sideDoor("gym", "right", GARDEN_WALK, 543),
+      topDoor("rest", 181, GARDEN_WALK.minY),
+    ],
     seats: [
       ...seatRow("bench-n", "bench", "down", 360, [710, 810]),
       // v2.43: the south benches face the flower beds, backs to the pond, so their sitters face us.
-      ...seatRow("bench-s", "bench", "down", 626, [710, 810]),
+      ...seatRow("bench-s", "bench", "down", 660, [710, 810]),
       { id: "picnic-w1", x: 1150, y: 250, kind: "bench", facing: "right" },
       { id: "picnic-e1", x: 1270, y: 250, kind: "bench", facing: "left" },
       { id: "picnic-w2", x: 1150, y: 310, kind: "bench", facing: "right" },
       { id: "picnic-e2", x: 1270, y: 310, kind: "bench", facing: "left" },
       { id: "hammock", x: 330, y: 250, kind: "hammock", facing: "down" },
       { id: "bench-e", x: 1086, y: 800, kind: "bench", facing: "left" },
+      // v2.48: the four red chairs round the terrace's glass table.
+      { id: "terrace-n", x: 256, y: 373, kind: "chair", facing: "down" },
+      { id: "terrace-w", x: 218, y: 408, kind: "chair", facing: "right" },
+      { id: "terrace-e", x: 294, y: 408, kind: "chair", facing: "left" },
+      { id: "terrace-s", x: 256, y: 440, kind: "chair", facing: "up" },
       ...GOLF_SEATS,
     ],
-    areas: [
-      { id: "pond", name: "Pond", emoji: "🪷", x: 580, y: 330, w: 360, h: 330, link: null },
-      { id: "picnic", name: "Picnic table", emoji: "🧺", x: 1100, y: 190, w: 220, h: 180, link: null },
-      { id: "grove", name: "Hammock grove", emoji: "🌴", x: 200, y: 150, w: 260, h: 200, link: null },
-      { id: "flowers", name: "Flower beds", emoji: "🌷", x: 400, y: 760, w: 640, h: 140, link: null },
-    ],
+    areas: [],
     objects: [
+      GARDEN_UMBRELLA,
       {
         id: "fountain",
         kind: "water",
         label: "Drinking fountain",
         x: 1166,
-        y: 600,
+        y: 668,
         w: 36,
         h: 56,
-        stand: { x: 1184, y: 690 },
+        stand: { x: 1184, y: 758 },
       },
       {
         // Your quick links, pinned up by the gate.
@@ -361,31 +383,21 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         variant: "board",
         label: "Garden board",
         bind: "garden-links",
-        x: 100,
+        x: 600,
         y: 46,
         w: 120,
         h: 66,
-        stand: { x: 160, y: 150 },
+        stand: { x: 660, y: 150 },
       },
       thing("prop", "planter", "Herb planter", [470, 680, 120, 40], { x: 530, y: 750 }),
       thing("prop", "pondfeed", "Fish food", [936, 446, 20, 30], { x: 960, y: 500 }),
       thing("prop", "duck", "Rubber duck", [640, 436, 20, 16], { x: 570, y: 490 }),
       thing("prop", "feeder", "Bird feeder", [470, 150, 20, 60], { x: 480, y: 250 }),
-      thing("prop", "gnome", "Gnome", [1342, 586, 16, 22], { x: 1350, y: 640 }),
+      thing("prop", "gnome", "Gnome", [1352, 506, 16, 22], { x: 1350, y: 560 }),
       thing("prop", "vane", "Weather vane", [1330, 90, 30, 70], { x: 1345, y: 200 }),
       thing("exercise", "yoga", "Yoga mat", [980, 640, 50, 90], { x: 1005, y: 685 }),
       ...wardrobeObjects("garden"),
       ...GOLF_OBJECTS,
-    ],
-    blocks: [
-      // The pond: water is walked round, not through.
-      { x: 610, y: 410, w: 300, h: 160 },
-      // Tree trunks.
-      { x: 228, y: 226, w: 24, h: 18 },
-      { x: 412, y: 226, w: 24, h: 18 },
-      { x: 1008, y: 136, w: 24, h: 18 },
-      { x: 148, y: 770, w: 24, h: 18 },
-      { x: 1288, y: 470, w: 24, h: 18 },
     ],
     pomodoro: false,
   },
@@ -396,41 +408,43 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     blurb: "Rows of desks under big wall screens, like the monitoring room.",
     capacity: 40,
     // 3: v2.47 moved the supervisor's console and the aquarium and added the breakout sofas.
-    layout: 3,
+    layout: 4,
     size: { width: 1472, height: 896 },
     walk: OFFICE_WALK,
     spawn: { x: 90, y: 230, w: 120, h: 50 },
     doors: [
-      sideDoor("training", "right", OFFICE_WALK, 400),
+      sideDoor("training", "right", OFFICE_WALK, 233),
       sideDoor("library", "left", OFFICE_WALK, 400),
-      // Down the aisle runner to the glass meeting room (v2.35).
-      bottomDoor("meeting", { x: 540, w: 160 }, OFFICE_WALK.maxY),
+      // Down the aisle to Valve; Flange and Pipe are on Level 2 (v2.48, lobby-meeting.ts).
+      bottomDoor("meeting-valve", { x: 540, w: 160 }, OFFICE_WALK.maxY),
       // Past the console, through the right wall into the server room (lobby-rooms-annex.ts).
-      sideDoor("server", "right", OFFICE_WALK, 640),
+      sideDoor("server", "right", OFFICE_WALK, 580),
+      // v2.48: the fire stairs, left of the lift.
+      fireDoor("stairwell", 34, 54, OFFICE_WALK.minY),
     ],
     // Desks anchored on rows 320, 460 and 600; the chairs sit behind them, facing the room (v2.43).
+    // 4: v2.48 put the nine places on the right along one long curved desk (lobby-curve.ts); the ids stay.
     seats: [320, 460, 600]
-      .flatMap((y, row) =>
-        seatRow(`desk-${"abc"[row]}`, "desk", "down", y - DESK_CHAIR_RISE, [320, 416, 512, 720, 816, 912]),
-      )
+      .flatMap((y, row) => seatRow(`desk-${"abc"[row]}`, "desk", "down", y - DESK_CHAIR_RISE, [320, 416, 512]))
       .concat(
+        CURVED_SEATS,
         // The breakout corner by the aquarium.
         seatRow("breakout-", "sofa", "down", 700, [1168, 1228]),
       ),
     areas: [
-      { id: "screens", name: "Wall screens", emoji: "📺", x: 340, y: 110, w: 552, h: 90, link: null },
       {
         id: "desks",
-        name: "Desks",
         emoji: "🍅",
         x: 270,
         y: 200,
-        w: 700,
+        w: 1108,
         h: 400,
         link: { path: "/focus", label: "Open the focus timer" },
       },
     ],
     objects: [
+      // Ways into Plaza's pages (lobby-access.ts).
+      ...accessObjects("office"),
       ...paperStackObjects("office"),
       liftAt(144, OFFICE_WALK.minY),
       // v2.47: 16:9 screens, one over each block of desks and one over the aisle, a clock between them.
@@ -464,26 +478,29 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         label: "Work console",
         bind: "work-console",
         x: 1176,
-        y: 294,
+        y: 234,
         w: 48,
         h: 42,
-        stand: { x: 1200, y: 424 },
+        stand: { x: 1200, y: 362 },
       },
       wallClock("clock-1", 516, 50, 172),
       wallClock("clock-2", 716, 50, 172),
       wallClock("clock-digital", 272, 48, 172, "digital"),
-      lightSwitch(60, { x: 60, y: 180 }),
-      thing("prop", "fern", "Office fern", [1400, 174, 40, 70], { x: 1380, y: 270 }),
+      // Right of the lift's clock: the fire door stands where it was.
+      lightSwitch(333, { x: 333, y: 172 }),
+      thing("prop", "fern", "Office fern", [1400, 131, 40, 70], { x: 1374, y: 193 }),
+      tallPlant(60, 840, 1),
+      tallPlant(1420, 840, -1, "plant-2"),
       thing("camera", "cctv-wall", "Security monitors", [60, 552, 150, 104], { x: 135, y: 712 }),
       // Gadgets on the desks (by desk anchor).
       deskGadget("toggle", "fan", "Desk fan", 320, 320),
       deskGadget("prop", "lavalamp", "Lava lamp", 512, 320),
-      deskGadget("prop", "newton", "Newton's cradle", 816, 320),
+      curveGadget("newton", "Newton's cradle", "a5"),
       deskGadget("prop", "spinner", "Fidget spinner", 416, 460),
-      deskGadget("prop", "calendar", "Desk calendar", 720, 460),
-      deskGadget("prop", "snowglobe", "Snow globe", 912, 460),
+      curveGadget("calendar", "Desk calendar", "b4"),
+      curveGadget("snowglobe", "Snow globe", "b6"),
       deskGadget("prop", "radio", "Desk radio", 320, 600),
-      deskGadget("prop", "miniplant", "Mini plant", 912, 600),
+      curveGadget("miniplant", "Mini plant", "c6"),
       deskGadget("prop", "inbox", "Inbox tray", 512, 600),
       // A desk phone that calls coworkers through the host (lobby-phone.ts).
       ...phoneObjects("office"),
@@ -493,14 +510,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       ...officeKitObjects("office"),
       // A small tank on a low cabinet past the desks (lobby-aquarium.ts).
       aquarium("aquarium", "Desk aquarium", "desk", [1022, 620, 76, 80], { x: 1060, y: 752 }),
-    ],
-    blocks: [
-      // The aquarium's cabinet.
-      { x: 1022, y: 680, w: 76, h: 22 },
-      // The supervisor's console desk (its monitors are the `console` object).
-      { x: 1096, y: 340, w: 220, h: 40 },
-      // The security monitors' desk.
-      { x: 60, y: 630, w: 150, h: 26 },
+      robotVacuum("office", OFFICE_WALK),
     ],
     pomodoro: false,
   },
@@ -515,18 +525,17 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1280, height: 832 },
     walk: TRAINING_WALK,
     spawn: { x: 80, y: 580, w: 100, h: 60 },
-    doors: [sideDoor("office", "left", TRAINING_WALK, 400)],
+    doors: [sideDoor("office", "left", TRAINING_WALK, 645)],
     seats: [
       { id: "stage", x: 904, y: 214, kind: "podium", facing: "down" },
       ...[370, 460, 550, 640].flatMap((y, row) =>
         seatRow(`row-${"abcd"[row]}`, "chair", "up", y, [420, 500, 580, 700, 780, 860]),
       ),
     ],
-    areas: [
-      { id: "stage", name: "Stage", emoji: "🎤", x: 290, y: 112, w: 700, h: 166, link: null },
-      { id: "seats", name: "Seats", emoji: "🪑", x: 380, y: 310, w: 540, h: 380, link: null },
-    ],
+    areas: [],
     objects: [
+      // Ways into Plaza's pages (lobby-access.ts).
+      ...accessObjects("training"),
       {
         id: "projector",
         kind: "screen",
@@ -553,8 +562,10 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 116,
         stand: { x: 478, y: 266 },
       },
-      wallClock("clock", 1130, 50, 172),
+      wallClock("clock", 1216, 50, 172),
       lightSwitch(1170, { x: 1170, y: 160 }),
+      tallPlant(1220, 200, -1),
+      tallPlant(60, 200, 1, "plant-2"),
       thing("toggle", "blinds", "Blinds", [1010, 12, 72, 34], { x: 1046, y: 150 }),
       thing("prop", "planes", "Paper planes", [1192, 300, 22, 12], { x: 1190, y: 370 }),
       // Anyone in the room can draw on it; everyone sees the strokes (lobby-play.ts).
@@ -576,13 +587,6 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         stand: { x: 900, y: 224 },
       },
     ],
-    // The lectern's body: walked round, not through.
-    blocks: [
-      { x: 938, y: 210, w: 32, h: 26 },
-      // The two boards on their stands.
-      { x: 436, y: 220, w: 84, h: 20 },
-      { x: 758, y: 222, w: 88, h: 20 },
-    ],
     pomodoro: false,
   },
   {
@@ -592,24 +596,22 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     blurb: "Racks of pipes, flanges, elbows, fittings and valves, the stock terminal and the loading bay.",
     capacity: 32,
     // 2: v2.43 moved seats or added blocks.
-    layout: 2,
+    // 3: v2.48 put its doors where the floor plan has them.
+    layout: 3,
     size: { width: 1600, height: 1024 },
     walk: WAREHOUSE_WALK,
-    spawn: { x: 90, y: 230, w: 120, h: 50 },
-    // On the ground floor since v2.35: in from the lobby's top-left door, out through the loading
-    // bay's door to the garage yard.
+    spawn: { x: 1120, y: 940, w: 160, h: 40 },
+    // On the ground floor since v2.35, behind the lobby: in from its top-left door, over to the garage yard
+    // through the right wall (lobby-plan.ts).
     // The left wall's door leads into the archive (lobby-rooms-annex.ts).
     doors: [
-      topDoor("hallway", 144, WAREHOUSE_WALK.minY),
-      sideDoor("garage", "right", WAREHOUSE_WALK, 770, 140),
+      bottomDoor("hallway", { x: 1400, w: 160 }, WAREHOUSE_WALK.maxY),
+      sideDoor("garage", "right", WAREHOUSE_WALK, 464),
       sideDoor("archive", "left", WAREHOUSE_WALK, 420),
     ],
     // Against the pallets, looking out over the floor (v2.43: facing the room, not a rack's back).
     seats: seatRow("bench-", "bench", "down", 900, [180, 260]),
-    areas: [
-      { id: "racks", name: "Racks", emoji: "📦", x: 340, y: 230, w: 940, h: 520, link: null },
-      { id: "bay", name: "Loading bay", emoji: "🚚", x: 1300, y: 720, w: 260, h: 260, link: null },
-    ],
+    areas: [],
     objects: [
       // Beside the door in from the lobby: its light strip is over that door (plaza-ui world-machines.ts).
       { id: "fingerprint", kind: "fingerprint", x: 50, y: 46, w: 22, h: 32, stand: { x: 61, y: 172 } },
@@ -648,36 +650,30 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         stand: { x: 1000, y: 180 },
       },
     ],
-    blocks: [
-      ...RACKS.map(({ x, y }) => ({ x, y, w: RACK_SIZE.w, h: RACK_SIZE.h })),
-      // The forklift.
-      { x: 1330, y: 800, w: 90, h: 60 },
-      // The tall crate rack on the left wall, below the archive door (v2.43: it ran across it).
-      WAREHOUSE_CRATE_RACK,
-    ],
     pomodoro: false,
   },
   {
     id: "garage",
     name: "Garage",
     emoji: "🚚",
-    blurb: "The yard behind the warehouse: delivery trucks, the pickup, the van and the forklift at work.",
+    blurb: "The yard behind the warehouse: trucks at work, a car to charge, one to wash and one up on the lift.",
     capacity: 32,
-    // 2: v2.43 moved seats or added blocks.
-    layout: 2,
+    // 3: v2.48 added the charging, wash and repair bays.
+    // 4: v2.48 put its doors where the floor plan has them.
+    layout: 4,
     size: { width: 1600, height: 960 },
     walk: GARAGE_WALK,
-    spawn: { x: 200, y: 210, w: 120, h: 40 },
-    // Ground floor: in from the lobby's top-right door, and a side door to the warehouse's loading
-    // bay. Trucks come in reversing through the roller door in the right wall (plaza-ui vehicles.ts).
-    doors: [topDoor("hallway", 260, GARAGE_WALK.minY), sideDoor("warehouse", "left", GARAGE_WALK, 400)],
+    spawn: { x: 1100, y: 740, w: 160, h: 30 },
+    // Ground floor, behind the lobby: in from its top-right door, over the lane, and a side door to the warehouse. Trucks come in reversing through the roller door in the right wall (plaza-ui vehicles.ts).
+    doors: [
+      bottomDoor("hallway", { x: 920, w: 160 }, GARAGE_WALK.maxY),
+      sideDoor("warehouse", "left", GARAGE_WALK, 400),
+      // v2.48: the fire stairs' way out.
+      { ...sideDoor("stairwell", "left", GARAGE_WALK, 232, 66), kind: "fire" as const },
+    ],
     // Backs to the parking bays, watching the yard (v2.43).
     seats: seatRow("bench-", "bench", "down", 400, [620, 720]),
-    areas: [
-      { id: "dock", name: "Loading dock", emoji: "🚚", x: 40, y: 700, w: 480, h: 220, link: null },
-      { id: "bays", name: "Parking bays", emoji: "🅿️", x: 500, y: 130, w: 880, h: 160, link: null },
-      { id: "workshop", name: "Workshop", emoji: "🔧", x: 1400, y: 120, w: 166, h: 150, link: null },
-    ],
+    areas: [],
     objects: [
       {
         // Today's deliveries: the same timetable the trucks drive (plaza-ui vehicles.ts).
@@ -695,8 +691,12 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       // By the door in: the workshop wall is the pegboard's.
       wallClock("clock", 90, 50, 172),
       lightSwitch(150, { x: 150, y: 172 }),
+      tallPlant(1540, 330, -1),
+      // The working corners (lobby-garage.ts); the box is the whole bay, so a tap on the car works too.
+      { id: "charger", kind: "evcharger", x: 330, y: 330, w: 230, h: 76, stand: { x: 338, y: 420 } },
+      { id: "carwash", kind: "carwash", x: 320, y: 616, w: 270, h: 80, stand: { x: 336, y: 712 } },
+      { id: "carlift", kind: "carlift", x: 698, y: 616, w: 244, h: 80, stand: { x: 694, y: 710 } },
     ],
-    blocks: GARAGE_BLOCKS,
     pomodoro: false,
   },
   {
@@ -705,21 +705,16 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "🏋️",
     blurb: "Treadmills, bikes, a rower, weights, a punching bag and mats for a stretch.",
     capacity: 32,
-    // 2: v2.47 pushed the lockers to the wall and moved the kettlebells to the turf.
-    layout: 2,
+    // 2: v2.47 pushed the lockers to the wall and moved the kettlebells to the turf. 3: v2.48, the door on the left.
+    layout: 3,
     size: { width: 1280, height: 832 },
     walk: GYM_WALK,
-    spawn: { x: 1060, y: 430, w: 80, h: 60 },
-    // Level 3, off the rest area's left wall.
-    doors: [sideDoor("rest", "right", GYM_WALK, 400)],
+    spawn: { x: 110, y: 425, w: 90, h: 60 },
+    // Level 3, beside the garden.
+    doors: [sideDoor("garden", "left", GYM_WALK, 400)],
     // In front of the lockers, facing the room (v2.43).
     seats: seatRow("bench-", "bench", "down", 730, [1056, 1176]),
-    areas: [
-      { id: "cardio", name: "Cardio", emoji: "🏃", x: 360, y: 110, w: 530, h: 130, link: null },
-      { id: "weights", name: "Weights", emoji: "🏋️", x: 80, y: 260, w: 900, h: 190, link: null },
-      { id: "stretch", name: "Stretch mats", emoji: "🧘", x: 100, y: 520, w: 360, h: 190, link: null },
-      { id: "lockers", name: "Lockers", emoji: "🔐", x: 976, y: 530, w: 270, h: 230, link: null },
-    ],
+    areas: [],
     objects: [
       thing("tv", "tv", "Gym TV", [104, 9, 134, 80], { x: 171, y: 172 }, "tv-gym"),
       {
@@ -738,99 +733,12 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       wallClock("clock", 1090, 54, 172),
       { id: "water", kind: "water", label: "Water cooler", x: 1150, y: 44, w: 44, h: 104, stand: { x: 1172, y: 184 } },
       lightSwitch(60, { x: 60, y: 172 }),
+      tallPlant(60, 760, 1),
       // The rest area's old gym corner keeps its ids: treadmill, punchbag, yoga, pullup.
       ...GYM_MACHINES.map(([kind, bind, label, box, stand, id]) => thing(kind, bind, label, box, stand, id)),
       // The locker row opens the outfit panel (lobby-wardrobe.ts).
       ...wardrobeObjects("gym"),
       ...officeKitObjects("gym"),
-    ],
-    blocks: [{ x: 984, y: 600, w: 260, h: 60 }],
-    pomodoro: false,
-  },
-  {
-    id: "meeting",
-    name: "Meeting Room",
-    emoji: "🤝",
-    blurb: "Glass walls, a long table and the big screen for sharing. Step to the head of the table to present.",
-    capacity: 24,
-    // 3: v2.47 turned the table towards the screen and cut the room down to fit it.
-    layout: 3,
-    size: { width: 896, height: 704 },
-    walk: MEETING_WALK,
-    spawn: { x: 368, y: 600, w: 160, h: 36 },
-    // Level 1, down the office's aisle.
-    doors: [bottomDoor("office", { x: 368, w: 160 }, MEETING_WALK.maxY)],
-    // Facing each other across the table, the screen at its head. The ids stay from when they sat north and south.
-    seats: [
-      ...MEETING_CHAIRS.map((y, i): Seat => ({ id: `north-${i + 1}`, x: 342, y, kind: "chair", facing: "right" })),
-      ...MEETING_CHAIRS.map((y, i): Seat => ({ id: `south-${i + 1}`, x: 554, y, kind: "chair", facing: "left" })),
-    ],
-    areas: [{ id: "table", name: "Meeting table", emoji: "🤝", x: 280, y: 196, w: 336, h: 376, link: null }],
-    objects: [
-      ...paperStackObjects("meeting"),
-      {
-        id: "screen",
-        kind: "meetingscreen",
-        label: "Meeting screen",
-        bind: "meeting-screen",
-        x: 368,
-        y: 8,
-        w: 160,
-        h: 90,
-        stand: { x: 448, y: 176 },
-      },
-      {
-        // Beside the screen at the table's head, facing everyone: the presenter stands here.
-        id: "podium",
-        kind: "meetingpodium",
-        label: "Presenter spot",
-        bind: "meeting-podium",
-        x: 580,
-        y: 116,
-        w: 40,
-        h: 60,
-        stand: { x: 598, y: 160 },
-      },
-      ...(
-        [
-          [400, 289, 342],
-          [496, 475, 554],
-        ] as const
-      ).map(([x, y, at], i): RoomObject => ({
-        id: `share-${i + 1}`,
-        kind: "sharescreen",
-        label: "Table screen",
-        bind: "meeting-share",
-        x: x - 16,
-        y: y - 12,
-        w: 32,
-        h: 20,
-        stand: { x: at, y },
-      })),
-      {
-        id: "whiteboard",
-        kind: "screen",
-        variant: "whiteboard",
-        label: "Whiteboard",
-        bind: "meeting-whiteboard",
-        // Portrait, on a stand left of the screen (v2.47).
-        x: 200,
-        y: 108,
-        w: 84,
-        h: 116,
-        stand: { x: 242, y: 268 },
-      },
-      wallClock("clock", 660, 50, 172),
-      lightSwitch(800, { x: 800, y: 172 }),
-      // A pad of sticky notes on the table that opens your stickies (lobby-stickies.ts).
-      ...stickyPadObjects("meeting"),
-      ...officeKitObjects("meeting"),
-    ],
-    // The table: walked round, not over.
-    blocks: [
-      MEETING_TABLE,
-      // The whiteboard on its stand.
-      { x: 200, y: 222, w: 84, h: 20 },
     ],
     pomodoro: false,
   },

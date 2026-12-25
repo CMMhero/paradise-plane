@@ -1,4 +1,5 @@
 import type { GroupUpGroup } from "@plaza/contracts";
+import type { CSSProperties } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import "./kata-pipa.css";
@@ -26,18 +27,23 @@ type GridProps = {
   words: readonly string[];
   selected: ReadonlySet<string>;
   disabled: boolean;
-  shake: boolean;
+  /** What the picked four do: a wave while they are checked, a hop when they are a group, a shake when not. */
+  picked: "sent" | "hop" | "shake" | null;
   onToggle: (word: string) => void;
 };
 
 /** The terms still in play. Each tile is a toggle button, so Tab and Space work as well as taps. */
-export function GroupUpGrid({ words, selected, disabled, shake, onToggle }: GridProps) {
+export function GroupUpGrid({ words, selected, disabled, picked, onToggle }: GridProps) {
   return (
-    <ul className={cn("grid grid-cols-4 gap-1.5 @xl/page:gap-2", shake && "pz-shake")} aria-label="Terms">
+    <ul className="grid grid-cols-4 gap-1.5 @xl/page:gap-2" aria-label="Terms">
       {words.map((word) => {
         const on = selected.has(word);
         return (
-          <li key={word} className="min-w-0">
+          <li
+            key={word}
+            className={cn("min-w-0", on && picked && `pz-${picked}`)}
+            style={on ? ({ "--i": [...selected].indexOf(word) } as CSSProperties) : undefined}
+          >
             <Button
               type="button"
               variant="secondary"
@@ -46,7 +52,7 @@ export function GroupUpGrid({ words, selected, disabled, shake, onToggle }: Grid
               onClick={() => !disabled && onToggle(word)}
               className={cn(
                 "flex h-16 w-full items-center justify-center rounded-lg px-1 text-center font-bold uppercase leading-tight break-words whitespace-normal outline-none select-none @max-xl/page:h-16 @max-xl/page:min-w-0 @xl/page:h-20",
-                "touch-manipulation focus-visible:ring-2 focus-visible:ring-accent-strong motion-safe:transition-colors motion-safe:active:scale-[0.97]",
+                "touch-manipulation focus-visible:ring-2 focus-visible:ring-accent-strong motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-[0.96]",
                 word.length > 9 ? "text-11 @xl/page:text-12" : "text-12 @xl/page:text-14",
                 on ? "bg-inverse text-inverse hover:bg-inverse" : "bg-layer-2 text-primary hover:bg-layer-2-hover",
               )}

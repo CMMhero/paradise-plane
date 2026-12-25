@@ -21,10 +21,12 @@ import { clamp, clamp01, easeInOutSine, lerp, smoothDamp, smoothstep, spring, ty
 type Species = Exclude<LobbyPet, "none">;
 const TAU = Math.PI * 2;
 
-export type Plan = "quad" | "bound" | "bird" | "hop" | "crawl" | "swim" | "fly" | "float" | "roll";
+export type Plan = "quad" | "bound" | "bird" | "hop" | "crawl" | "swim" | "fly" | "float" | "roll" | "side" | "slither";
+/** The most feet any of them has. */
+export const FEET = 6;
 export type Body = {
   plan: Plan;
-  feet: 0 | 1 | 2 | 4;
+  feet: 0 | 1 | 2 | 4 | 6;
   /** Where the feet are under the body: ahead and behind of its middle, and apart seen from the front. */
   half: number;
   apart: number;
@@ -38,6 +40,10 @@ export type Body = {
   at: readonly [readonly number[], readonly number[], readonly number[]];
   /** The least it is seen side on, 0..1, while it goes up or down the room: 0 turns right to us or away. */
   open: number;
+  /** Faces us whichever way it goes: where its feet stand, x and y in turn, from its middle. */
+  stand?: readonly number[];
+  /** Takes off once it goes faster than a stroll: a parrot's wings, an octopus's jet. */
+  soars?: boolean;
 };
 
 const LOPE = [WALK.at, TROT.at, GALLOP.at] as const;
@@ -45,6 +51,12 @@ const TROTS = [WALK.at, TROT.at, TROT.at] as const;
 const BOUND = [0.52, 0.58, 0, 0.05] as const;
 const PAIR = [0, 0.5] as const;
 const ONE = [0] as const;
+/** All four at once: a mouse deer's bounce. */
+const PRONK = [0.06, 0.1, 0, 0.04] as const;
+/** Down on its hands, feet up to them, and away again: one long flight a stride. */
+const LAUNCH = [0.88, 0.92, 0, 0.05] as const;
+/** One of each pair and the other of the next: how six legs run. */
+const TRIPOD = [0, 0.5, 0.5, 0, 0, 0.5] as const;
 
 const quad = (half: number, walk: number, run: number, reach: number, lift: number): Body => ({
   plan: "quad",
@@ -78,11 +90,11 @@ export const BODIES: Record<Species, Body> = {
   cat: quad(3, 16, 60, 5.2, 2.4),
   dog: quad(3.3, 18, 62, 5.6, 2.6),
   fox: quad(3.2, 17, 62, 5.4, 2.5),
-  corgi: quad(4, 13, 46, 3.9, 1.8),
+  corgi: quad(4, 13, 46, 3.9, 2.2),
   lamb: { ...quad(2.7, 16, 54, 4.8, 2.2), at: [WALK.at, TROT.at, BOUND] },
   raccoon: quad(3, 14, 50, 4.5, 2),
   "red-panda": quad(3.1, 14, 50, 4.5, 2),
-  panda: quad(2.8, 14, 48, 4.3, 1.9),
+  panda: quad(2.8, 14, 48, 4.3, 2.5),
   otter: { ...quad(3.8, 13, 50, 4.2, 1.7), at: [WALK.at, TROT.at, BOUND] },
   capybara: { ...quad(4, 15, 50, 4.6, 1.7), open: 0.72 },
   hamster: quad(1.5, 8, 38, 2.7, 1.2),
@@ -106,6 +118,122 @@ export const BODIES: Record<Species, Body> = {
   phoenix: air("fly", 0.45),
   bot: air("float"),
   forklift: air("roll", 0.6),
+  pig: { ...quad(3.1, 12, 44, 4, 1.7), at: TROTS },
+  "mouse-deer": { ...quad(2.3, 16, 66, 4.6, 2.6), at: [WALK.at, TROT.at, PRONK] },
+  monkey: quad(2.6, 15, 54, 5, 2),
+  "sugar-glider": { ...quad(1.8, 26, 104, 4.4, 2), plan: "bound", at: [LAUNCH, LAUNCH, LAUNCH] },
+  chameleon: { ...quad(3, 9, 42, 3.8, 1.6), at: TROTS, open: 0.45 },
+  // It never has all four off the floor: a quicker walk is all the running it does.
+  elephant: { ...quad(3.5, 18, 54, 6.4, 2.4), at: [WALK.at, WALK.at, WALK.at], open: 0.4 },
+  parrot: { ...bird(1.5, 8, 30, 2.6, 1.4), soars: true },
+  cassowary: bird(1.5, 20, 74, 8.4, 3.6),
+  gingerbread: bird(1.9, 11, 44, 5, 2.4),
+  golem: bird(2.6, 14, 50, 5.4, 2.6),
+  tarsier: hop(22, 92, 13),
+  cactus: hop(12, 50, 6),
+  pumpkin: hop(18, 66, 9),
+  bat: air("fly"),
+  wayang: air("float", 0.62),
+  "robot-vacuum": air("roll", 0),
+  snowman: air("roll", 0.3),
+  snake: air("slither", 0.3),
+  crab: {
+    ...quad(0, 7, 34, 4, 1.8),
+    plan: "side",
+    feet: 6,
+    at: [TRIPOD, TRIPOD, TRIPOD],
+    stand: [-6.8, 0.4, 6.8, 0.4, -8, -1.3, 8, -1.3, -6.4, -2.8, 6.4, -2.8],
+  },
+  octopus: {
+    ...quad(0, 9, 34, 3.6, 1.6),
+    plan: "side",
+    feet: 6,
+    at: [TRIPOD, TRIPOD, TRIPOD],
+    stand: [-2, 0.6, 2, 0.6, -5.4, -0.4, 5.4, -0.4, -7.6, -2.2, 7.6, -2.2],
+    soars: true,
+  },
+  // The second lot (drawn in `figure-pets-home.ts` and `figure-pets-zoo.ts`).
+  shiba: quad(3.4, 16, 58, 5.2, 2.4),
+  poodle: { ...quad(3, 15, 54, 5, 3), at: TROTS },
+  persian: quad(3.2, 11, 46, 3.6, 2.2),
+  siamese: quad(3.5, 18, 66, 6, 2.6),
+  "guinea-pig": quad(2.4, 7, 34, 2.4, 1.7),
+  lovebird: { ...bird(1.4, 6, 26, 2.1, 1.2), soars: true },
+  cockatiel: { ...bird(1.4, 9, 32, 2.8, 1.5), soars: true },
+  goldfish: air("float", 0.5),
+  gecko: { ...quad(3.4, 10, 46, 3.4, 1.2), at: TROTS, open: 0.45 },
+  ferret: { ...quad(4.6, 13, 50, 4.4, 2), at: [WALK.at, BOUND, BOUND] },
+  pony: { ...quad(3.7, 19, 70, 6, 2.8), at: LOPE },
+  lion: quad(3.9, 19, 66, 6, 2.4),
+  tiger: quad(4.2, 19, 68, 6.2, 2.4),
+  giraffe: quad(3.2, 26, 80, 8, 3),
+  zebra: { ...quad(3.7, 18, 70, 5.8, 2.7), at: LOPE },
+  hippo: { ...quad(4.4, 11, 44, 3.4, 2.4), at: TROTS, open: 0.45 },
+  rhino: { ...quad(4.3, 15, 52, 4.6, 2.5), at: TROTS, open: 0.4 },
+  bear: quad(3.8, 17, 54, 5.4, 2.8),
+  gorilla: quad(3.4, 17, 54, 5.6, 2),
+  orangutan: quad(2.9, 15, 50, 5.4, 2),
+  kangaroo: hop(26, 100, 12),
+  koala: { ...quad(2.6, 11, 44, 3.8, 1.8), at: [WALK.at, BOUND, BOUND] },
+  crocodile: { ...quad(4.8, 12, 42, 4, 1.9), at: TROTS, open: 0.45 },
+  flamingo: bird(1, 19, 70, 8.2, 4),
+  peacock: bird(1.5, 13, 48, 4.4, 2.2),
+  // Few steps, and it takes its time over each.
+  sloth: { ...quad(3.2, 28, 96, 8.4, 3.4), at: [WALK.at, WALK.at, WALK.at] },
+  cow: { ...quad(4, 15, 50, 5.2, 2.5), at: TROTS },
+  goat: { ...quad(2.9, 15, 60, 4.8, 2.8), at: [WALK.at, TROT.at, BOUND] },
+  rooster: bird(1.5, 12, 44, 4.2, 2.2),
+  squirrel: { ...quad(2.2, 14, 62, 4.2, 2.8), at: [BOUND, BOUND, BOUND] },
+  buffalo: { ...quad(4.3, 14, 46, 5, 2.5), at: TROTS, open: 0.4 },
+  deer: { ...quad(3.2, 19, 74, 6.2, 3.4), at: [WALK.at, TROT.at, PRONK] },
+  // A lope it can keep up all night.
+  wolf: quad(3.9, 20, 70, 6.8, 2.4),
+  // The third lot (`figure-pets-legends.ts`, `figure-pets-wonders.ts`).
+  unicorn: { ...quad(3.4, 20, 74, 6.6, 3.2), at: LOPE },
+  pegasus: { ...quad(3.6, 20, 72, 6.4, 3), soars: true },
+  "t-rex": bird(1.9, 19, 58, 7, 2.8),
+  triceratops: { ...quad(4, 14, 48, 4.6, 2.5), at: TROTS, open: 0.4 },
+  kaiju: bird(2.4, 15, 48, 5.6, 2.4),
+  griffin: { ...quad(3.6, 18, 64, 5.8, 2.4), soars: true },
+  "nine-tailed-fox": quad(3.2, 18, 66, 5.8, 2.6),
+  kraken: {
+    ...quad(0, 9, 34, 3.4, 1.5),
+    plan: "side",
+    feet: 6,
+    at: [TRIPOD, TRIPOD, TRIPOD],
+    stand: [-2.4, 0.7, 2.4, 0.7, -5.6, -0.3, 5.6, -0.3, -7, -2.4, 7, -2.4],
+    soars: true,
+  },
+  garuda: { ...bird(1.7, 11, 40, 3.8, 2), soars: true },
+  barongsai: { ...quad(4.7, 14, 52, 4.8, 2.6), at: [WALK.at, TROT.at, PRONK] },
+  "ondel-ondel": bird(1.9, 12, 40, 3.8, 1.5),
+  butterfly: air("fly"),
+  fairy: air("float", 0.6),
+  ufo: air("float", 0),
+  fireflies: air("float", 0.4),
+  ladybug: { ...quad(2.4, 6, 30, 2.4, 1), at: TROTS, open: 0.45, soars: true },
+  cloud: air("float", 0.5),
+  astronaut: hop(20, 70, 10),
+  pipo: bird(1.9, 11, 42, 4.4, 2.1),
+  flo: bird(1.9, 11, 42, 4.4, 2.1),
+  flavo: bird(1.9, 11, 42, 4.4, 2.1),
+  // The cute lot (`figure-pets-cute.ts`, `figure-pets-cuddly.ts`).
+  // Strolls, trots, and flat out springs along off all four at once.
+  alpaca: { ...quad(2.7, 17, 62, 5.4, 3), at: [WALK.at, TROT.at, PRONK] },
+  quokka: hop(15, 62, 8),
+  fennec: quad(2.6, 15, 62, 4.8, 2.6),
+  "seal-pup": air("roll", 0.4),
+  "polar-bear": quad(3, 14, 48, 4.4, 2.6),
+  pomeranian: { ...quad(2.2, 10, 40, 3, 2), at: TROTS },
+  // So long it can hardly keep both ends in step.
+  dachshund: { ...quad(5.4, 11, 42, 3.4, 1.7), at: [WALK.at, TROT.at, BOUND] },
+  "lop-rabbit": { ...quad(2.1, 18, 56, 4, 2), plan: "bound", at: [BOUND, BOUND, BOUND] },
+  chinchilla: { ...quad(1.7, 14, 54, 3.4, 1.8), plan: "bound", at: [BOUND, BOUND, BOUND] },
+  beaver: { ...quad(2.8, 9, 38, 3, 1.6), at: TROTS },
+  meerkat: quad(2.7, 13, 54, 4.4, 2),
+  platypus: { ...quad(3.2, 9, 38, 3, 1.3), at: TROTS, open: 0.45 },
+  puffin: { ...bird(1.6, 8, 32, 2.6, 1.4), soars: true },
+  pangolin: { ...quad(3.2, 9, 38, 3.2, 1.5), at: TROTS, open: 0.45 },
 };
 
 const SLICE = 1 / 90;
@@ -179,12 +307,12 @@ export const createWalker = (): Walker => ({
   stride: 20,
   go: 0,
   gait: 0,
-  rel: new Float32Array(8),
-  z: new Float32Array(4),
-  plant: new Float32Array(8),
-  swing: new Float32Array(4).fill(-1),
-  from: new Float32Array(8),
-  k0: new Float32Array(4),
+  rel: new Float32Array(FEET * 2),
+  z: new Float32Array(FEET),
+  plant: new Float32Array(FEET * 2),
+  swing: new Float32Array(FEET).fill(-1),
+  from: new Float32Array(FEET * 2),
+  k0: new Float32Array(FEET),
   ox: 0,
   oy: 0,
   pace: 0,
@@ -230,10 +358,10 @@ export function placeWalker(w: Walker, b: Body, x: number, y: number, yaw: numbe
   w.y = y;
   w.vx = w.vy = w.speed = w.pull = w.go = w.gait = w.phase = 0;
   w.stride = b.walk * size;
-  w.yaw.x = yaw;
+  w.yaw.x = b.stand ? TO_US : yaw;
   w.yaw.v = 0;
-  for (let i = 0; i < 4; i++) {
-    home(b, i, yaw, size);
+  for (let i = 0; i < FEET; i++) {
+    home(b, i, w.yaw.x, size);
     w.rel[i * 2] = at.x;
     w.rel[i * 2 + 1] = at.y;
     w.plant[i * 2] = x + at.x;
@@ -259,8 +387,15 @@ export function resetTrail(w: Walker, x: number, y: number): void {
 }
 
 const at = { x: 0, y: 0 };
+/** Pointing straight at us, a hair to the right so its left and right never swap. */
+const TO_US = Math.PI / 2 - 1e-4;
 /** Where foot `i` stands under a body pointing along `yaw`, from its middle. */
 export function home(b: Body, i: number, yaw: number, size: number): void {
+  if (b.stand) {
+    at.x = (b.stand[i * 2] ?? 0) * size;
+    at.y = (b.stand[i * 2 + 1] ?? 0) * size;
+    return;
+  }
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   const f = b.feet === 4 ? (i < 2 ? b.half : -b.half) : b.plan === "crawl" ? (i === 0 ? b.half : -b.half) : 0;
@@ -360,6 +495,8 @@ export function followOwner(w: Walker, b: Body, lead: Lead, dt: number): boolean
     w.pace += (Math.min(pace, TOP_SPEED) - w.pace) * (1 - Math.exp(-h * 14));
     w.ox = ox;
     w.oy = oy;
+    openMost = b.open;
+    faces = b.stand !== undefined;
     chase(w, lead, ox, oy, h);
     pointAndStep(w, b, lead.size, h);
   }
@@ -477,9 +614,16 @@ function chase(w: Walker, lead: Lead, ox: number, oy: number, h: number) {
 
 /** How little it may be seen side on, set from its body before it turns. */
 let openMost = 0;
+/** The one turning always faces us. */
+let faces = false;
 
 /** Turns toward `want`, always through the front when it has to go about. */
 function turnTo(w: Walker, want: number, time: number, h: number) {
+  if (faces) {
+    w.yaw.x = TO_US;
+    w.yaw.v = 0;
+    return;
+  }
   let to = want;
   const c = Math.cos(to);
   if (Math.abs(c) < openMost) {
@@ -507,6 +651,7 @@ export function towWalker(w: Walker, b: Body, vx: number, side: number, size: nu
     w.x += vx * h;
     w.pull += ((w.speed - was) / h - w.pull) * (1 - Math.exp(-h * 16));
     openMost = 0;
+    faces = b.stand !== undefined;
     turnTo(w, (w.speed > STILL ? vx : side) < 0 ? Math.PI : 0, 0.1, h);
     pointAndStep(w, b, size, h);
   }
@@ -518,13 +663,14 @@ export const downShare = (b: Body, stride: number, size: number, far = 1): numbe
 
 /** Its legs reach less up and down the room, which we see at a slant, and across its body while it turns about. */
 const reachOf = (w: Walker, b: Body, cos: number, sin: number): number =>
-  b.feet === 1
+  b.feet === 1 || b.stand
     ? 1
     : (1 - 0.4 * Math.abs(sin)) * (0.35 + 0.65 * Math.abs(cos * Math.cos(w.yaw.x) + sin * Math.sin(w.yaw.x)));
 
 /** Its gait and feet after the body moved: `h` seconds at `w.speed`. */
 export function pointAndStep(w: Walker, b: Body, size: number, h: number): void {
   openMost = b.open;
+  faces = b.stand !== undefined;
   const going = w.speed > STILL;
   w.go += ((going ? smoothstep(w.speed / 70) : 0) - w.go) * (1 - Math.exp(-h * (going ? 16 : 11)));
   if (w.go < 0.003 && !going) w.go = 0;
@@ -571,7 +717,15 @@ export function pointAndStep(w: Walker, b: Body, size: number, h: number): void 
         }
       } else {
         const k = (q - down) / (1 - down);
-        if (w.swing[i]! < 0) leave(w, i, k);
+        if (w.swing[i]! < 0) {
+          if (k > 0.8) {
+            // The change of gait left it this step too late to take: it stands, and goes with the next one.
+            w.rel[j] = w.plant[j]! - w.x;
+            w.rel[j + 1] = w.plant[j + 1]! - w.y;
+            continue;
+          }
+          leave(w, i, k);
+        }
         w.swing[i] = Math.max(w.swing[i]!, clamp01((k - w.k0[i]!) / (1 - w.k0[i]!)));
         const ahead = (down / 2) * w.stride;
         swingTo(w, i, at.x + cos * ahead, at.y + sin * ahead, reach);
@@ -590,7 +744,8 @@ export function pointAndStep(w: Walker, b: Body, size: number, h: number): void 
       w.rel[j] = w.plant[j]! - w.x;
       w.rel[j + 1] = w.plant[j + 1]! - w.y;
       const off = Math.hypot(w.rel[j]! - at.x, w.rel[j + 1]! - at.y);
-      const partner = b.feet === 4 ? w.swing[i ^ 1]! >= 0 || w.swing[(i + 2) % 4]! >= 0 : flying > 0;
+      const partner =
+        b.feet === 4 ? w.swing[i ^ 1]! >= 0 || w.swing[(i + 2) % 4]! >= 0 : b.feet === 6 ? flying > 2 : flying > 0;
       if (off > 1.1 * size && !partner) {
         leave(w, i, 0);
         flying++;

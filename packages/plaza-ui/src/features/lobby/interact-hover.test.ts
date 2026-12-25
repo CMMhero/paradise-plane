@@ -10,6 +10,10 @@ const hit = (id: string, gap: number, z = 0): HoverHit => ({ id, gap, z, target 
 
 /** Boxes for silhouettes: 0 inside. */
 const boxes: GapTo = (item, p, max) => {
+  if ("door" in item) {
+    const [x0, y0, x1, y1] = doorBox(pantry, item.door);
+    return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 ? 0 : null;
+  }
   const b = "object" in item ? item.object : { x: item.seat.x - 16, y: item.seat.y - 16, w: 32, h: 32 };
   const gap = Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h));
   return gap <= max ? gap : null;
@@ -51,7 +55,7 @@ describe("what the pointer is on", () => {
 });
 
 describe("holding on at a border", () => {
-  test("a pointer trembling between two neighbours does not switch back and forth", () => {
+  test("a pointer trembling between two neighbors does not switch back and forth", () => {
     let held: string | null = "a";
     const seen: string[] = [];
     for (let i = 0; i < 20; i++) {

@@ -30,7 +30,7 @@ describe("which mask", () => {
     expect(maskInSlot(scarf)).toBe(scarf);
   });
 
-  test("all but none, the foil and the company's take a colour", () => {
+  test("all but none, the foil and the company's take a color", () => {
     expect(LOBBY_FACE_MASKS.filter((id) => !maskTakesColour(id))).toEqual(["none", "paradise", "holo"]);
   });
 });

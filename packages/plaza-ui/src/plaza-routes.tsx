@@ -16,6 +16,28 @@ export const loadPages = (): Promise<Pages> =>
     throw error;
   }));
 
+type CollectionPages = typeof import("./plaza-collection");
+let loadingCollection: Promise<CollectionPages> | null = null;
+/** The Collection's own chunk, the same way. */
+export const loadCollection = (): Promise<CollectionPages> =>
+  (loadingCollection ??= import("./plaza-collection").catch((error: unknown) => {
+    loadingCollection = null;
+    throw error;
+  }));
+type GamePages = typeof import("./plaza-games");
+let loadingGames: Promise<GamePages> | null = null;
+/** The games' own chunk, the same way. */
+export const loadGames = (): Promise<GamePages> =>
+  (loadingGames ??= import("./plaza-games").catch((error: unknown) => {
+    loadingGames = null;
+    throw error;
+  }));
+// Opened straight on the Collection: fetch its pages beside the sign-in check, not after it.
+if (typeof window !== "undefined" && /\/collection(\/|$)/.test(window.location.pathname))
+  void loadCollection().catch(() => {});
+if (typeof window !== "undefined" && /\/(games|sap-lab)(\/|$)/.test(window.location.pathname))
+  void loadGames().catch(() => {});
+
 /** Plaza was released while this tab was open, so its old chunk is gone (or the network is). */
 function PageUnavailable() {
   return (
@@ -28,10 +50,10 @@ function PageUnavailable() {
   );
 }
 
-const page = (name: keyof Pages): ReactNode => {
+const lazyPage = (load: () => Promise<ComponentType>): ReactNode => {
   const Page = lazy(() =>
-    loadPages().then(
-      (pages): { default: ComponentType } => ({ default: pages[name] as ComponentType }),
+    load().then(
+      (Loaded): { default: ComponentType } => ({ default: Loaded }),
       (): { default: ComponentType } => ({ default: PageUnavailable }),
     ),
   );
@@ -41,6 +63,10 @@ const page = (name: keyof Pages): ReactNode => {
     </Suspense>
   );
 };
+
+const page = (name: keyof Pages): ReactNode => lazyPage(async () => (await loadPages())[name] as ComponentType);
+const gamePage = (name: keyof GamePages): ReactNode => lazyPage(async () => (await loadGames())[name]);
+const collectionPage = (name: keyof CollectionPages): ReactNode => lazyPage(async () => (await loadCollection())[name]);
 
 /** A route that shows `page` while `feature` is on, and the not-found page otherwise. */
 export const gated = (path: string, feature: PlazaFeature, page: ReactNode): RouteObject => ({
@@ -56,20 +82,20 @@ export const gated = (path: string, feature: PlazaFeature, page: ReactNode): Rou
 export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { index: true, element: <ToHostHome /> },
   gated("arena", "arena", page("ArenaArea")),
-  { path: "games", element: page("GamesArea") },
-  gated("games/kata-pipa", "games", page("KataPipaPage")),
-  gated("games/sambung-pipa", "games", page("SambungPipaPage")),
-  gated("games/group-up", "games", page("GroupUpPage")),
-  gated("games/spec-match", "games", page("SpecMatchPage")),
-  gated("games/fitting-fit", "games", page("FittingFitPage")),
-  gated("games/rack-run", "games", page("RackRunPage")),
-  gated("games/whats-that-part", "games", page("WhatsThatPartPage")),
-  gated("games/pipe-sort", "games", page("PipeSortPage")),
-  gated("sap-lab/daily", "sap-lab", page("SapDailyPage")),
-  gated("sap-lab/practice/:track", "sap-lab", page("SapPracticePage")),
-  gated("collection", "arena", page("CollectionPage")),
-  gated("collection/open", "arena", page("OpenPacksPage")),
-  gated("collection/shop", "arena", page("ItemShopPage")),
+  { path: "games", element: gamePage("GamesArea") },
+  gated("games/kata-pipa", "games", gamePage("KataPipaPage")),
+  gated("games/sambung-pipa", "games", gamePage("SambungPipaPage")),
+  gated("games/group-up", "games", gamePage("GroupUpPage")),
+  gated("games/spec-match", "games", gamePage("SpecMatchPage")),
+  gated("games/fitting-fit", "games", gamePage("FittingFitPage")),
+  gated("games/rack-run", "games", gamePage("RackRunPage")),
+  gated("games/whats-that-part", "games", gamePage("WhatsThatPartPage")),
+  gated("games/pipe-sort", "games", gamePage("PipeSortPage")),
+  gated("sap-lab/daily", "sap-lab", gamePage("SapDailyPage")),
+  gated("sap-lab/practice/:track", "sap-lab", gamePage("SapPracticePage")),
+  gated("collection", "arena", collectionPage("CollectionPage")),
+  gated("collection/open", "arena", collectionPage("OpenPacksPage")),
+  gated("collection/shop", "arena", collectionPage("ItemShopPage")),
   gated("wrapped", "arena", page("WrappedPage")),
   gated("wrapped/:year", "arena", page("WrappedPage")),
   { path: "focus", element: page("FocusArea") },
@@ -86,7 +112,7 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { path: "cards/open", element: <Moved to="/collection/open" /> },
   { path: "xp", element: <Moved to="/arena?tab=xp" /> },
   { path: "leaderboard", element: <Moved to="/arena?tab=leaderboard" /> },
-  { path: "sap-lab", element: <Moved to="/games?tab=sap-lab" /> },
+  { path: "sap-lab", element: <Moved to="/sap-lab/daily" /> },
   { path: "notes", element: <Moved to="/focus" /> },
   { path: "standby/devices", element: <Moved to="/display" /> },
   { path: "*", element: <NotFoundPage /> },

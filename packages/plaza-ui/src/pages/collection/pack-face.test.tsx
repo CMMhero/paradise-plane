@@ -27,21 +27,20 @@ describe("pack designs", () => {
       const html = sealed(kind);
       expect(html).toContain(`data-kind="${kind}"`);
       expect(html).toContain(`data-tier="${packTier(kind)}"`);
-      expect(html).toContain(PACK_FACE[kind].badge);
+      // The God Pack's name is in its picture.
+      expect(html).toContain(kind === "god" ? 'data-cover="god"' : PACK_FACE[kind].badge);
       // The odds are not printed on the stage any more: a ? button holds them (the tip opens on hover).
       expect(html).not.toContain(PACK_SPECS[kind].hint);
       expect(html).not.toContain("Pull rates (every card)");
       expect(html).toContain('data-testid="pack-rates"');
       expect(html).toContain('aria-label="Pull rates"');
-      expect(html).toContain(`${PACK_SPECS[kind].size} CARDS PER PACK`);
-      expect(html).toContain("tcg-pk-crest");
+      expect(html).toContain(`${PACK_SPECS[kind].size} cards`);
     },
   );
 
-  test("a note replaces the foot line", () => {
+  test("a note stands over the pack, and the wrapper keeps only name, tier and count", () => {
     const html = sealed("deluxe", "Level 10");
     expect(html).toContain("Level 10");
-    expect(html).not.toContain(PACK_FACE.deluxe.foot);
   });
 
   test("a sealed pack can be opened instantly, without the show", () => {
@@ -68,13 +67,13 @@ describe("pack designs", () => {
     expect(packTitle("deluxe")).toBe("Gold · Deluxe pack");
     expect(packTitle("god")).toBe("God Pack");
     const mini = renderToStaticMarkup(<PackMini kind="elite" />);
-    expect(mini).toContain("PLATINUM");
+    expect(mini).toContain('aria-label="Elite pack, Platinum, XL · 20 cards"');
     // The crimped booster body sits inside, so the outer box can carry the shadow the mask would cut.
     expect(mini).toContain('class="pk-mini-body"');
     expect(mini).toContain("XL · 20 cards");
   });
 
-  test("a category pack names its collection and size on the wrapper, the mini and the title", () => {
+  test("a category pack wears its set's cover, and names set and size in words", () => {
     expect(packTitle("deluxe", "flanges")).toBe("Flanges pack · L");
     expect(packTitle("god", "valves")).toBe("Valves pack");
     const html = renderToStaticMarkup(
@@ -83,11 +82,11 @@ describe("pack designs", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain('data-category="flanges"');
-    expect(html).toContain("GOLD · FLANGES");
-    expect(html).toContain("FLANGES ONLY");
-    expect(html).toContain("12 CARDS PER PACK");
+    expect(html).toContain('data-cover="flanges"');
+    expect(html).toContain(">GOLD</em>");
+    expect(html).toContain("L · 12 cards");
     const mini = renderToStaticMarkup(<PackMini kind="deluxe" category="flanges" />);
-    expect(mini).toContain("FLANGES");
+    expect(mini).toContain('data-cover="flanges"');
     expect(mini).toContain("L · 12 cards");
     expect(mini).toContain('aria-label="Flanges pack, Gold, L · 12 cards"');
   });

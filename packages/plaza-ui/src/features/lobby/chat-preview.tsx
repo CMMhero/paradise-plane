@@ -1,4 +1,4 @@
-import { AVATAR_RADIUS, type LobbyAvatar, type LobbyChatBubble } from "@plaza/contracts";
+import { AVATAR_RADIUS, type LobbyArrival, type LobbyAvatar, type LobbyChatBubble } from "@plaza/contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { arrivalMs, arrivalPhase, drawArriving } from "./arrival-fx";
 import { drawChatBubble, isLiveBubble, type BubbleScene } from "./bubble-styles";
@@ -22,7 +22,7 @@ export function paintBubbleThumb(ctx: CanvasRenderingContext2D, a: LobbyAvatar, 
 }
 
 /** The moment that tells each effect best, and how much of the scene it needs: `span` units tall, centred `cy`. */
-const STILL: Record<LobbyAvatar["arrival"], { p: number; span: number; cy: number }> = {
+const STILL: Record<LobbyArrival, { p: number; span: number; cy: number }> = {
   none: { p: 0, span: R * 4.6, cy: -R * 0.83 },
   poof: { p: 0.34, span: R * 5, cy: -R * 0.6 },
   splash: { p: 0.36, span: R * 5.4, cy: -R * 0.9 },
@@ -32,18 +32,29 @@ const STILL: Record<LobbyAvatar["arrival"], { p: number; span: number; cy: numbe
   fireworks: { p: 0.62, span: R * 10.6, cy: -R * 3.9 },
   stomp: { p: 0.32, span: R * 6, cy: -R * 0.8 },
   portal: { p: 0.42, span: R * 5.2, cy: -R * 0.7 },
+  pipe: { p: 0.44, span: R * 6.4, cy: -R * 1.3 },
+  crane: { p: 0.4, span: R * 8, cy: -R * 2.2 },
+  blueprint: { p: 0.5, span: R * 5.2, cy: -R * 1.1 },
+  gunungan: { p: 0.55, span: R * 5.6, cy: -R * 1.1 },
+  balloons: { p: 0.62, span: R * 7.6, cy: -R * 2 },
+  glitch: { p: 0.45, span: R * 5, cy: -R * 0.8 },
+  whirlwind: { p: 0.56, span: R * 5.2, cy: -R * 0.9 },
+  ice: { p: 0.4, span: R * 5.2, cy: -R * 1 },
+  curtain: { p: 0.5, span: R * 5.6, cy: -R * 1.1 },
+  weld: { p: 0.42, span: R * 5.2, cy: -R * 0.9 },
 };
 
-type Who = { avatar: LobbyAvatar; initials: string; photo: string | null };
+type Who = { avatar: LobbyAvatar; photo: string | null };
 
 /** One still of the figure mid-arrival, in a canvas `side` device pixels square. */
 export function paintArrivalThumb(ctx: CanvasRenderingContext2D, side: number, who: Who) {
   const { arrival } = who.avatar;
-  const { p, span, cy } = STILL[arrival];
+  // A choice that is no effect of its own ("same as arriving") shows the person alone.
+  const { p, span, cy } = STILL[arrival] ?? STILL.none;
   const k = side / span;
   ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
   const figure = () => paintFigure(ctx, who, 0, true, FALLBACK_FONT, "thumb");
-  if (arrival === "none") figure();
+  if (arrival === "none" || !(arrival in STILL)) figure();
   else drawArriving(ctx, arrival, p, ORIGIN, ORIGIN, figure);
 }
 const ORIGIN = { x: 0, y: 0 };
@@ -167,12 +178,12 @@ const PLAY_MS = SAY_AT + 4_200;
  * picked bubble, round and round. A new pick starts the play where that pick shows. Reduced motion
  * shows the bubble alone.
  */
-export function ChatPreview({ avatar, initials, photo }: Who) {
+export function ChatPreview({ avatar, photo }: Who) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef<Who>({ avatar, initials, photo });
+  const live = useRef<Who>({ avatar, photo });
   const start = useRef(0);
   useLayoutEffect(() => {
-    live.current = { avatar, initials, photo };
+    live.current = { avatar, photo };
   });
   const { chat_bubble: style, arrival } = avatar;
   const first = useRef({ style, arrival });

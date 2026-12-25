@@ -11,6 +11,7 @@ import {
   BODIES,
   createWalker,
   downShare,
+  FEET,
   followOwner,
   pickSpot,
   placeWalker,
@@ -21,10 +22,14 @@ import {
   type Lead,
   type Walker,
 } from "./companion-walk";
+import { DOWN_MS, FLIES_IN, flyIn, FLY_IN_S, RIDE_SIZE, rideAt, RIDES, shoulderOf, type Perch } from "./companion-ride";
+import { createSpine, LINKS, restSpine, slither, spineInto, type Spine } from "./companion-spine";
 import { angleDiff, clampDt, dampTo, follower, followTo, type Follower } from "./ease";
 import { coatOf } from "./figure-pets-coats";
 import { drawPetExtra } from "./figure-pets-wear";
-import { PETS, type PetPose } from "./figure-pets-draw";
+import { petArt } from "./figure-pets-all";
+import { setLite, type PetPose } from "./figure-pets-kit";
+import { hopHeight } from "./jump";
 import { canvasFont } from "./lobby-font";
 import { FLOOR } from "./pets-motion";
 import { clamp, clamp01, hash1, smoothstep, spring, stepSpring, type Spring } from "./procedural";
@@ -116,6 +121,26 @@ export function idleActAt(t: number, seed: number, out: { act: IdleAct; k: numbe
 /** In and out of an act: up over its first fifth, down over its last quarter. */
 export const actEnvelope = (k: number): number => smoothstep(k / 0.2) * smoothstep((1 - k) / 0.25);
 
+/** One pat in this many is one too many for an alpaca. */
+const SPIT_ONE_IN = 7;
+const SPIT_MS = 1_300;
+/** How far through a spit it is, 0..1, `age` ms into being patted: now and then, the same on every screen. */
+export function spitAt(now: number, age: number, seed: number): number {
+  const k = (age - 900) / SPIT_MS;
+  if (!(k > 0 && k < 1)) return 0;
+  // Pats a moment apart share an answer, so clocks that differ a little agree.
+  return hash1(Math.round((now - age) / 2_000), seed + 83) < 1 / SPIT_ONE_IN ? k : 0;
+}
+
+const HOWL_EVERY_MS = 34_000;
+/** A wolf's howl, 0..1: after dark in Jakarta, now and then, a few seconds long, the same on every screen. */
+export function howlAt(now: number, seed: number): number {
+  const hour = Math.floor(now / 3_600_000 + 7) % 24;
+  if (hour >= 5 && hour < 18) return 0;
+  const k = (((now + hash1(seed, 71) * HOWL_EVERY_MS) % HOWL_EVERY_MS) - 1_000) / 3_600;
+  return k > 0 && k < 1 ? actEnvelope(k) : 0;
+}
+
 /** What its owner does that it minds: a cheerful or a sad emote, a greeting, a yawn, a pat. */
 export type Mood = "joy" | "sad" | "hello" | "sleepy" | "pat";
 const JOY_HOP_MS = 430;
@@ -156,6 +181,12 @@ export type Companion = {
   hopMs?: number | null;
   /** Something near that catches its eye, in the room. */
   heed?: { x: number; y: number } | null;
+  /** Somewhere near to hang from: under a lampshade. */
+  hook?: Perch | null;
+  /** They have just come into the room: what flies comes in after them. */
+  arrived?: boolean;
+  /** How warm it is where it stands, 0..1: a lamp, the sun. */
+  warm?: number;
   /** How closely it is seen: 0 not at all (it only keeps up), 1 small, 2 close by. */
   detail?: 0 | 1 | 2;
   reducedMotion: boolean;
@@ -168,6 +199,8 @@ export type Companion = {
 };
 
 export type State = {
+  /** Whose state it is: another kind picked in its place starts afresh. */
+  pet: Species;
   walk: Walker;
   /** From its owner to it, where it is towed. */
   tie: Follower;
@@ -199,6 +232,17 @@ export type State = {
   beat: number;
   /** Off the ground, 0..1, for what flies, floats or swims. */
   air: number;
+  /** Up onto its owner or a lamp, 0..1; whose side, and the lamp it chose (its height 0 for the shoulder). */
+  ride: number;
+  rideSide: number;
+  hook: Perch;
+  /** Seconds of flying in left, and when its owner came into this room. */
+  entry: number;
+  came: number;
+  /** The snake's body. */
+  spine: Spine;
+  /** How far a snowman has melted, 0..1. */
+  melt: number;
   /** The name tag's opacity. */
   tag: number;
   last: number;
@@ -223,6 +267,7 @@ const sizeOf = (c: Companion): number => SIZE[c.size ?? "normal"];
 export const restX = (side: number, stride: number): number => -side * R * (1.45 + 0.4 * clamp01(stride));
 
 const fresh = (): State => ({
+  pet: "cat",
   walk: createWalker(),
   tie: follower(),
   side: 1,
@@ -241,6 +286,13 @@ const fresh = (): State => ({
   flap: 0,
   beat: 0,
   air: 0,
+  ride: 0,
+  rideSide: 1,
+  hook: { x: 0, y: 0, h: 0 },
+  entry: 0,
+  came: -1e9,
+  spine: createSpine(),
+  melt: 0,
   tag: 1,
   last: 0,
   seen: 0,
@@ -254,7 +306,7 @@ function leadBy(c: Companion, st: State): Lead {
   lead.x = c.at!.x;
   lead.y = c.at!.y;
   lead.side = st.side;
-  lead.beside = (R * 1.3 + 5 * size + (PETS[c.pet].back ?? 0)) * place;
+  lead.beside = (R * 1.3 + 5 * size + (petArt(c.pet)?.back ?? 0)) * place;
   lead.heel = (26 + 9 * size) * place;
   // Up first, then off.
   lead.ready = Math.max(0.05, 1 - smoothstep(Math.max(st.sit, st.lie, st.nap) * 1.5));
@@ -267,6 +319,7 @@ function leadBy(c: Companion, st: State): Lead {
 function settle(st: State, c: Companion): void {
   const w = st.walk;
   const calm = c.stride < 0.05;
+  st.pet = c.pet;
   st.side = c.side;
   st.sideFor = 0;
   st.sit = calm ? 1 : 0;
@@ -274,6 +327,10 @@ function settle(st: State, c: Companion): void {
   st.still = calm ? 2 : 0;
   st.drag.x = st.drag.v = st.bounce.x = st.bounce.v = st.tip.x = st.tip.v = st.squash.x = st.squash.v = 0;
   st.gaze.x = st.gaze.v = 0;
+  st.ride = 0;
+  if (c.arrived) st.came = c.now;
+  // The room's first news of where they stand can follow a moment after the room: it comes in to there.
+  st.entry = c.now - st.came < 5_000 && c.at && !c.reducedMotion && FLIES_IN.has(c.pet) ? FLY_IN_S : 0;
   st.tag = 1;
   st.tie.x = restX(c.side, c.stride);
   st.tie.y = st.tie.vx = st.tie.vy = 0;
@@ -288,6 +345,7 @@ function settle(st: State, c: Companion): void {
     y = c.at.y + w.spotY;
   } else resetTrail(w, 0, 0);
   placeWalker(w, BODIES[c.pet], x, y, c.side < 0 ? Math.PI : 0, sizeOf(c));
+  if (c.pet === "snake") restSpine(st.spine, x, y, c.side);
 }
 
 /** Its state key: a preview that walks without a seed keeps one of its own. */
@@ -301,7 +359,7 @@ function stateFor(c: Companion): State {
     return scratch;
   }
   let st = states.get(key);
-  if (!st || !(c.now - st.seen < 1500)) {
+  if (!st || st.pet !== c.pet || !(c.now - st.seen < 1500)) {
     if (!st) states.set(key, (st = fresh()));
     st.last = st.seen = c.now;
     settle(st, c);
@@ -324,9 +382,11 @@ export function stepCompanion(c: Companion): State {
   const calm = c.reducedMotion;
   if (c.side === st.side) st.sideFor = 0;
   else if ((st.sideFor += dts) > (c.at ? 0.45 : 0)) st.side = c.side;
+  const x0 = w.x;
+  const y0 = w.y;
 
   if (c.at) {
-    if (followOwner(w, body, leadBy(c, st), dts)) settle(st, c);
+    if (c.arrived || followOwner(w, body, leadBy(c, st), dts)) settle(st, c);
   } else if (calm) {
     settle(st, c);
     st.sit = 1;
@@ -346,11 +406,16 @@ export function stepCompanion(c: Companion): State {
   const glad = c.mood === "joy" || c.mood === "hello" || c.mood === "pat";
   if (glad && !calm && (c.moodMs ?? 0) < 1_600 && !c.asleep) st.still = Math.min(st.still, SIT_AFTER_S + 1);
   const wantSit = !walking && !moving && st.still > SIT_AFTER_S ? 1 : 0;
+  if (c.pet === "snake" && Math.hypot(w.x - x0, w.y - y0) < 60)
+    slither(st.spine, x0, y0, w.x, w.y, clamp01(w.speed / WALK_SPEED), wantSit, sizeOf(c), dts);
+  st.entry = Math.max(0, st.entry - dts);
+  st.melt += ((c.warm ?? 0) - st.melt) * (1 - Math.exp(-dts * ((c.warm ?? 0) > st.melt ? 0.16 : 0.3)));
+  rideOn(c, st, walking || moving, calm, dts);
   const wasUp = st.sit < 0.5;
   st.sit = dampTo(st.sit, wantSit, wantSit ? 7 : 14, dt);
   if (Math.abs(st.sit - wantSit) < 0.004) st.sit = wantSit;
   const lieAfter = c.seated || c.asleep ? LIE_SEATED_S : LIE_STANDING_S;
-  const wantLie = wantSit === 1 && !calm && st.still > (c.asleep ? 1.5 : lieAfter) ? 1 : 0;
+  const wantLie = wantSit === 1 && !calm && st.ride === 0 && st.still > (c.asleep ? 1.5 : lieAfter) ? 1 : 0;
   st.lie = settleAt(dampTo(st.lie, wantLie, wantLie ? 3.2 : 12, dt), wantLie);
   const napAfter = c.asleep ? NAP_ASLEEP_S : c.seated ? NAP_SEATED_S : NAP_STANDING_S;
   const wantNap = wantSit === 1 && !calm && st.still > napAfter ? 1 : 0;
@@ -380,17 +445,41 @@ export function stepCompanion(c: Companion): State {
   stepSpring(st.tip, clamp(w.pull / 1_100, -1, 1), 130, 13, dts);
   stepSpring(st.squash, 0, 190, 12, dts);
   stepSpring(st.gaze, gazeAt(c, st, go), 95, 16, dts);
-  if (body.feet === 0) {
-    const up = go > 0.02 || w.eager ? 1 : 0;
+  const flying = st.entry > 0 || (st.ride > 0 && st.ride < 1 && RIDES[c.pet]!.way === "flutter");
+  if (body.feet === 0 || body.soars) {
+    const goes = body.soars ? w.speed > (st.air > 0.5 ? 95 : 130) : (go > 0.02 || w.eager) && st.ride < 1;
+    const up = goes || flying ? 1 : 0;
     st.air = settleAt(dampTo(st.air, up, up ? 7 : 4.2, dt), up);
     // A few strong beats, then a glide; hard at it while it speeds up or brakes.
     const beat = clamp01(0.5 + 0.75 * Math.sin(c.now / 420 + seed) + Math.abs(st.tip.x) * 0.9);
     st.beat = dampTo(st.beat, up ? 0.25 + 0.75 * smoothstep(beat) : 0.3, 8, dt);
-    const flies = body.plan === "fly";
+    const flies = body.plan === "fly" || (body.soars && body.plan === "bird");
     st.flap += dts * (up ? (flies ? 11 + 7 * st.beat : 6) : flies ? 4.4 : 2.4);
     if (st.flap > 1e4) st.flap -= Math.floor(st.flap / TAU) * TAU;
   }
   return st;
+}
+
+/** Up onto its owner's shoulder, or a lamp, once they have stood about a while; down when they go. */
+function rideOn(c: Companion, st: State, busy: boolean, calm: boolean, dts: number): void {
+  const ride = RIDES[c.pet];
+  if (!ride || !c.at) return;
+  const w = st.walk;
+  const hang = ride.hangs && c.hook ? c.hook : null;
+  const wait = ride.after + hash1(c.seed, 53) * 2.5;
+  const may = !calm && !busy && (c.place ?? 1) === 1 && (hang !== null || !c.seated) && st.entry === 0;
+  if (st.ride === 0) {
+    if (!may || st.still < wait) return;
+    st.rideSide = w.x < c.at.x ? -1 : 1;
+    if (hang) Object.assign(st.hook, hang);
+    else st.hook.h = 0;
+    // The very first of the way up.
+    st.ride = 1e-4;
+    return;
+  }
+  // The lamp it hangs from is out of reach, or its owner sat down under it: down it comes.
+  const stay = may && (st.hook.h > 0 ? hang !== null && hang.x === st.hook.x && hang.y === st.hook.y : !c.seated);
+  st.ride = clamp01(st.ride + (stay ? (dts * 1_000) / ride.ms : (-dts * 1_000) / DOWN_MS));
 }
 
 const settleAt = (v: number, want: number): number => (Math.abs(v - want) < 0.004 ? want : v);
@@ -455,8 +544,17 @@ const pose: PetPose = {
   f: 1,
   e: 0,
   head: 0,
-  feet: new Float32Array(12),
+  feet: new Float32Array(FEET * 3),
   near: 1,
+  slideX: 0,
+  slideY: 0,
+  ride: 0,
+  glide: 0,
+  hang: 0,
+  howl: 0,
+  spit: 0,
+  melt: 0,
+  spine: new Float32Array(LINKS * 2),
   hop: 0,
   crouch: 0,
   air: 0,
@@ -508,19 +606,35 @@ export function petPose(c: Companion, st: State): PetPose {
   pose.groom = act.act === "groom" ? env : 0;
   pose.pat =
     c.mood === "pat" && !still ? smoothstep((c.moodMs ?? 0) / 200) * smoothstep((1_900 - (c.moodMs ?? 0)) / 300) : 0;
+  pose.spit = c.pet === "alpaca" && c.mood === "pat" && !still ? spitAt(c.now, c.moodMs ?? 0, c.seed) : 0;
   const glance = still ? 0 : Math.sin(c.t / 2100 + c.seed) * 0.25;
   const seeks = still || c.mood == null ? 0 : c.mood === "sad" ? -0.3 : 0.6;
   pose.look = act.act === "look" ? env * (act.k < 0.5 ? 1 : -0.7) : (glance + seeks) * settled;
   pose.breath = still ? 0 : Math.sin(c.t / (430 + st.nap * 420 - pose.run * 260)) * (1 + st.nap * 0.8);
+  pose.yawn = Math.max(pose.yawn, howlNow(c, st, still) * 0.55);
   pose.shut = Math.max(blinkAmount(c.now, c.seed), smoothstep(st.nap * 1.4), pose.yawn * 0.9, pose.pat * 0.95);
   pose.shut = Math.max(pose.shut, pose.shake * 0.9, pose.scratch * 0.5);
+  // It looks you in the eye for that.
+  if (pose.spit > 0) pose.shut *= 1 - 0.75 * Math.min(1, pose.spit * 6);
   pose.ear = still ? 0 : twitch(c.now, c.seed);
   pose.wag = still ? 0.3 : st.joy;
   pose.drag = st.drag.x;
   pose.bounce = st.bounce.x;
   pose.tip = st.tip.x;
   pose.hat = c.extra !== undefined && HATS.has(c.extra);
-  pose.air = st.air * (1 - st.nap);
+  pose.air = st.air * (body.soars ? 1 : 1 - st.nap);
+  pose.slideX = w.vx / WALK_SPEED;
+  pose.slideY = w.vy / WALK_SPEED;
+  pose.ride = st.ride;
+  pose.melt = still ? 0 : st.melt;
+  const way = st.ride > 0 ? RIDES[c.pet]!.way : null;
+  pose.glide = Math.max(
+    st.entry > 0 ? smoothstep(st.entry / 0.25) : 0,
+    way === "glide" ? smoothstep((st.ride - 0.22) / 0.14) * smoothstep((1 - st.ride) / 0.1) : 0,
+  );
+  pose.hang = st.hook.h > 0 ? smoothstep((st.ride - 0.62) / 0.38) : 0;
+  if (way && way !== "climb") pose.hop = Math.max(pose.hop, Math.sin(st.ride * Math.PI) * 0.9);
+  if (st.ride > 0) pose.sit = Math.max(pose.sit * st.ride, 0);
   pose.flap = still ? 0 : st.flap;
   pose.beat = st.beat;
   pose.roll = (w.phase * w.stride) / size;
@@ -530,11 +644,13 @@ export function petPose(c: Companion, st: State): PetPose {
   // Feet from the room into its own space: mirrored with it, at its size.
   const m = mirrorOf(w);
   pose.near = m > 0 ? 1 : 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < FEET; i++) {
     pose.feet[i * 3] = (m * w.rel[i * 2]!) / size;
     pose.feet[i * 3 + 1] = w.rel[i * 2 + 1]! / size;
     pose.feet[i * 3 + 2] = w.z[i]! / size;
   }
+  if (c.pet === "snake")
+    spineInto(st.spine, w.x, w.y, m, size, 0.4 + pose.look * 0.6 + st.hop * 0.3, pose.breath, pose.spine);
   pose.crouch = 0;
   if (body.feet === 1) {
     // One big foot: low as it lands and again before it leaps, then up and over.
@@ -560,43 +676,74 @@ function pointPose(w: Walker, gaze: number) {
   pose.head = angleDiff(0, m > 0 ? h : Math.PI - h);
 }
 
+function howlNow(c: Companion, st: State, still: boolean): number {
+  pose.howl = still || c.pet !== "wolf" ? 0 : howlAt(c.now, c.seed) * st.sit * (1 - st.nap) * (1 - st.lie);
+  return pose.howl;
+}
+
+/** Where it is drawn in the room, front to back: up on its owner it is in front of them. */
+export const depthOf = (c: Companion, st: State): number =>
+  st.ride > 0 && c.at
+    ? (st.hook.h > 0 ? Math.max(st.walk.y, st.hook.y) : Math.max(st.walk.y, c.at.y)) + 0.2
+    : st.walk.y;
+
 /** Draws the companion of an owner who stands at the origin, in the figure's space. Call before the body. */
 export function drawCompanion(ctx: Ctx, c: Companion): void {
   const st = stepCompanion(c);
   const size = sizeOf(c);
-  const back = (PETS[c.pet].back ?? 0) * size * Math.cos(st.walk.yaw.x);
+  const back = (petArt(c.pet)?.back ?? 0) * size * Math.cos(st.walk.yaw.x);
   paintCompanion(ctx, c, st, st.walk.x - st.walk.ox - (size - 1) * c.side * 4 - back, st.walk.y);
 }
 
 /** Draws it with its feet on the floor of an owner at (x, y): the origin being where its owner's middle is. */
 export function paintCompanion(ctx: Ctx, c: Companion, st: State, x: number, y: number): void {
+  const look = petArt(c.pet);
+  if (!look) return;
   const p = petPose(c, st);
-  const size = sizeOf(c);
-  const look = PETS[c.pet];
+  const full = sizeOf(c);
   const body = BODIES[c.pet];
   const coat = coatOf(c.pet, c.coat ?? "natural", c.tint ?? null);
   const w = st.walk;
   const m = mirrorOf(w);
   ctx.save();
+  let size = full;
+  let up = st.hop * 6.5 * size;
+  let shaded = 1;
+  if (st.entry > 0) {
+    const off = flyIn(st.entry / FLY_IN_S, st.side < 0 ? 1 : -1);
+    x += off.x;
+    y += off.y;
+    up += off.z;
+  } else if (st.ride > 0 && c.at) {
+    const to = st.hook.h > 0 ? st.hook : shoulderOf(c.at.x, c.at.y, st.rideSide, RIDES[c.pet]!.crown);
+    const at = rideAt(RIDES[c.pet]!.way, st.ride, x, y, to);
+    x = at.x;
+    y = at.y;
+    up = up * (1 - st.ride) + at.z;
+    // It goes up with a hop of theirs.
+    if (st.hook.h === 0 && c.hopMs != null) up += hopHeight(c.hopMs) * st.ride;
+    size *= 1 - (1 - RIDE_SIZE) * smoothstep(st.ride) * (st.hook.h > 0 ? 0 : 1);
+    shaded = 1 - smoothstep(st.ride * 1.6);
+  }
   ctx.translate(x, y + GROUND);
-  let up = p.hop * 6.5 * size;
   if (body.feet === 1) {
-    ctx.translate(w.rel[0]!, w.rel[1]!);
+    ctx.translate(w.rel[0]! * (1 - st.ride), w.rel[1]! * (1 - st.ride));
     up += w.z[0]!;
   }
   // A hard contact shadow, smaller as the pet lifts off, narrower end on.
   const lift = (look.lift?.(p) ?? 0) + up / size;
   const k = size * (1 - Math.min(0.4, lift * 0.05));
-  celShadow(
-    ctx,
-    0,
-    0.3,
-    look.width * k * (0.62 + 0.38 * p.f),
-    (2 + 1.2 * (1 - p.f)) * k,
-    0.2,
-    look.width * size * 1.9,
-    lift * size,
-  );
+  if (shaded > 0.03)
+    celShadow(
+      ctx,
+      0,
+      0.3,
+      look.width * k * shaded * (body.stand ? 1 : 0.62 + 0.38 * p.f),
+      (2 + 1.2 * (1 - p.f)) * k,
+      0.2,
+      look.width * size * 1.9,
+      lift * size,
+    );
   if (up > 0) ctx.translate(0, -up);
   ctx.save();
   const sq = clamp(st.squash.x - Math.min(0.12, p.hop * 0.14), -0.16, 0.16);
@@ -604,13 +751,16 @@ export function paintCompanion(ctx: Ctx, c: Companion, st: State, x: number, y: 
   ctx.scale(m * size * (1 + sq * 0.6), size * (1 - sq));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  setLite(p.lite);
   const mount = look.draw(ctx, p, coat);
+  // What always faces us shows its back as wide as its front.
+  mount.f = body.stand ? 1 : p.f;
   if (coat.stars && !p.lite) stars(ctx, mount.bx, mount.by, mount.br, p.t);
   if (c.extra && c.extra !== "none") drawPetExtra(ctx, c.extra, mount, p);
   ctx.restore();
   if (st.nap > 0.6 && p.t > 0) snore(ctx, mount.hx * m * size, mount.hy * size - 5, p.t, (st.nap - 0.6) / 0.4);
   ctx.restore();
-  if (c.name && st !== scratch && st.tag > 0.02) {
+  if (c.name && st !== scratch && st.tag > 0.02 && st.ride === 0) {
     ctx.save();
     ctx.translate(x, y + GROUND);
     nameTag(ctx, c.name, c.font, st.tag);

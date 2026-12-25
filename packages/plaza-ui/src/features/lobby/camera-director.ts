@@ -1,3 +1,4 @@
+import { edgesOf } from "./room-edges";
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { clampLook, leadLimit } from "./camera";
 import { frameRect, type FrameId, type Rect, type Size } from "./cinema-frame";
@@ -162,7 +163,7 @@ export function createDirector(): Director {
         x.x = base.x + midX / base.scale;
         y.x = base.y + midY / base.scale;
       }
-      const inside = (p: Point) => clampLook(room.size, shown, scale, 0, p);
+      const inside = (p: Point) => clampLook({ size: room.size, edges: edgesOf(room) }, shown, scale, 0, p);
 
       if (cinema && !watched && shot.look) {
         // Free: the look moves smoothly already (a finger, a flick, `roam`), so the camera is on it.

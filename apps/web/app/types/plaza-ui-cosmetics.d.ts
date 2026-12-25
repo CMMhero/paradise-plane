@@ -35,6 +35,9 @@ declare module "@plaza/ui/cosmetics" {
     tail?: boolean;
   }): { className: string; style: CSSProperties; "data-bubble": string } | null;
 
+  /** The worn background, softened, filling the positioned box around it. Behind the app's panels. */
+  export function AppBackdrop(props: { background: string }): ReactNode;
+
   export function ProfileFrame(props: {
     cardStyle: string;
     background: string;

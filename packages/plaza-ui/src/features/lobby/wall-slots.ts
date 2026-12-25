@@ -31,7 +31,12 @@ export function topDoorFrames(room: LobbyRoomDef): WallBox[] {
   const wallBottom = room.walk.minY - 26;
   return room.doors
     .filter((door) => doorSide(room, door) === "top")
-    .map((door) => ({ x: door.x - 10, y: wallBottom - 96, w: door.w + 20, h: 96 }));
+    .map((door) =>
+      // A fire door is a narrow leaf with its sign over it (stairs-art.ts).
+      door.kind === "fire"
+        ? { x: door.x - 3, y: wallBottom - 96, w: door.w + 6, h: 96 }
+        : { x: door.x - 10, y: wallBottom - 96, w: door.w + 20, h: 96 },
+    );
 }
 
 /** Everything hung on or standing against the top wall from the room's data: objects above the floor line and top doors. */

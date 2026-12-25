@@ -1,8 +1,8 @@
 /*
  * A name style as a canvas fill, for the lobby's name tags (the canvas cannot use CSS classes).
  * Tags sit on a dark pill, so these are the dark-theme colours of `cosmetics.css` and
- * `cosmetics-names.css`, in the same flat cel look: `stops` are hard bands of colour across the text
- * (never a blend, unless `smooth`) and the shadow is a hard offset copy of the text, not a blurred
+ * `cosmetics-names.css`, in the same look: `stops` blend across the text
+ * and the shadow is a hard offset copy of the text, not a blurred
  * glow. `fx` carries what a style does over time (a glint, a flicker, a wave, sparks); every effect
  * is a pure function of the clock, so everyone in the room sees the same frame, and it rests in its
  * clearest state under reduced motion.
@@ -36,9 +36,9 @@ export type NameFx =
 export type NameCanvasFill = {
   /** Solid text colour, used when there are no `stops`. */
   color: string;
-  /** Left-to-right bands of colour across the text, equal shares. */
+  /** Colours across the text from left to right, blended, at equal steps. */
   stops?: readonly string[];
-  /** Blend the stops instead of hard bands. */
+  /** One run of the stops over two text widths, instead of a run per width. */
   smooth?: true;
   /** A hard drop shadow behind the text, offset by `offset` px down and right (no blur). */
   shadow?: { color: string; offset: number };
@@ -263,6 +263,21 @@ function imageGradient(
   return gradient;
 }
 
+/**
+ * The colours blended along a gradient `span` text widths long (a hard band cut single letters in two). A
+ * scrolling run repeats and ends on its first colour, so it loops without a seam; a still one spends all its
+ * colours on the word itself.
+ */
+function blendStops(gradient: CanvasGradient, fill: NameCanvasFill, span: number) {
+  const stops = fill.stops!;
+  if (!fill.animated) {
+    stops.forEach((stop, index) => gradient.addColorStop(index / (stops.length - 1) / span, stop));
+    return;
+  }
+  const count = stops.length * span;
+  for (let index = 0; index <= count; index += 1) gradient.addColorStop(index / count, stops[index % stops.length]!);
+}
+
 const bandGradient = (ctx: CanvasRenderingContext2D, id: string, fill: NameCanvasFill, width: number) => {
   const stops = fill.stops!;
   const span = fill.smooth ? 2 : (fill.repeat ?? 2);
@@ -271,13 +286,7 @@ const bandGradient = (ctx: CanvasRenderingContext2D, id: string, fill: NameCanva
       stops.forEach((stop, index) => gradient.addColorStop(index / (stops.length - 1), stop));
       return;
     }
-    // Hard bands: each colour starts where the last one stops (two stops at one offset). The run
-    // covers `span` text widths, so it can scroll: the colours repeat.
-    const run = Array.from({ length: span }, () => stops).flat();
-    run.forEach((stop, index) => {
-      gradient.addColorStop(index / run.length, stop);
-      gradient.addColorStop((index + 1) / run.length, stop);
-    });
+    blendStops(gradient, fill, span);
   });
 };
 
@@ -346,11 +355,7 @@ export function applyNameFill(
     if (fill.smooth) {
       fill.stops.forEach((stop, index) => gradient.addColorStop(index / (fill.stops!.length - 1), stop));
     } else {
-      const run = Array.from({ length: span }, () => fill.stops!).flat();
-      run.forEach((stop, index) => {
-        gradient.addColorStop(index / run.length, stop);
-        gradient.addColorStop((index + 1) / run.length, stop);
-      });
+      blendStops(gradient, fill, span);
     }
     ctx.fillStyle = gradient;
   } else {

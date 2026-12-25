@@ -149,7 +149,8 @@ const WEAR: Record<Exclude<LobbyPetExtra, "none">, (c: Ctx, m: Mount, p: PetPose
     c.rotate(m.rot);
     c.strokeStyle = "#2b2932";
     c.lineWidth = 0.75;
-    const s = Math.max(1.2, m.eg * 0.92);
+    // Lenses the size of its eyes; one only where the other eye is out of sight.
+    const s = m.er ? Math.max(1.1, Math.min(m.er, m.side ? 99 : m.eg * 0.96)) : Math.max(1.2, m.eg * 0.92);
     if (m.side) {
       // From the side: one lens, the bridge over the snout and the arm back to the ear.
       c.fillStyle = "rgba(210,238,255,0.4)";
@@ -157,7 +158,7 @@ const WEAR: Record<Exclude<LobbyPetExtra, "none">, (c: Ctx, m: Mount, p: PetPose
       c.arc(0, 0, s, 0, TAU);
       c.fill();
       c.stroke();
-      stroke(c, "#2b2932", 0.75, s, -0.2, s + m.hr * 0.24, -m.hr * 0.4);
+      stroke(c, "#2b2932", 0.75, s, -0.2, s + m.hr * 0.24, m.er ? -0.3 : -m.hr * 0.4);
       stroke(c, "#2b2932", 0.75, -s, -0.1, -m.hr * 0.86, -m.hr * 0.12);
       c.restore();
       return;

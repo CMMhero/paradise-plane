@@ -11,7 +11,7 @@ import type {
 } from "@plaza/contracts";
 import { NOTICE_SHOW_MS } from "@plaza/contracts";
 import { ApiError } from "../common/http";
-import type { PlayerError } from "./radio-player";
+import type { PlayerError, PlayerNote } from "./radio-player";
 
 /** `3:05`, or `1:02:03` past an hour. Whole seconds, never negative. */
 export function clock(totalSeconds: number): string {
@@ -159,9 +159,10 @@ export const OFF_COPY: Record<RadioOffReason, string> = {
 export function playerStatusCopy(
   status: "idle" | "connecting" | "playing" | "paused" | "error",
   error: PlayerError | null,
-  note: "back_to_live" | null = null,
+  note: PlayerNote | null = null,
 ) {
-  if (status === "paused") return "Paused";
+  if (status === "paused")
+    return note === "other_tab" ? "Playing in another tab. Press play to hear it here." : "Paused";
   if (status === "playing" && note === "back_to_live") return "Back to live";
   if (status === "connecting") return "Connecting…";
   if (error === "radio_off") return "Radio is off";

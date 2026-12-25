@@ -1,19 +1,28 @@
 import type { LobbyExtra } from "@plaza/contracts";
 import { ball, capsule, celShade, lighten, shade, type Box } from "./figure-kit";
+import { LIVEWEAR } from "./figure-livewear";
+import { OFFICE_WORN } from "./figure-office-wear";
+import { BADGE, GUARD_NAVY, badgeShield, type StaffExtra } from "./figure-staff";
 import {
   BEHIND,
   CHEST,
-  flapOf,
+  cueOf,
+  leapOf,
   OVER,
   TOP,
+  placeWing,
   UNDER,
   type Layers,
   type LivePiece,
   type Motion,
   type Piece,
   type View,
+  type WingBeat,
   type Worn,
 } from "./figure-worn";
+import { hitOf } from "./live-cues";
+import { notes } from "./live-bits";
+import { clamp01 } from "./procedural";
 
 /**
  * Every carried and worn extra, as pieces on the body's anchors (`figure-worn.ts`). What sits on the
@@ -213,13 +222,20 @@ const capeCloth: LivePiece = {
   live(c, v, m) {
     const red = "#c22636";
     const fold = "#8f1a33";
+    const cue = cueOf(m);
+    // A sharp turn swings it round: out one way, back the other, and still.
+    const swirl = cue.hit === "turn" ? Math.sin(cue.k * TAU * 1.25) * (1 - cue.k) : 0;
     const s = Math.min(1, m.stride);
     const w = m.t / (430 - s * 190) + m.seed;
-    const lift = s * 2.4;
+    // A jump pulls it long and thin going up; coming down it fills with air, and settles after.
+    const j = leapOf(m);
+    const full = Math.max(0, -j.rise, j.land * j.land);
+    const thin = Math.max(0, j.rise) * j.fly;
+    const lift = s * 2.4 + full * 9 - thin * 5;
     const bottom = m.h + (m.seated ? 5.5 : 6.4) - lift * 0.5;
     if (v === "front" || v === "back") {
-      const sway = Math.sin(m.phase - 0.9) * s * 1.6 + (m.t ? Math.sin(m.t / 1300 + m.seed) * 0.4 : 0);
-      const half = v === "back" ? 11.6 : 13.4;
+      const sway = swirl * 9 + Math.sin(m.phase - 0.9) * s * 1.6 + (m.t ? Math.sin(m.t / 1300 + m.seed) * 0.4 : 0);
+      const half = (v === "back" ? 11.6 : 13.4) + full * 6.4 - thin * 3;
       const hem = (k: number) => bottom + Math.sin(w + k * 3.2) * (0.5 + s * 1);
       c.fillStyle = red;
       c.beginPath();
@@ -250,8 +266,8 @@ const capeCloth: LivePiece = {
       return;
     }
     // Side on it hangs off the back and streams out while walking.
-    const out = 3.4 + s * 6.4 + Math.sin(w) * (0.5 + s * 1.5);
-    const y = bottom - s * 2.6 + Math.sin(w + 1) * (0.2 + s * 1.2);
+    const out = 3.4 + s * 6.4 + full * 7 + swirl * 8 + Math.sin(w) * (0.5 + s * 1.5);
+    const y = bottom - s * 2.6 - full * 5 + Math.sin(w + 1) * (0.2 + s * 1.2);
     c.fillStyle = red;
     c.beginPath();
     c.moveTo(3.4, -1);
@@ -353,6 +369,7 @@ const skateboard: Worn = {
     {
       at: "torso",
       layer: ON_BACK,
+      when: (m) => leapOf(m).fly <= 0,
       bounce: 1,
       box: box(-22, -12, 44, 36),
       paint(c, v) {
@@ -391,6 +408,31 @@ const skateboard: Worn = {
           wheel(-4.8, y);
           wheel(4.8, y);
         }
+        c.restore();
+      },
+    },
+    {
+      // In a jump it is off the back and under the feet: one flip, then down on it.
+      at: "torso",
+      layer: [UNDER, UNDER, UNDER, UNDER],
+      when: (m) => leapOf(m).fly > 0,
+      live(c, v, m) {
+        const { fly, rise, ms } = leapOf(m);
+        const turn = clamp01((ms - 70) / 330) * TAU;
+        const deck = Math.cos(turn);
+        const side = v === "near" || v === "far";
+        const w = 15.5;
+        const y = 23.6 + Math.sin(turn / 2) * 4.6;
+        c.save();
+        c.translate(0, y);
+        c.rotate(-0.24 * Math.max(0, rise) * (side ? 1 : 0.6));
+        c.scale(fly, fly);
+        // The deck's face shows while it is over: orange under, dark grip on top.
+        const h = Math.abs(Math.sin(turn)) * 4.4 + 1;
+        if (deck > 0) for (const x of SIDES) dot(c, x * 9.2, h + 1, 1.9, "#e8ebf0");
+        else for (const x of SIDES) dot(c, x * 9.2, -h - 1, 1.9, "#e8ebf0");
+        slab(c, -w, -h, w * 2, h * 2, Math.min(h, 4), Math.sin(turn) > 0 ? DECK : INK);
+        if (Math.sin(turn) > 0.3) slab(c, -1.4, -h, 2.4, h * 2, 0, "#fde047");
         c.restore();
       },
     },
@@ -504,6 +546,19 @@ const blueprintTube: Worn = {
   ],
 };
 
+const FLAME = [
+  [2.8, 1, "#f4622a"],
+  [1.9, 0.72, "#fb9d35"],
+  [1, 0.42, "#fff0a8"],
+] as const;
+/** A cough of smoke, drifting back and up. */
+function smokeRing(c: Ctx, x: number, y: number, k: number) {
+  const base = c.globalAlpha;
+  c.globalAlpha = base * (1 - k) * 0.9;
+  for (let i = 0; i < 3; i++)
+    dot(c, x - 4 - k * (6 + i * 4), y - k * i * 4 - i, 1.6 + k * (3.4 - i * 0.5), i ? "#e6e9ee" : "#c3c9d2");
+  c.globalAlpha = base;
+}
 const jetpack: Worn = {
   pieces: [
     {
@@ -513,16 +568,20 @@ const jetpack: Worn = {
         // The flames: short and lazy standing, long and shaking on the move.
         const s = Math.min(1, m.stride);
         const f = m.t ? Math.sin(m.t / 47) * 0.6 + Math.sin(m.t / 29 + 1) * 0.4 : 0;
-        const long = 4.4 + s * 4.6 + f * (0.8 + s * 1.2);
+        // A jump: a cough while it lights, a long roar, a low hum to hover on, a push before the floor.
+        const j = leapOf(m);
+        const cough = j.wind > 0 && j.ms < 0 ? (Math.sin(m.t / 21) > 0.2 ? 5 : -2) * j.wind : 0;
+        const puff = hitOf(cueOf(m), "stop");
+        const roar = j.burst * 15 + j.fly * (6 + j.rise * 2) + cough;
+        const long = 4.4 + s * 4.6 + roar + f * (0.8 + s * 1.2 + roar * 0.12);
+        const fat = 1 + Math.min(0.5, Math.max(0, roar) * 0.035);
         const xs = v === "front" || v === "back" ? [-5.2, 5.2] : [-13.6];
+        if (puff > 0) smokeRing(c, xs[0]!, 17, puff);
         for (const x of xs) {
           const y = 13;
           const lean = (v === "near" || v === "far" ? -s * 2.6 : 0) + f * 0.5;
-          for (const [w, k, fill] of [
-            [2.8, 1, "#f4622a"],
-            [1.9, 0.72, "#fb9d35"],
-            [1, 0.42, "#fff0a8"],
-          ] as const) {
+          for (const [w0, k, fill] of FLAME) {
+            const w = w0 * fat;
             c.fillStyle = fill;
             c.beginPath();
             c.moveTo(x - w, y);
@@ -567,11 +626,7 @@ const jetpack: Worn = {
 // Wings
 
 /** A pair of wings, live flap over still sprites: `paint` is the wing on +x, its root at the origin. */
-function wings(
-  reach: Box,
-  paint: (c: Ctx) => void,
-  o: { y: number; rest: number; amp: number; back?: (c: Ctx) => void } = { y: 3, rest: 1500, amp: 0.13 },
-): Worn {
+function wings(reach: Box, paint: (c: Ctx) => void, o: WingBeat & { back?: (c: Ctx) => void }): Worn {
   const wing = (dir: -1 | 1): Piece => {
     const still: Piece = {
       at: "torso",
@@ -582,19 +637,8 @@ function wings(
       at: "torso",
       layer: ON_BACK,
       live(c, v, m) {
-        const flap = flapOf(m, o.rest, 2);
-        const side = v === "near" || v === "far";
         c.save();
-        if (side) {
-          // Both wings swept back off the shoulder blades, the far one ahead of the near one and smaller.
-          c.translate(-7.6 + (dir < 0 ? 2.4 : 0), o.y - (dir < 0 ? 1.6 : 0));
-          c.scale(-(dir < 0 ? 0.72 : 0.9) * (0.94 + flap * o.amp * 0.5), dir < 0 ? 0.86 : 1);
-          c.rotate(flap * o.amp);
-        } else {
-          c.translate(dir * 3.4, o.y);
-          c.scale(dir * (0.96 + flap * o.amp * 0.7), 1);
-          c.rotate(-flap * o.amp);
-        }
+        placeWing(c, v, m, dir, o);
         drawStill(c, still, dir < 0);
         c.restore();
       },
@@ -634,7 +678,7 @@ const angel = wings(
     c.quadraticCurveTo(4, 4.4, 0, 3.8);
     c.fill();
   },
-  { y: 1.6, rest: 1700, amp: 0.13 },
+  { y: 1.6, rest: 1700, amp: 0.13, beats: 3, power: 0.62 },
 );
 
 const butterfly = wings(
@@ -649,7 +693,7 @@ const butterfly = wings(
     oval(c, 8, 5.2, 4.6, 3, "#3ac9e6", 0.6);
     dot(c, 10.6, 7.2, 1.2, "#fde047");
   },
-  { y: 3.6, rest: 1300, amp: 0.2 },
+  { y: 3.6, rest: 1300, amp: 0.2, beats: 5, power: 0.5 },
 );
 
 const dragonWings = wings(
@@ -681,7 +725,7 @@ const dragonWings = wings(
     curve(c, bone, 1, 8.6, -13, 10, -4.6, 11.2, 3.8);
     poly(c, CREAM, 7.2, -13.4, 8.2, -17.6, 10, -13);
   },
-  { y: 3.4, rest: 1500, amp: 0.17 },
+  { y: 3.4, rest: 1500, amp: 0.17, beats: 2, power: 0.72 },
 );
 
 const mechWings = wings(
@@ -705,6 +749,8 @@ const mechWings = wings(
     y: 4,
     rest: 2400,
     amp: 0.09,
+    beats: 2,
+    power: 0.46,
     back(c) {
       slab(c, -4.6, 0, 9.2, 11, 2.8, "#334155");
       slab(c, -2.8, 6.4, 5.6, 1.2, 0.6, "#64748b");
@@ -911,15 +957,61 @@ const toolbox: Worn = {
     },
   ],
 };
+const BLUE = "#2f6ce0";
+const BLUE_DARK = celShade(BLUE, 0.34);
+const CANOPY = [-1, -0.36, 0.36, 1] as const;
+const openness = (m: Motion) => Math.max(leapOf(m).fly, cueOf(m).rain);
 const umbrella: Worn = {
   grip: "hang",
   pieces: [
     {
+      // In a jump it springs open over them and lets them down; in the rain it is up all the while.
       at: "hand",
+      when: (m) => openness(m) > 0.3,
+      live(c, v, m) {
+        const j = leapOf(m);
+        const open = (openness(m) - 0.3) / 0.7;
+        const strain = Math.max(0, -j.rise);
+        const x = v === "front" ? 7 : v === "back" ? -7 : 0;
+        // The hand is by the hip but for a jump, so the stick is longer.
+        const top = -25 - strain * 1.4 - (1 - j.fly) * 21;
+        const w = 19 * open + strain * 1.2 + 2;
+        const h = 9.5 * open + strain * 1.8;
+        line(c, "#8a5426", 1.9, 0, 2.4, 0, -2);
+        line(c, "#6b7280", 1.3, 0, -2, x, top - h - 2);
+        c.save();
+        c.translate(x, top);
+        c.fillStyle = BLUE_DARK;
+        c.beginPath();
+        c.ellipse(0, 0, w, 2.6 * open, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = BLUE;
+        c.beginPath();
+        c.moveTo(-w, 0);
+        c.bezierCurveTo(-w * 0.9, -h * 1.3, w * 0.9, -h * 1.3, w, 0);
+        for (let i = 3; i > 0; i--) {
+          const a = CANOPY[i]! * w;
+          const b = CANOPY[i - 1]! * w;
+          c.quadraticCurveTo((a + b) / 2, -3 * open - strain, b, 0);
+        }
+        c.fill();
+        c.fillStyle = "#fbd23c";
+        c.beginPath();
+        c.moveTo(-0.36 * w, 0);
+        c.quadraticCurveTo(0, -3 * open - strain, 0.36 * w, 0);
+        c.quadraticCurveTo(0.3 * w, -h * 0.8, 0, -h * 0.98);
+        c.quadraticCurveTo(-0.3 * w, -h * 0.8, -0.36 * w, 0);
+        c.fill();
+        c.restore();
+      },
+    },
+    {
+      at: "hand",
+      when: (m) => openness(m) <= 0.3,
       swing: 0.45,
       box: box(-6, -7, 12, 19),
       paint(c) {
-        const blue = "#2f6ce0";
+        const blue = BLUE;
         // The crook over the hand, the furled canopy tapering to the ferrule.
         c.strokeStyle = "#8a5426";
         c.lineWidth = 1.9;
@@ -1110,9 +1202,26 @@ const lantern: Worn = {
         const a =
           (m.t ? Math.sin(m.t / 640 + m.seed) * 0.08 : 0) + Math.sin(m.phase - 1.2) * 0.26 * Math.min(1, m.stride);
         const glow = m.t ? 0.5 + 0.5 * Math.sin(m.t / 410 + Math.sin(m.t / 170)) : 0.5;
+        const dark = cueOf(m).dark;
         c.save();
         c.translate(d * 6.2, -10.8);
         c.rotate(a);
+        if (dark > 0.02) {
+          const base = c.globalAlpha;
+          c.globalAlpha = base * dark;
+          dot(c, 0, 5.8, 21 + glow * 1.6, "rgba(255,196,110,0.16)");
+          dot(c, 0, 5.8, 13.5 + glow, "rgba(255,206,130,0.24)");
+          // Moths that cannot leave it alone.
+          for (let i = 0; i < 3; i++) {
+            const t = m.t / (610 + i * 130) + i * 2.1 + m.seed;
+            const mx = Math.cos(t) * (9 + i * 2.2) + Math.sin(t * 2.7) * 2;
+            const my = 5.8 + Math.sin(t * 1.3) * (6 + i);
+            const flap = m.t ? Math.abs(Math.sin(m.t / 34 + i)) : 0.6;
+            for (const s of SIDES) oval(c, mx + s * 1.3 * flap, my - 0.3, 1.5 * flap + 0.3, 1.1, "#fff3d6", s * 0.5);
+            dot(c, mx, my, 0.6, "#8a6a48");
+          }
+          c.globalAlpha = base;
+        }
         dot(c, 0, 5.8, 8.2 + glow * 0.8, "rgba(255,196,110,0.16)");
         dot(c, 0, 5.8, 6, "rgba(255,196,110,0.22)");
         line(c, "#374151", 0.7, 0, 0, 0, 1.4);
@@ -1160,6 +1269,7 @@ const plushie: Worn = {
     },
   ],
 };
+const NOTE_FILLS = ["#e2586a", "#2f8fe0", "#e8a21e"] as const;
 const angklung: Worn = {
   grip: "hold",
   pieces: [
@@ -1168,7 +1278,10 @@ const angklung: Worn = {
       live(c, v, m) {
         // A bamboo frame of two tubes; it gets a quick shake now and then, the tubes knocking late.
         const beat = m.t ? (m.t / 1000 + m.seed * 0.37) % 4.2 : 4;
-        const env = beat < 0.9 ? Math.sin((beat / 0.9) * Math.PI) : 0;
+        const cue = cueOf(m);
+        const play = Math.max(cue.wave, cue.music * 0.8);
+        const env = Math.max(play, beat < 0.9 ? Math.sin((beat / 0.9) * Math.PI) : 0);
+        notes(c, 2, -15, m.t, play, v === "front" ? -1 : 1, NOTE_FILLS);
         const shake = env * Math.sin(m.t / 26) * 0.09 + Math.sin(m.phase - 0.8) * 0.05 * m.stride;
         const knock = env * Math.sin(m.t / 26 - 1.4) * 0.9;
         const cane = "#d9ae5f";
@@ -1218,6 +1331,19 @@ const starWand: Worn = {
       at: "hand",
       live(c, v, m) {
         const d = v === "front" ? -1 : 1;
+        const { wave, dark } = cueOf(m);
+        if (dark > 0.02) {
+          const base = c.globalAlpha;
+          c.globalAlpha = base * dark * 0.3;
+          dot(c, d * 2.6, -12.4, 13, "#ffe48a");
+          c.globalAlpha = base;
+        }
+        // A wave draws a ring of stars that turns round the tip.
+        for (let i = 0; wave > 0.05 && i < 8; i++) {
+          const a = (i / 8) * TAU + m.t / 520;
+          const r = 13 * wave;
+          star5(c, d * 2.6 + Math.cos(a) * r, -12.4 + Math.sin(a) * r, 2.6 * wave, i % 2 ? "#ffd447" : "#ff8fc0");
+        }
         for (let i = 0; i < 4; i++) {
           const p = m.t ? (m.t / 1500 + i * 0.25 + m.seed * 0.1) % 1 : 0.3 + i * 0.1;
           const a = i * 2.4 + m.seed;
@@ -1247,11 +1373,20 @@ const balloon: Worn = {
         const s = Math.min(1, m.stride);
         const d = v === "front" ? -1 : 1;
         const side = v === "near" || v === "far";
+        // In a jump it dips, tugs, and holds them by a tight string.
+        const j = leapOf(m);
         const x =
-          (side ? 11.6 - s * 8 : d * (6.4 - s * 1.4)) +
+          (side ? 11.6 - s * 8 : d * (6.4 - s * 1.4)) * (1 - j.fly * 0.7) +
           (m.t ? Math.sin(m.t / 1500 + m.seed) * 1.1 : 0) +
           Math.sin(m.phase - 1.2) * s * 1.2;
-        const y = -27 + s * 3.4 + (m.t ? Math.sin(m.t / 1050 + m.seed) * 0.8 : 0) + Math.sin(m.phase * 2 - 1) * s * 0.6;
+        const y =
+          -27 +
+          s * 3.4 +
+          j.wind * 5 -
+          j.burst * 5 -
+          j.land * 3 +
+          (m.t ? Math.sin(m.t / 1050 + m.seed) * 0.8 : 0) +
+          Math.sin(m.phase * 2 - 1) * s * 0.6;
         curve(c, "#7b8494", 0.8, 0, 0, x * 0.1 + d * 1.2, y * 0.45, x, y + 8.6);
         c.save();
         c.translate(x, y);
@@ -1331,13 +1466,44 @@ const shield: Worn = {
 // Round the neck and over the chest
 
 const WOOL = "#e0503a";
+const WOOL_DARK = celShade(WOOL, 0.18);
 const scarf: Worn = {
   pieces: [
+    {
+      // Running, both ends fly out behind; a stop throws them forward and round.
+      at: "torso",
+      layer: [BEHIND, BEHIND, BEHIND, TOP],
+      when: (m) => cueOf(m).run > 0.12 || cueOf(m).hit === "stop",
+      live(c, v, m) {
+        const cue = cueOf(m);
+        const over = cue.hit === "stop" ? Math.cos(cue.k * Math.PI * 1.4) * (1 - cue.k * 0.4) : 1;
+        const run = Math.max(cue.run, cue.hit === "stop" ? 0.9 * (1 - cue.k) : 0);
+        const side = v === "near" || v === "far";
+        const way = side ? -1 : v === "front" ? 1 : -1;
+        for (let i = 0; i < 2; i++) {
+          const w = (k: number) => Math.sin(m.t / 90 - k * 2.4 + i * 1.3) * (0.6 + k * 1.5) * run;
+          const x0 = side ? -7 : way * 7 * Math.sign(over || 1);
+          const long = (side ? 17 : 12) * run * over;
+          const y0 = 1.4 + i * 1.8;
+          const x = x0 + way * long;
+          const y = y0 + (side ? 0.5 : 5) - run * 2 + i * 2.4;
+          c.strokeStyle = i ? WOOL : WOOL_DARK;
+          c.lineWidth = 4.4;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(x0, y0);
+          c.quadraticCurveTo(x0 + way * long * 0.5, y0 + w(1), x, y + w(2));
+          c.stroke();
+          line(c, CREAM, 3.6, x - way * 2.4, y + w(1.8), x - way * 1.4, y + w(1.9));
+        }
+      },
+    },
     {
       at: "torso",
       layer: [CHEST, CHEST, CHEST, TOP],
       swing: 0.9,
       pivot: [0, 2],
+      when: (m) => cueOf(m).run <= 0.12 && cueOf(m).hit !== "stop",
       box: box(-14, -1, 28, 14),
       paint(c, v) {
         // The hanging end: over the left chest from the front, down the back side on and behind.
@@ -1477,6 +1643,32 @@ const tie: Worn = {
       },
       { swing: 0.5 },
     ),
+  ],
+};
+/** The guard's: a dark tie, shoulder tabs, a badge on the chest, and the radio in his hand. */
+const guardKit: Worn = {
+  grip: "hold",
+  pieces: [
+    ...walkie.pieces,
+    chest(
+      (c) => {
+        poly(c, GUARD_NAVY, -1.1, 2, 1.1, 2, 2, 9.8, 0, 12, -2, 9.8);
+        poly(c, shade(GUARD_NAVY, 0.1), -1.8, 0.2, 1.8, 0.2, 1.1, 2.7, -1.1, 2.7);
+      },
+      { swing: 0.3 },
+    ),
+    chest((c, side) => {
+      for (const s of side ? [-1] : SIDES) {
+        c.save();
+        c.translate(s * 7.4, 0.7);
+        c.rotate(s * 0.26);
+        slab(c, -2.7, -1.1, 5.4, 2.4, 1, GUARD_NAVY);
+        line(c, BADGE, 0.6, s * 1.4, -0.7, s * 1.4, 0.8);
+        c.restore();
+      }
+      badgeShield(c, side ? 3.6 : 5, 5.2, 1.9, BADGE);
+      badgeShield(c, side ? 3.6 : 5, 5.2, 0.95, "#3c64b1");
+    }),
   ],
 };
 const necklace: Worn = {
@@ -1728,7 +1920,9 @@ const floatingBooks: Worn = { pieces: [booksPass(false), booksPass(true)] };
 // ---------------------------------------------------------------------------------------------
 
 /** Extras that are part of the head and stay in its sprite. */
-export type HeadExtra = "none" | "headphones" | "earrings" | "mask" | "headset";
+export type HeadExtra = "none" | "headphones" | "earrings" | "mask" | "headset" | "earbuds";
+
+const STAFF_WORN: Record<StaffExtra, Worn> = { "guard-kit": guardKit };
 
 export const WORN: Partial<Record<LobbyExtra, Worn>> & Record<Exclude<LobbyExtra, HeadExtra>, Worn> = {
   backpack,
@@ -1776,6 +1970,9 @@ export const WORN: Partial<Record<LobbyExtra, Worn>> & Record<Exclude<LobbyExtra
   parrot,
   "spirit-orb": spiritOrb,
   "floating-books": floatingBooks,
+  ...OFFICE_WORN,
+  ...LIVEWEAR,
+  ...STAFF_WORN,
 };
 
 /** The worn table's entry for an extra; null for none and for what is part of the head sprite. */

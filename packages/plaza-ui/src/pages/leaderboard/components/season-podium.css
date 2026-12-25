@@ -1,0 +1,23 @@
+/* The three steps come up out of the floor, third place first, and the people settle on them. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .lb-step {
+    animation: lb-step 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--lb-turn) * 110ms) backwards;
+  }
+  html:not([data-gerak="kurangi"]) .lb-spot > :first-child {
+    animation: lb-settle 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--lb-turn) * 110ms + 180ms) backwards;
+  }
+}
+@keyframes lb-step {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lb-settle {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

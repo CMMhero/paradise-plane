@@ -1,0 +1,75 @@
+/* The little pictures of a game's guide. They stand still under reduced motion, on their last frame. */
+.pz-how {
+  display: block;
+  width: 7.5rem;
+  height: 4.5rem;
+  flex: none;
+  border-radius: 0.625rem;
+  background: var(--bg-layer-2);
+  font-weight: 800;
+  user-select: none;
+}
+.pz-how text {
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .pz-how-tap {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pz-how-tap 1.6s ease-out infinite;
+  }
+  html:not([data-gerak="kurangi"]) .pz-how-move {
+    animation: pz-how-move 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  html:not([data-gerak="kurangi"]) .pz-how-turn {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pz-how-turn 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  html:not([data-gerak="kurangi"]) .pz-how-late {
+    animation: pz-how-late 2.6s ease-out infinite;
+  }
+}
+@keyframes pz-how-tap {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+/* From where it starts to where it goes, a rest there, then again. */
+@keyframes pz-how-move {
+  0%,
+  12% {
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+  55%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pz-how-turn {
+  0%,
+  20% {
+    transform: rotate(-90deg);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes pz-how-late {
+  0%,
+  52% {
+    opacity: 0;
+  }
+  64%,
+  100% {
+    opacity: 1;
+  }
+}

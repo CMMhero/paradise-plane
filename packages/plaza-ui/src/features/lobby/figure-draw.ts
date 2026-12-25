@@ -19,7 +19,7 @@ import {
   hairOf,
   humanEars,
   profileEar,
-  type Face,
+  type FigureMood,
 } from "./figure-head";
 import {
   crownDome,
@@ -38,6 +38,7 @@ import { LOOK_OUTFITS } from "./figure-outfits";
 import { MORE_COVERS, MORE_GLASSES, MORE_HATS, MORE_OUTFIT_BACKS, MORE_OUTFITS, MORE_SLEEVES } from "./figure-more";
 import {
   liveGlasses,
+  liveHair,
   liveHat,
   LOOK46_COVERS,
   LOOK46_GLASSES,
@@ -49,8 +50,11 @@ import {
   LOOK46_SLEEVES,
   TEMPLES,
 } from "./figure-more-looks";
+import { OFFICE_COVERS, OFFICE_GLASSES, OFFICE_HATS, OFFICE_HIJABS, wearing } from "./figure-office";
+import { GOWN_DROP, GOWNS, OFFICE_OUTFIT_BACKS, OFFICE_OUTFITS, OFFICE_SLEEVES } from "./figure-office-wear";
 import { OUTFIT_BACKS } from "./figure-outfits-back";
 import { PACK_OUTFIT_BACKS, PACK_OUTFITS, PACK_SLEEVES } from "./figure-outfits-packs";
+import { STAFF_HATS, staffHat } from "./figure-staff";
 import { PACK_GLASSES, PACK_HATS, PACK_HIDES_EARS, PACK_HIDES_HAIR } from "./figure-wear-packs";
 import {
   BEHIND,
@@ -86,10 +90,8 @@ import {
 } from "./figure-masks";
 import { damp } from "./interp";
 import { turnOf, turnScale } from "./figure-turn";
-import { drawAuraBack, drawAuraFront } from "./figure-companion";
-import { PACK_AURA_FRONT } from "./figure-companion-packs";
+import { drawAuraBack, drawAuraFront, type AuraActs } from "./figure-companion";
 import { drawCompanion } from "./figure-pets";
-import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
 
 import {
@@ -104,12 +106,26 @@ import {
   lum,
   paintSprite,
   pixelScale,
+  ROOM_SCALE,
   shade,
   spriteScale,
   type Box,
   type Look,
 } from "./figure-kit";
+import {
+  LIVE_GLASSES_STILL,
+  LIVE_HATS_STILL,
+  LIVE_OUTFIT_BACKS,
+  LIVE_OUTFITS,
+  LIVE_SLEEVES,
+  overlaysOf,
+  raincoatHood,
+} from "./figure-livelooks";
+import { LIVEWEAR_SHOES, type ShoeFrame } from "./figure-livewear";
 import { onCanvasReset } from "./canvas-reset";
+import { hitOf, NO_CUE, type Cue } from "./live-cues";
+import { sparks } from "./live-bits";
+import { REST, type Leap } from "./jump";
 import { limb, smoothstep, twoBoneIK } from "./procedural";
 
 export { shade } from "./figure-kit";
@@ -143,12 +159,11 @@ const TAU = Math.PI * 2;
 const SIDES = [-1, 1] as const;
 
 /** A passing expression from an emote (or sleep), shown on a drawn face. */
-export type FigureMood = "happy" | "laugh" | "surprised" | "sad" | "angry" | "sleep";
-const MOODS: readonly FigureMood[] = ["happy", "laugh", "surprised", "sad", "angry", "sleep"];
+export type { FigureMood };
+const MOODS: readonly FigureMood[] = ["happy", "laugh", "surprised", "sad", "angry", "sleep", "chew", "munch", "enjoy"];
 
 export type Figure = {
   avatar: LobbyAvatar;
-  initials: string;
   /** The checked profile photo, for the `photo` face. */
   photo: string | null;
   facing: LobbyFacing;
@@ -186,6 +201,10 @@ export type Figure = {
    * alone (`walking`, `seated`, `grip`), as the customiser and the receptionist's tests do.
    */
   pose?: FigurePose | null;
+  /** Where they are in a jump (jump.ts), for what they wear; left out on the floor. */
+  jump?: (Leap & { lift?: number }) | null;
+  /** What they are doing that worn things answer to (live-cues.ts); left out when nothing they wear does. */
+  cue?: Cue | null;
   /** Their companion has a place of its own in the room (companion-layer.ts): it is not drawn here. */
   petApart?: boolean;
 };
@@ -214,6 +233,9 @@ export type FigurePose = {
   ly: number;
   rx: number;
   ry: number;
+  /** Each hand's own share of `reach` (1 when left out): an act moves one arm and the other goes on as it was. */
+  lk?: number;
+  rk?: number;
   /** Hips lowered this far with the feet planted (a squat): the knees bend. */
   crouch: number;
   /** Playing with an item (item-rig.ts): hands reaching past the shoulders go over the head... */
@@ -226,14 +248,19 @@ export type FigurePose = {
   kick?: number;
   /** ...and a face mask comes down when the toy goes to the mouth, 0..1. */
   maskDown?: number;
+  /** The walk (act-move.ts): how long the steps are, how high the feet come (1 when left out), and what lags behind, radians. */
+  reach2?: number;
+  high?: number;
+  trail?: number;
+  /** Eyes shut, whatever the blink says. */
+  shut?: boolean;
   /** How far the soles have moved to `lfx, lfy` (screen left, the far foot side on) and `rfx, rfy`, 0..1. */
   feet: number;
   lfx: number;
   lfy: number;
   rfx: number;
   rfy: number;
-  /** How far the limbs may stretch past their length to get there. */
-  armStretch: number;
+  /** How far the legs may stretch past their length to get there. Arms never do (`ARM_REACH`). */
   legStretch: number;
   /** Painted between the far and the near leg side on (a bike's frame), or null. */
   between: ((ctx: CanvasRenderingContext2D) => void) | null;
@@ -244,6 +271,9 @@ export type FigurePose = {
   lookK: number;
   /** Seen from behind: the arms are on the far side of the body. */
   armsFar: boolean;
+  /** At a desk that is nearer to us: its far edge hides the body (not the arms) below this y, sloping by `cutSlope`. */
+  cut?: number;
+  cutSlope?: number;
 };
 
 export const restPose = (): FigurePose => ({
@@ -264,7 +294,6 @@ export const restPose = (): FigurePose => ({
   lfy: 0,
   rfx: 0,
   rfy: 0,
-  armStretch: 1.5,
   legStretch: 1.15,
   between: null,
   bow: 0,
@@ -444,6 +473,8 @@ export type Torso = {
   bare: string;
   /** Seen from behind: outfits draw their back (no ties, buttons, plackets or zips). */
   back: boolean;
+  /** A tie or bow tie is worn over the outfit: a suit leaves out its own. */
+  tied?: boolean;
 };
 
 const CREAM = "#f4f1ea";
@@ -533,6 +564,8 @@ const SLEEVES: Record<LobbyOutfit, Sleeve> = {
   ...PACK_SLEEVES,
   ...MORE_SLEEVES,
   ...LOOK46_SLEEVES,
+  ...OFFICE_SLEEVES,
+  ...LIVE_SLEEVES,
   tee: { cover: SHORT, fill: "cloth", cuff: null },
   hoodie: { cover: LONG, fill: "cloth", cuff: "dark" },
   shirt: { cover: SHORT, fill: "cloth", cuff: null },
@@ -575,6 +608,8 @@ const EXTRA_BACKS: Partial<Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void>> = 
   ...PACK_OUTFIT_BACKS,
   ...MORE_OUTFIT_BACKS,
   ...LOOK46_OUTFIT_BACKS,
+  ...OFFICE_OUTFIT_BACKS,
+  ...LIVE_OUTFIT_BACKS,
 };
 
 const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
@@ -582,6 +617,8 @@ const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
   ...PACK_OUTFITS,
   ...MORE_OUTFITS,
   ...LOOK46_OUTFITS,
+  ...OFFICE_OUTFITS,
+  ...LIVE_OUTFITS,
   tee(ctx, t) {
     torso(ctx, t, t.colour);
     neckline(ctx, t, t.dark);
@@ -621,7 +658,7 @@ const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
     poly(ctx, CREAM, -4.6, t.y, 0, v, 4.6, t.y);
     for (const side of SIDES)
       poly(ctx, t.dark, side * 4.6, t.y, side * 0.4, v, side * 2.4, v, side * 7.4, t.y + 4.4, side * 6.6, t.y);
-    tie(ctx, t.y + 1.4, v - 0.6, "#c0262f");
+    if (!t.tied) tie(ctx, t.y + 1.4, v - 0.6, "#c0262f");
     for (let i = 0; i < 2; i++) dot(ctx, 0, v + 1.6 + i * 2.6, 1, t.dark);
   },
   dress(ctx, t) {
@@ -1070,6 +1107,9 @@ export const TORSO_W = R * 1.16;
 /** Seated torso: lower and a little longer, the hem resting on the seat. */
 const SEATED_Y = -R * 0.22;
 const SEATED_H = R * 0.68;
+/** How much lower the head of someone seated is, and how far down the seated body takes over. */
+const SIT_DROP = HEAD_SEATED_Y - HEAD_STANDING_Y;
+const SIT_SWAP = 0.8;
 /** Where a seated person's shoes rest. */
 const SEATED_GROUND = R;
 /** Where standing shoes meet the floor: squash and lean pivot here so the feet stay planted. */
@@ -1122,7 +1162,16 @@ const PANTS_COLOURS: Record<Exclude<LobbyPants, "none">, string> = {
   "batik-parang": "#6b3a24",
   "plaid-sarung": "#2c5a4a",
   "galaxy-leggings": "#2a1f5c",
+  "twirl-skirt": "#d6457f",
+  "light-line": "#232a3d",
+  tailored: "#33394a",
+  linen: "#d8ccb4",
+  sirwal: "#5a5f55",
+  "pencil-skirt": "#2f3444",
+  "maxi-pleat": "#8c6f86",
+  "kain-batik": "#6b4126",
 };
+const LINES = ["#35e6ff", "#ff4fb0", "#ffe04a", "#6dff9c"] as const;
 /** Pants that are really a skirt over the hips (drawn with the torso), and how far down it falls. */
 const SKIRT_DROP: Partial<Record<LobbyPants, number>> = {
   skirt: 4.8,
@@ -1132,9 +1181,25 @@ const SKIRT_DROP: Partial<Record<LobbyPants, number>> = {
   "midi-skirt": 8.6,
   tutu: 4.4,
   "plaid-sarung": 12.5,
+  "pencil-skirt": 6.2,
+  "maxi-pleat": 8.6,
+  "kain-batik": 8.4,
+  "twirl-skirt": 6.4,
+};
+/** How far a skirt falls below the hips sitting down: the long ones to the shoes. */
+const skirtFall = (pants: LobbyPants): number => {
+  const drop = SKIRT_DROP[pants] ?? 0;
+  return drop > 8 ? 20 : drop * 0.85;
 };
 /** Skirts with the legs bare under them. */
-const BARE_LEG: ReadonlySet<LobbyPants> = new Set(["skirt", "pleated", "midi-skirt", "tutu"]);
+const BARE_LEG: ReadonlySet<LobbyPants> = new Set([
+  "skirt",
+  "pleated",
+  "midi-skirt",
+  "tutu",
+  "pencil-skirt",
+  "twirl-skirt",
+]);
 /** Pants that stop short: where on the leg (0 hip, 1 ankle) the hem is, and how much it stands off. */
 const SHORT_HEM: Partial<Record<LobbyPants, readonly [at: number, flare: number]>> = {
   shorts: [0.56, 0.8],
@@ -1142,6 +1207,7 @@ const SHORT_HEM: Partial<Record<LobbyPants, readonly [at: number, flare: number]
   "bike-shorts": [0.62, -0.4],
   culottes: [0.78, 1.6],
   cropped: [0.84, 0],
+  sirwal: [0.82, 1.5],
 };
 const SHOE_COLOURS: Record<Exclude<LobbyShoes, "none">, string> = {
   sneakers: "#e5533d",
@@ -1176,6 +1242,16 @@ const SHOE_COLOURS: Record<Exclude<LobbyShoes, "none">, string> = {
   "trail-boots": "#c47a35",
   "glow-runners": "#20283a",
   "hover-shoes": "#e8edf5",
+  derby: "#1f1d24",
+  canvas: "#f1eee6",
+  "trail-sandals": "#3a4152",
+  wedges: "#b5835a",
+  "steel-shoes": "#4a4f5c",
+  chunky: "#e9e4f2",
+  "rocket-boots": "#d8343f",
+  "spring-shoes": "#17a398",
+  "cloud-steps": "#8fb6ec",
+  "thunder-boots": "#2c3a66",
 };
 
 /** Everything the live limbs need, worked out once per look (kept on its cache entry). */
@@ -1198,17 +1274,25 @@ export type FigureModel = {
 };
 
 function swatch(s: Swatch, cloth: string): string {
-  return s === "cloth" ? cloth : s === "dark" ? shade(cloth, -0.3) : s === "lace" ? lighten(cloth, 0.7) : s;
+  return s === "cloth"
+    ? cloth
+    : s === "dark"
+      ? shade(cloth, lum(cloth) > 0.75 ? -0.13 : -0.3)
+      : s === "lace"
+        ? lighten(cloth, 0.7)
+        : s;
 }
 
 export function modelOf(a: LobbyAvatar): FigureModel {
   const cloth = a.outfit_color ?? a.color;
   const sleeve = SLEEVES[a.outfit];
-  const dress = a.outfit === "dress";
+  const dress = a.outfit === "dress" || GOWNS.has(a.outfit);
   const pants = dress ? "none" : a.pants;
   const bare = a.skin ?? a.color;
   // No pants: the original legs, in a deep shade of the outfit (or skin under a dress).
-  const legacy = dress && a.skin ? a.skin : shade(dress ? a.color : cloth, -0.35);
+  // (A gamis covers them: they take its own cloth.)
+  const legacy =
+    a.outfit === "gamis" ? shade(cloth, -0.1) : dress && a.skin ? a.skin : shade(dress ? a.color : cloth, -0.35);
   const leg = pants === "none" ? legacy : (a.pants_color ?? PANTS_COLOURS[pants]);
   const shoe = a.shoes === "none" ? shade(leg, -0.3) : (a.shoes_color ?? SHOE_COLOURS[a.shoes]);
   return {
@@ -1367,6 +1451,26 @@ function drawLeg(
       );
       cuff(ctx, hx, hy, fx, fy, 0.9, 1.1, LEG_W - 0.4, leg.dark);
       break;
+    case "light-line": {
+      // A line of light down the outside of each leg.
+      const { run, music, dark } = shoeClock.cue;
+      const { t } = shoeClock;
+      const x0 = hx + (hx < 0 ? -1.7 : 1.7);
+      const x1 = fx + (fx < 0 ? -1.7 : 1.7);
+      const fill = LINES[music > 0.3 && t ? Math.floor(t / 370) % 4 : 0]!;
+      const base = ctx.globalAlpha;
+      ctx.globalAlpha = base * (0.2 + dark * 0.34 + music * 0.12);
+      capsule(ctx, x0, hy + 0.6, x1, fy - 0.8, 3 + dark * 2, fill);
+      ctx.globalAlpha = base;
+      capsule(ctx, x0, hy + 0.6, x1, fy - 0.8, 1.1, fill);
+      // Running, a bright bead goes down it.
+      if (run > 0.1 || music > 0.3) {
+        const p = (t / 300 + (hx < 0 ? 0.5 : 0)) % 1;
+        const from = Math.max(0, p - 0.28);
+        capsule(ctx, lerp(x0, x1, from), lerp(hy, fy, from), lerp(x0, x1, p), lerp(hy, fy, p), 1.7, "#ffffff");
+      }
+      break;
+    }
     case "track-pants":
       // Two stripes down the outside and a zip cuff.
       for (const at of [1.1, 2.3])
@@ -1436,6 +1540,24 @@ function drawLeg(
       cuff(ctx, hx, hy, fx, fy, 0.88, 1.1, LEG_W + 0.4, leg.dark);
       capsule(ctx, hx + (hx < 0 ? -1.6 : 1.6), hy + 2.2, hx + (hx < 0 ? -0.7 : 0.7), hy + 1.2, 0.6, leg.dark);
       break;
+    case "tailored":
+      // Pressed: one sharp crease, a flat hem on the shoe.
+      capsule(ctx, lerp(hx, fx, 0.12), lerp(hy, fy, 0.12), fx, fy - 0.4, 0.5, lighten(leg.base, 0.22));
+      cuff(ctx, hx, hy, fx, fy, 0.96, 1.12, LEG_W + 0.2, leg.dark);
+      break;
+    case "linen":
+      flare(ctx, hx, hy, fx, fy, 0.08, LEG_W + 0.6, LEG_W + 1.3, leg);
+      for (const at of [0.42, 0.66])
+        capsule(
+          ctx,
+          lerp(hx, fx, at) - 1.4,
+          lerp(hy, fy, at),
+          lerp(hx, fx, at) + 0.4,
+          lerp(hy, fy, at) + 0.7,
+          0.4,
+          leg.cel,
+        );
+      break;
     case "trousers":
       capsule(ctx, lerp(hx, fx, 0.2), lerp(hy, fy, 0.2), lerp(hx, fx, 0.85), lerp(hy, fy, 0.85), 0.55, leg.cel);
       break;
@@ -1457,7 +1579,7 @@ function drawLeg(
 }
 
 /** The clock lit shoes run on (0 under reduced motion), set once per figure. */
-const shoeClock = { t: 0, seed: 0, stride: 0 };
+const shoeClock = { t: 0, seed: 0, stride: 0, jump: REST, cue: NO_CUE };
 
 /** A shoe's sole: a flat slab on the ground line, turned up a little at the toe side on. */
 function sole(ctx: Ctx, x: number, ground: number, rx: number, thick: number, toe: number, colour: string) {
@@ -1518,19 +1640,29 @@ function upper(ctx: Ctx, x: number, base: number, rx: number, h: number, toe: nu
   ctx.restore();
 }
 
-/** A boot's shaft from `top` down to the foot at `base`, `w` wide, with its collar. */
+/** A boot's shaft from `top` down to the foot at `base`, `w` wide: drawn in at the ankle, a rolled collar round its mouth. */
 function shaft(ctx: Ctx, x: number, top: number, base: number, w: number, s: Tone, collar: string) {
+  const half = w / 2;
+  const ankle = lerp(top, base, 0.62);
+  const leather = (left: number, right: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x - left, top + 0.2);
+    ctx.quadraticCurveTo(x - left * 1.02, lerp(top, ankle, 0.6), x - left * 0.86, ankle);
+    ctx.quadraticCurveTo(x - left * 0.86, lerp(ankle, base, 0.6), x - left * 1.12, base);
+    ctx.lineTo(x + right * 1.12, base);
+    ctx.quadraticCurveTo(x + right * 0.86, lerp(ankle, base, 0.6), x + right * 0.86, ankle);
+    ctx.quadraticCurveTo(x + right * 1.02, lerp(top, ankle, 0.6), x + right, top + 0.2);
+    ctx.fill();
+  };
   ctx.fillStyle = s.cel;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, top, w, base - top, [1, 1, 0.4, 0.4]);
-  ctx.fill();
+  leather(half, half);
   ctx.fillStyle = s.base;
+  leather(half, half * 0.42);
+  // The mouth: an oval, its far lip in shade.
+  ball(ctx, x, top + 0.1, half + 0.5, 0.95, collar, null);
+  ctx.fillStyle = celShade(collar, 0.3);
   ctx.beginPath();
-  ctx.roundRect(x - w / 2, top, w * 0.7, base - top, [1, 0, 0, 0.4]);
-  ctx.fill();
-  ctx.fillStyle = collar;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2 - 0.35, top - 0.5, w + 0.7, 1.3, 0.6);
+  ctx.ellipse(x, top - 0.2, half - 0.1, 0.42, 0, 0, TAU);
   ctx.fill();
 }
 
@@ -1549,6 +1681,29 @@ function openFoot(ctx: Ctx, m: FigureModel, far: boolean, x: number, base: numbe
   const skin = m.bare[far ? 1 : 0]!;
   upper(ctx, x, base, rx - 0.45, SHOE_RY * 1.15, toe, skin.base, skin.cel);
 }
+
+/** What a live shoe (figure-livewear.ts) reads; one shared object, filled just before it is drawn. */
+const shoeFrame: ShoeFrame = {
+  c: null as never,
+  x: 0,
+  sx: 0,
+  rx: 0,
+  ground: 0,
+  h: 0,
+  toe: 0,
+  back: false,
+  far: false,
+  tone: null as never,
+  t: 0,
+  seed: 0,
+  stride: 0,
+  jump: REST,
+  cue: NO_CUE,
+  up: 0,
+  sole,
+  upper,
+  shaft: (c, x, top, base, tone, collar) => shaft(c, x, top, base, LEG_W + 0.8, tone, collar),
+};
 
 /**
  * One shoe on the ground line `ground`, under a leg at `x`: a sole, an upper with a toe and a heel,
@@ -1576,6 +1731,28 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
   const heelTab = (base: number, colour: string) => {
     if (back) capsule(ctx, sx, base - h * 0.8, sx, base - h * 0.35, 1.2, colour);
   };
+  const live = (LIVEWEAR_SHOES as Partial<Record<LobbyAvatar["shoes"], (f: ShoeFrame) => void>>)[m.shoes];
+  if (live) {
+    const f = shoeFrame;
+    f.c = ctx;
+    f.x = x;
+    f.sx = sx;
+    f.rx = rx;
+    f.ground = ground;
+    f.h = h;
+    f.toe = toe;
+    f.back = back;
+    f.far = far;
+    f.tone = s;
+    f.t = shoeClock.t;
+    f.seed = shoeClock.seed;
+    f.stride = shoeClock.stride;
+    f.jump = shoeClock.jump;
+    f.cue = shoeClock.cue;
+    f.up = Math.max(0, FEET_Y - ground);
+    live(f);
+    return;
+  }
   switch (m.shoes) {
     case "none":
       build(0.9, s.dark);
@@ -1860,6 +2037,13 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
       for (const k of side ? [-0.62, 0.52] : [-0.5, 0.5]) {
         ball(ctx, sx + rx * k, ground - 1, side ? 1.35 : 1, 1.05, "#38d6c4", null);
         ball(ctx, sx + rx * k, ground - 1, 0.45, 0.4, CREAM, null);
+        // The spokes blur round as they roll.
+        if (shoeClock.cue.run > 0.05) {
+          const a = shoeClock.t / 45;
+          const w = Math.cos(a) * 1.1;
+          const h = Math.sin(a) * 0.85;
+          capsule(ctx, sx + rx * k - w, ground - 1 - h, sx + rx * k + w, ground - 1 + h, 0.5, "#eafffb");
+        }
       }
       if (!back) laces(ctx, x, base - 4, 0, 3, CREAM);
       return;
@@ -1868,7 +2052,15 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
       const base = build(1.9, "#eef1f7", h, 0.3);
       // Lamps along the sole, and a star on the side.
       const lamps = ["#ff4d8d", "#ffd166", "#38e0c8"];
-      lamps.forEach((lamp, i) => ball(ctx, sx + (i - 1) * rx * 0.62, ground - 0.95, 0.75, 0.6, lamp, null));
+      const { run } = shoeClock.cue;
+      const lead = Math.floor(shoeClock.t / 110) % 3;
+      for (let i = 0; i < 3; i++) {
+        // On the run they chase: one bright and big, the others down.
+        const on = run > 0.3 && i === lead ? 1.6 : 1;
+        ball(ctx, sx + (i - 1) * rx * 0.62, ground - 0.95, 0.75 * on, 0.6 * on, lamps[i]!, null);
+      }
+      const stop = hitOf(shoeClock.cue, "stop");
+      if (stop > 0) sparks(ctx, sx, ground - 0.6, stop, 11, 7, "#ffd166", "#ff4d8d");
       cap(base, "#eef1f7");
       if (back) return;
       if (side) ball(ctx, sx - toe * 1.6, base - 1.7, 0.95, 0.95, "#ffd166", null);
@@ -1907,7 +2099,18 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
     }
     case "glow-runners": {
       // Dark uppers on a lit sole that breathes, and brightens on the footfall.
-      const lit = shoeClock.t ? 0.5 + 0.5 * Math.sin(shoeClock.t / 420 + shoeClock.seed) : 0.6;
+      const { dark } = shoeClock.cue;
+      const lit = (shoeClock.t ? 0.5 + 0.5 * Math.sin(shoeClock.t / 420 + shoeClock.seed) : 0.6) + dark * 0.8;
+      const ring = hitOf(shoeClock.cue, "stop");
+      if (dark > 0.02 || ring > 0) {
+        const base = ctx.globalAlpha;
+        ctx.globalAlpha = base * Math.max(dark * 0.3, (1 - ring) * (ring > 0 ? 0.55 : 0));
+        ctx.fillStyle = "#45f0d6";
+        ctx.beginPath();
+        ctx.ellipse(sx, ground + 0.2, rx + 3 + ring * 11, 2.4 + ring * 4, 0, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = base;
+      }
       const planted = 1 - Math.min(1, Math.max(0, FEET_Y - ground) / 1.6);
       const glow = Math.min(1, lit * 0.6 + shoeClock.stride * planted * 0.7);
       ctx.fillStyle = `rgba(69,240,214,${0.16 + glow * 0.26})`;
@@ -1928,6 +2131,8 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
       // White shells riding a cushion of light: they float a little, the thrust longer in the air.
       const lift = 1.7 + (shoeClock.t ? Math.sin(shoeClock.t / 380 + (far ? 1.2 : 0)) * 0.35 : 0);
       const up = Math.max(0, FEET_Y - ground);
+      const { burst, fly } = shoeClock.jump;
+      const thrust = 1.7 + burst * 2.6 + fly * 1.3;
       const flick = shoeClock.t ? Math.sin(shoeClock.t / 41 + x) * 0.3 : 0;
       ctx.fillStyle = "rgba(90,190,255,0.3)";
       ctx.beginPath();
@@ -1942,7 +2147,7 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
           ctx.fillStyle = fill;
           ctx.beginPath();
           ctx.moveTo(sx + rx * dx - 1.4 * wide, base);
-          ctx.quadraticCurveTo(sx + rx * dx, base + (lift + 1 + flick) * k * 1.7, sx + rx * dx + 1.4 * wide, base);
+          ctx.quadraticCurveTo(sx + rx * dx, base + (lift + 1 + flick) * k * thrust, sx + rx * dx + 1.4 * wide, base);
           ctx.fill();
         }
       shaft(ctx, x, base - 4.8, base - 1, LEG_W + 0.7, s, "#59b8ff");
@@ -1957,6 +2162,94 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
         0.9,
         "#59b8ff",
       );
+      return;
+    }
+    case "derby": {
+      // Polished black: a welt, open lacing, the light on the toe.
+      const base = build(1.1, "#5a4636", h * 0.9);
+      if (side) capsule(ctx, sx - toe * 3.3, ground - 0.6, sx - toe * 2.6, ground - 0.6, 1.3, "#17151b");
+      if (back) return;
+      laces(ctx, sx, base - h * 0.78, toe, 2, lighten(s.base, 0.45));
+      ball(ctx, sx + (side ? toe * 2.4 : -1), base - (side ? 1.8 : 1.4), 0.95, 0.42, lighten(s.base, 0.5), null);
+      return;
+    }
+    case "canvas": {
+      // Plimsolls: a rubber foxing with its red line, a stitched toe.
+      const base = build(1.5, "#fbfaf6", h * 0.86);
+      capsule(ctx, sx - rx * 0.86, ground - 0.95, sx + rx * 0.8, ground - 0.95, 0.45, "#d8343f");
+      if (back) return;
+      cap(base, "#fbfaf6");
+      laces(ctx, sx, base - h * 0.76, toe, 2, "#8a94a3");
+      return;
+    }
+    case "trail-sandals": {
+      // Two webbing straps and a heel strap on a thick grippy sole.
+      openFoot(ctx, m, far, sx, ground - 1.3, rx, toe);
+      sole(ctx, sx, ground, rx + 0.35, 1.7, toe, "#23262f");
+      capsule(ctx, sx - rx * 0.8, ground - 1.4, sx + rx * 0.76, ground - 1.4, 0.55, "#e0a02e");
+      const y = ground - 2.5;
+      if (side) {
+        capsule(ctx, sx + toe * 1.4, y - 0.5, sx + toe * 2.4, y + 0.9, 1.2, s.base);
+        capsule(ctx, sx - toe * 0.8, y - 1.3, sx + toe * 0.4, y + 0.9, 1.2, s.base);
+        capsule(ctx, sx - toe * 3.4, y - 1, sx - toe * 0.8, y - 1.3, 0.9, s.base);
+      } else {
+        capsule(ctx, sx - 2.4, y + 0.5, sx + 2.4, y + 0.5, 1.1, s.base);
+        capsule(ctx, sx - 2, y - 1.4, sx + 2, y - 1.4, 1.1, s.base);
+        if (!back) ball(ctx, sx + 1.2, y - 1.4, 0.55, 0.55, "#e0a02e", null);
+      }
+      return;
+    }
+    case "wedges": {
+      // A cork wedge, higher at the heel, under a crossed strap.
+      const base = ground - 2.4;
+      openFoot(ctx, m, far, sx, base + 0.4, rx - 0.3, toe);
+      ctx.fillStyle = "#d8b07a";
+      ctx.beginPath();
+      if (side) {
+        ctx.moveTo(sx - toe * 4, base - 1);
+        ctx.quadraticCurveTo(sx, base + 0.4, sx + toe * 4.6, ground - 1.1);
+        ctx.lineTo(sx + toe * 4.6, ground);
+        ctx.lineTo(sx - toe * 4.1, ground);
+      } else ctx.roundRect(sx - rx, base, rx * 2, ground - base, 1);
+      ctx.fill();
+      capsule(
+        ctx,
+        sx - (side ? toe * 3.8 : rx * 0.8),
+        ground - 0.3,
+        sx + (side ? toe * 4.2 : rx * 0.8),
+        ground - 0.3,
+        0.6,
+        "#8a5f38",
+      );
+      if (side) capsule(ctx, sx + toe * 0.6, base - 2.2, sx + toe * 2.8, base - 0.2, 1.3, s.base);
+      else {
+        capsule(ctx, sx - 2.2, base - 0.4, sx + 1.8, base - 2, 1, s.base);
+        if (!back) capsule(ctx, sx + 2.2, base - 0.4, sx - 1.8, base - 2, 1, s.base);
+      }
+      return;
+    }
+    case "steel-shoes": {
+      // A low work shoe: lugged sole, steel toe, a yellow loop at the heel.
+      const base = build(1.6, "#1b1b20", h * 0.96, 0.3);
+      for (const lug of [-0.62, -0.1, 0.42])
+        capsule(ctx, sx + rx * lug, ground - 0.3, sx + rx * (lug + 0.16), ground - 0.3, 0.6, "#5a5c66");
+      cap(base, "#aeb6c0");
+      heelTab(base, "#e9b824");
+      if (side) capsule(ctx, sx - toe * 3.6, base - h * 0.95, sx - toe * 3.4, base - h * 0.5, 0.9, "#e9b824");
+      if (!back) laces(ctx, sx, base - h * (side ? 0.86 : 0.9), toe, 2, "#e9b824");
+      return;
+    }
+    case "chunky": {
+      // Dad shoes: a tall sculpted sole in two tones and layered panels.
+      const base = build(2.5, "#fbfaf6", h * 0.9, 0.55);
+      capsule(ctx, sx - rx * 0.86, ground - 0.5, sx + rx * 0.82, ground - 0.5, 0.9, "#8b7fe0");
+      for (const k of [-0.6, -0.1, 0.4]) ball(ctx, sx + rx * k, ground - 1.6, 0.7, 0.4, "#d9d3e6", null);
+      if (side) {
+        capsule(ctx, sx - toe * 2.8, base - 2.2, sx + toe * 0.2, base - 0.9, 1.1, "#ff8f6b");
+        capsule(ctx, sx + toe * 0.2, base - 0.9, sx + toe * 2.8, base - 1.2, 0.8, "#8b7fe0");
+      } else if (!back) ball(ctx, sx, base - 0.6, rx * 0.62, 0.7, "#ff8f6b", null);
+      heelTab(base, "#ff8f6b");
+      if (!back) laces(ctx, sx, base - h * 0.82, toe, 2, "#8b7fe0");
       return;
     }
     case "sandals":
@@ -1990,7 +2283,13 @@ function paintShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: nu
 }
 
 /** Shoes that light up or hover change by themselves; every other pair only moves with its foot. */
-const LIVE_SHOES: ReadonlySet<LobbyAvatar["shoes"]> = new Set(["glow-runners", "hover-shoes"]);
+const LIVE_SHOES: ReadonlySet<LobbyAvatar["shoes"]> = new Set([
+  "glow-runners",
+  "hover-shoes",
+  "light-ups",
+  "roller-skates",
+  ...(Object.keys(LIVEWEAR_SHOES) as LobbyAvatar["shoes"][]),
+]);
 /** Room round a shoe standing at the origin: long toes, tall shafts. */
 const SHOE_BOX: Box = { x: -11, y: -13, w: 22, h: 16 };
 /** Shoe sprites sit after every head and body slot of a look (`spriteSlot`). */
@@ -2035,18 +2334,19 @@ function drawLegs(
   facing: LobbyFacing,
   step: number,
   pose: FigurePose | null,
+  crouch: number,
 ) {
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   const back = facing === "up";
-  const crouch = pose ? pose.crouch : 0;
   const feet = pose ? pose.feet : 0;
   const hipY = HIP_Y + crouch;
+  const high = pose?.high ?? 1;
   for (const leg of SIDES) {
     const phase = leg * step;
     const far = toe !== 0 && leg < 0;
     const hx = toe === 0 ? leg * R * 0.21 : leg * 1.2;
-    let fx = toe === 0 ? hx : hx + toe * phase * 5.2;
-    const lift = toe === 0 ? Math.max(0, phase) * 2.6 : Math.max(0, toe * phase) * 2.2;
+    let fx = toe === 0 ? hx : hx + toe * phase * 5.2 * (pose?.reach2 ?? 1);
+    const lift = toe === 0 ? Math.max(0, phase) * 2.6 * high : Math.max(0, toe * phase) * 2.2 * high;
     let ankle = ANKLE_Y - lift;
     if (feet > 0) {
       // Soles on something: a pedal, a belt running back, a foot plate, the floor either side of a bench.
@@ -2082,6 +2382,7 @@ const BARE_SHIN: ReadonlySet<LobbyPants> = new Set([
   "bike-shorts",
   "culottes",
   "cropped",
+  "sirwal",
   ...BARE_LEG,
 ]);
 /** Thigh and shin: together a little longer than hip to ankle standing, so a straight leg is straight. */
@@ -2091,8 +2392,12 @@ const knee = limb();
 
 /** The skirt over the hips, drawn under the torso so its top hides beneath the hem. */
 function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
+  // This one is live (figure-livelooks.ts).
+  if (kind === "twirl-skirt") return;
   const bottom = t.y + t.h + (SKIRT_DROP[kind] ?? 4.8);
   const top = t.y + t.h - 3;
+  // A pencil skirt closes in at the knee; every other one opens.
+  const out = kind === "pencil-skirt" ? -1.4 : 2;
   if (kind === "tutu") {
     // Three layers of net standing out from the hips, the lowest the widest and palest.
     for (const [drop, out, light] of [
@@ -2122,12 +2427,35 @@ function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
   ctx.beginPath();
   ctx.moveTo(t.x + 1.5, top);
   ctx.lineTo(t.x + t.w - 1.5, top);
-  ctx.quadraticCurveTo(t.x + t.w + 1, bottom - 4, t.x + t.w + 2, bottom - 0.5);
-  ctx.quadraticCurveTo(0, bottom + 1.6, t.x - 2, bottom - 0.5);
-  ctx.quadraticCurveTo(t.x - 1, bottom - 4, t.x + 1.5, top);
+  ctx.quadraticCurveTo(t.x + t.w + out / 2, bottom - 4, t.x + t.w + out, bottom - 0.5);
+  ctx.quadraticCurveTo(0, bottom + 1.6, t.x - out, bottom - 0.5);
+  ctx.quadraticCurveTo(t.x - out / 2, bottom - 4, t.x + 1.5, top);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  if (kind === "pencil-skirt") {
+    // Darts at the waist and the slit's edge.
+    capsule(ctx, 3, bottom - 3.6, 3.6, bottom, 0.7, shade(colour, -0.3));
+    return;
+  }
+  if (kind === "kain-batik") {
+    // Wrapped cloth: sogan brown with parang bands, the pleated end (wiru) down the front.
+    ctx.save();
+    ctx.clip();
+    const pale = "#e9c98e";
+    for (let i = -4; i <= 6; i++) {
+      const x = i * 5;
+      capsule(ctx, x - 5, bottom + 1, x + 3, top - 1, 0.7, pale);
+      for (let k = 0; k < 4; k++) ball(ctx, x - 2.4 + k * 2.1, bottom - 0.6 - k * 2.9, 0.85, 0.5, pale, null);
+    }
+    ctx.fillStyle = shade(colour, -0.18);
+    ctx.fillRect(-2.2, top, 5, bottom - top + 3);
+    for (let k = 0; k < 3; k++) capsule(ctx, -1.2 + k * 1.6, top, -1.6 + k * 2, bottom + 1, 0.4, pale);
+    ctx.fillStyle = shade(colour, -0.3);
+    ctx.fillRect(t.x - 4, bottom - 1, t.w + 8, 0.6);
+    ctx.restore();
+    return;
+  }
   ctx.globalAlpha = 0.35;
   for (let i = 1; i < 4; i++)
     capsule(
@@ -2140,7 +2468,7 @@ function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
       shade(colour, -0.25),
     );
   ctx.globalAlpha = 1;
-  if (kind === "pleated") {
+  if (kind === "pleated" || kind === "maxi-pleat") {
     ctx.strokeStyle = alpha(shade(colour, -0.35), 0.7);
     ctx.lineWidth = 0.5;
     ctx.beginPath();
@@ -2257,9 +2585,11 @@ function drawBentArm(
   ball(ctx, hx, hy, HAND_R, HAND_R, bare.base, bare.cel);
 }
 
-/** Upper arm and forearm: together just longer than a hanging arm, so a resting arm hangs straight. */
+/** Upper arm and forearm. */
 const ARM_UP = 4.15;
 const ARM_LO = 4.15;
+/** From the shoulder to the hand of an arm hanging straight down: whatever a hand reaches for, no arm gets longer. */
+export const ARM_REACH = 9.1;
 /** Shoulders, feet at the origin: exported for props held in the hands (gym-props.ts). */
 export const SHOULDER_Y = TORSO_Y + 3.4;
 export const SHOULDER_X = TORSO_W / 2 - 1.8;
@@ -2275,15 +2605,30 @@ const rig = {
   back: false,
   /** The upper body's offset: the stride's bob, a crouch. */
   dy: 0,
+  /** Part way onto a seat with the feet on the floor, 0..1. */
+  bent: 0,
   step: 0,
   pose: null as FigurePose | null,
   grip: null as { x: number; y: number } | null,
   /** What the body carries, and how far the hands have put it away (0..1) because they are busy. */
   worn: null as Worn | null,
+  /** What the clothes move by themselves (figure-livelooks.ts). */
+  clothes: [] as readonly Worn[],
   put: 0,
 };
 /** The body's motion for what it carries (figure-worn.ts); one shared object. */
-const motion: Motion = { t: 0, seed: 0, stride: 0, phase: 0, h: 0, seated: false, headY: 0 };
+const motion: Motion = {
+  t: 0,
+  seed: 0,
+  stride: 0,
+  phase: 0,
+  h: 0,
+  seated: false,
+  headY: 0,
+  trail: 0,
+  jump: REST,
+  cue: NO_CUE,
+};
 /**
  * Where `drawFigure` just put the hands (figure space, by arm slot, before the body's lean and
  * squash) with that lean, squash and turn: item-rig.ts puts what is held exactly there.
@@ -2299,6 +2644,33 @@ export const drawnHands = {
 };
 const reachTo = { x: 0, y: 0 };
 const armIK = limb();
+
+/** The shoulder of arm `slot` of someone facing `toe` (0: to or from us), `dy` lower than standing. */
+const shoulderX = (slot: 0 | 1, toe: number) => {
+  const dir = slot === 0 ? -1 : 1;
+  return toe === 0 ? dir * SHOULDER_X : -toe * 0.5 + dir * 1.5;
+};
+const SEATED_SHOULDER_Y = SEATED_Y + 3.4;
+/**
+ * Brings `hand` (figure space) within the reach of arm `slot`, for whoever draws a thing in that hand
+ * (stations.ts): the arm itself would stop there too.
+ */
+export function withinReach(
+  hand: { x: number; y: number },
+  slot: 0 | 1,
+  facing: LobbyFacing,
+  seated: boolean,
+  dy: number,
+) {
+  const sx = shoulderX(slot, toeOf(facing));
+  const sy = seated ? SEATED_SHOULDER_Y : SHOULDER_Y + dy;
+  const far = Math.hypot(hand.x - sx, hand.y - sy);
+  if (far <= ARM_REACH) return hand;
+  const k = ARM_REACH / far;
+  hand.x = sx + (hand.x - sx) * k;
+  hand.y = sy + (hand.y - sy) * k;
+  return hand;
+}
 
 /** Which arm slots a gesture takes: the right-hand one from the front, the near one side on; some take both. */
 function gestureTakes(kind: GestureKind, slot: 0 | 1): boolean {
@@ -2317,14 +2689,15 @@ function gestureHand(kind: GestureKind, ms: number, slot: 0 | 1, sx: number, sy:
   switch (kind) {
     case "wave": {
       const swing = Math.sin(ms / 150);
-      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 2.6 + swing * 2.6) : sx + toe * (2 + swing * 2.4);
-      reachTo.y = sy - 10.5 + Math.abs(swing) * 0.8;
+      // Out past the cheek, so the hand is seen against the room and not on the face.
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 6.9 + swing * 1.7) : sx + toe * (7.2 + swing * 1.5);
+      reachTo.y = sy - 5.6 + swing * 1.6;
       return;
     }
     case "high-five": {
       const push = Math.max(0, Math.sin(ms / 190)) * 1.4;
-      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 1.8) : sx + toe * (5 + push);
-      reachTo.y = sy - 11 + push * 0.5;
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 6.2) : sx + toe * (7 + push);
+      reachTo.y = sy - 6.6 + push * 0.5;
       return;
     }
     case "pat": {
@@ -2335,8 +2708,8 @@ function gestureHand(kind: GestureKind, ms: number, slot: 0 | 1, sx: number, sy:
     }
     case "cheer": {
       const shake = Math.sin(ms / 110 + slot * 1.3) * 1.1;
-      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 2 + shake) : sx + toe * (1.5 + shake);
-      reachTo.y = sy - 11.5 - Math.abs(shake) * 0.4;
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 6.4 + shake) : sx + (slot === 0 ? -1 : 1) * toe * (6.2 + shake);
+      reachTo.y = sy - 6.6 - Math.abs(shake) * 0.6;
       return;
     }
     case "salute":
@@ -2375,30 +2748,34 @@ function solveArm(slot: 0 | 1) {
   let hx: number;
   let hy: number;
   if (seated) {
-    const top = SEATED_Y;
     const hem = SEATED_Y + SEATED_H;
-    sy = top + 3.4;
+    sx = shoulderX(slot, toe);
+    sy = SEATED_SHOULDER_Y;
     if (toe === 0) {
-      sx = dir * (TORSO_W / 2 - 1.8);
       hx = dir * 5.4;
       hy = hem - 1.6;
     } else {
-      sx = -toe * 0.5 + dir * 1.5;
       hx = slot === 1 ? toe * 6.5 : toe * 5;
       hy = slot === 1 ? hem - 2.2 : hem - 2.8;
     }
   } else {
+    sx = shoulderX(slot, toe);
     sy = SHOULDER_Y + dy;
     const rest = TORSO_Y + TORSO_H * 0.86 + dy;
     if (toe === 0) {
       const fwd = Math.max(0, -dir * step);
-      sx = dir * SHOULDER_X;
       hx = dir * (TORSO_W / 2 + 0.9 - fwd * 0.8);
       hy = rest - fwd * 1.8;
     } else {
-      sx = -toe * 0.5 + dir * 1.5;
       hx = sx - toe * dir * step * 5;
       hy = rest - Math.abs(step) * 0.6;
+    }
+    // Half way down onto a seat, or up from it: the hands go by way of the knees.
+    if (rig.bent > 0) {
+      const k = smoothstep(rig.bent / SIT_SWAP);
+      const lap = SEATED_Y + SEATED_H - (toe === 0 ? 1.6 : slot === 1 ? 2.2 : 2.8);
+      hx = lerp(hx, toe === 0 ? dir * 5.4 : toe * (slot === 1 ? 6.5 : 5), k);
+      hy = lerp(hy, lap - (1 - rig.bent) * SIT_DROP, k);
     }
   }
   // Something in the hand: a bag quiets the swing, a cup or a bear brings the forearm up in front.
@@ -2417,11 +2794,11 @@ function solveArm(slot: 0 | 1) {
     hx = toe === 0 ? putter.x + dir * 1.2 : putter.x;
     hy = putter.y + dy;
   } else if (pose && pose.reach > 0.001) {
-    const k = pose.reach > 1 ? 1 : pose.reach;
+    const k = (pose.reach > 1 ? 1 : pose.reach) * ((slot === 0 ? pose.lk : pose.rk) ?? 1);
     hx += ((slot === 0 ? pose.lx : pose.rx) - hx) * k;
     hy += ((slot === 0 ? pose.ly : pose.ry) - hy) * k;
   }
-  let raised = !gesture && pose?.over === true && !seated && hy < sy - 4;
+  let raised = !gesture && pose?.over === true && hy < sy - 4;
   if (gesture) {
     gestureHand(gesture.gesture!, gesture.gestureMs, slot, sx, sy);
     const k = smoothstep(gesture.gestureK);
@@ -2431,7 +2808,7 @@ function solveArm(slot: 0 | 1) {
   }
   // Elbows bend outward from the front, back and down side on.
   const bendX = toe === 0 ? dir : -toe;
-  twoBoneIK(armIK, sx, sy, hx, hy, ARM_UP, ARM_LO, bendX, 0.35, pose ? pose.armStretch : 1.5);
+  twoBoneIK(armIK, sx, sy, hx, hy, ARM_UP, ARM_LO, bendX, 0.35, ARM_REACH / (ARM_UP + ARM_LO));
   arm.sx = sx;
   arm.sy = sy;
   arm.ex = armIK.ex;
@@ -2480,10 +2857,17 @@ function drawArmsPass(ctx: Ctx, m: FigureModel, pass: "before" | "after" | "late
     }
   }
 }
+/** How busy the hand is that carries what the body holds: an act of the other hand leaves it there. */
+function heldShare(pose: FigurePose, worn: Worn | null, facing: LobbyFacing): number {
+  if (!worn || (pose.lk === undefined && pose.rk === undefined)) return 1;
+  const left = gripOf(worn, facing, 0) ? (pose.lk ?? 1) : 0;
+  return Math.max(left, gripOf(worn, facing, 1) ? (pose.rk ?? 1) : 0);
+}
 const SLOTS = [0, 1] as const;
 const isHeld = (grip: Grip | null) => grip === "hold" || grip === "hug";
 
 const wear = (ctx: Ctx, at: WornLayer) => {
+  for (const live of rig.clothes) drawWornLayer(ctx, live, at, motion);
   if (rig.worn) drawWornLayer(ctx, rig.worn, at, motion);
 };
 
@@ -2492,7 +2876,59 @@ const wear = (ctx: Ctx, at: WornLayer) => {
  * come toward us as knees over the hem and the shins hang below; side on the thigh points forward
  * and the shin drops from the knee. From behind the chair hides them.
  */
-function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing) {
+/** A skirt sitting down: over both knees in one piece, hanging from them `drop` below the hips. */
+function lapSkirt(ctx: Ctx, tone: Tone, hem: number, toe: -1 | 0 | 1, drop: number) {
+  const foot = hem + drop;
+  const trace = () => {
+    ctx.beginPath();
+    if (toe === 0) {
+      const w = TORSO_W / 2 - 0.6;
+      ctx.moveTo(-w, hem - 3);
+      ctx.quadraticCurveTo(-w - 1.4, hem, -w - 0.4, foot - 0.8);
+      ctx.quadraticCurveTo(-w, foot + 0.2, -w + 1.4, foot);
+      ctx.quadraticCurveTo(0, foot + 1.2, w - 1.4, foot);
+      ctx.quadraticCurveTo(w, foot + 0.2, w + 0.4, foot - 0.8);
+      ctx.quadraticCurveTo(w + 1.4, hem, w, hem - 3);
+      ctx.quadraticCurveTo(0, hem - 4.4, -w, hem - 3);
+    } else {
+      const knee = R * 0.5 + 4.6;
+      ctx.moveTo(-toe * 5, hem - 5.4);
+      ctx.lineTo(toe * (knee - 3), hem - 6);
+      ctx.quadraticCurveTo(toe * (knee + 0.6), hem - 5.6, toe * (knee + 0.6), hem - 2);
+      ctx.lineTo(toe * (knee + 1.4), foot - 0.6);
+      ctx.quadraticCurveTo(toe * (knee - 3), foot + 0.8, toe * (knee - 8), foot - 0.2);
+      ctx.quadraticCurveTo(toe * (knee - 8.6), hem + 1.4, toe * -1, hem + 0.8);
+      ctx.quadraticCurveTo(-toe * 5.6, hem + 0.6, -toe * 5, hem - 5.4);
+    }
+    ctx.closePath();
+  };
+  trace();
+  ctx.fillStyle = tone.base;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // The side away from the light, then two folds falling from the knees.
+  ctx.fillStyle = tone.cel;
+  ctx.beginPath();
+  const x0 = toe === 0 ? TORSO_W * 0.24 : toe > 0 ? R * 0.5 + 1.6 : -R * 0.5 + 1;
+  ctx.moveTo(x0 + 2, hem - 7);
+  ctx.quadraticCurveTo(x0 - 1.4, hem, x0, foot + 2);
+  ctx.lineTo(x0 + 20, foot + 2);
+  ctx.lineTo(x0 + 20, hem - 7);
+  ctx.fill();
+  ctx.strokeStyle = tone.dark;
+  ctx.lineWidth = 0.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const x of toe === 0 ? [-3.4, 1.6] : [toe * R * 0.42, toe * R * 0.62]) {
+    ctx.moveTo(x, hem - 0.6);
+    ctx.quadraticCurveTo(x - 0.5, hem + drop * 0.4, x - 0.2, foot - 0.8);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing, drape: number) {
   if (facing === "up") return;
   const hem = t.y + t.h;
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
@@ -2514,6 +2950,7 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
       paintShoe(ctx, m, far, kx + toe * 0.6, SEATED_GROUND, toe, false);
     }
   }
+  if (drape > 0) lapSkirt(ctx, m.lap[0]!, hem, toe, Math.min(drape, shinEnd + 1.6 - hem));
   // The arms (hands resting on the lap) are drawn live over this (`drawArmSlot`), so a seated
   // figure can wave or type with the same arm instead of growing a second one.
 }
@@ -2525,6 +2962,10 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
 const HAT_COVERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([
   ...MORE_COVERS,
   ...LOOK46_COVERS,
+  ...OFFICE_COVERS,
+  staffHat("guard-cap"),
+  "magic-hat",
+  "beacon-helmet",
   "cap",
   "beanie",
   "hardhat",
@@ -2559,8 +3000,18 @@ const HAT_COVERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([
 ]);
 
 /** Coverings that hide all the hair, and those that also cover the ears. */
-const HAIR_HIDERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([...HIDES_HAIR, ...PACK_HIDES_HAIR, ...LOOK46_HIDES_HAIR]);
-const EAR_HIDERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([...HIDES_EARS, ...PACK_HIDES_EARS, ...LOOK46_HIDES_EARS]);
+const HAIR_HIDERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([
+  ...HIDES_HAIR,
+  ...PACK_HIDES_HAIR,
+  ...LOOK46_HIDES_HAIR,
+  ...OFFICE_HIJABS,
+]);
+const EAR_HIDERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([
+  ...HIDES_EARS,
+  ...PACK_HIDES_EARS,
+  ...LOOK46_HIDES_EARS,
+  ...OFFICE_HIJABS,
+]);
 /**
  * Under a covering hat, everything of the head above this line (in head radii) is inside the hat: a
  * round blob's corners, an afro, a quiff. It sits just inside the lowest brim.
@@ -2611,6 +3062,9 @@ const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number
   ...PACK_HATS,
   ...MORE_HATS,
   ...LOOK46_HATS,
+  ...OFFICE_HATS,
+  ...STAFF_HATS,
+  ...LIVE_HATS_STILL,
   cap(ctx, r, side, facing) {
     const red = "#d42a36";
     const s = side >= 0 ? 1 : -1;
@@ -3084,6 +3538,8 @@ const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: n
   ...PACK_GLASSES,
   ...MORE_GLASSES,
   ...LOOK46_GLASSES,
+  ...OFFICE_GLASSES,
+  ...LIVE_GLASSES_STILL,
   round(ctx, r, dx) {
     ctx.strokeStyle = "#1f2937";
     ctx.lineWidth = 1.4;
@@ -3254,6 +3710,21 @@ const HEAD_EXTRAS: Record<Exclude<HeadExtra, "none" | "mask">, HeadLayer> = {
       dot(ctx, x1, r * 0.66, r * 0.05, "#ff5a4d");
     },
   },
+  earbuds: {
+    face(ctx, r, _dx, facing) {
+      if (facing === "up") return;
+      const bud = (x: number, e: number) => {
+        ctx.fillStyle = "#f7f9fc";
+        ctx.beginPath();
+        ctx.roundRect(x - r * 0.05, r * 0.12, r * 0.12, r * 0.3, r * 0.06);
+        ctx.fill();
+        ball(ctx, x, r * 0.12, r * 0.13, r * 0.13, "#f7f9fc", "#c9d1dc");
+        dot(ctx, x + e * 0.3, r * 0.12, r * 0.04, "#39d98a");
+      };
+      if (facing === "left" || facing === "right") bud((facing === "right" ? 1 : -1) * r * EAR_X, 0);
+      else for (const side of SIDES) bud(side * r * 0.98, side);
+    },
+  },
   earrings: {
     face(ctx, r, _dx, facing) {
       const gold = "#f0bf26";
@@ -3275,21 +3746,6 @@ function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.bezierCurveTo(x, y + s * 0.8, x + s * 0.5, y + s * 0.6, x + s * 0.5, y + s * 0.3);
   ctx.bezierCurveTo(x + s * 0.5, y, x, y, x, y + s * 0.3);
   ctx.fill();
-}
-
-/** The face inside the head: drawn, or the initials. Nothing from behind. */
-function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null, mood: FigureMood | null) {
-  if (f.facing === "up") return;
-  const { face } = f.avatar;
-  if (face === "drawn") {
-    if (fc) drawDrawnFace(ctx, f.avatar, fc, mood);
-    return;
-  }
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = f.avatar.skin && lum(f.avatar.skin) > 0.55 ? "#3b2a1f" : "#fff";
-  ctx.font = canvasFont(f.font, r * 0.9, 700);
-  ctx.fillText(f.initials, dx, 1);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3494,7 +3950,7 @@ export function spriteSlot(part: number, facing: LobbyFacing, seated: boolean, s
   const pose = part === PART_TORSO && seated ? 1 : 0;
   const eyes = head && shut ? 1 : 0;
   const face = head && mood ? MOODS.indexOf(mood) + 1 : 0;
-  return (((part * 4 + FACING_INDEX[facing]) * 2 + pose) * 2 + eyes) * 8 + face;
+  return (((part * 4 + FACING_INDEX[facing]) * 2 + pose) * 2 + eyes) * 16 + face;
 }
 
 /** Room round the body (feet at the origin, no bob): hood above, seated shoes and capes below. */
@@ -3552,6 +4008,7 @@ function chinShade(c: Ctx, hy: number) {
 function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
   const { avatar: a, seated, facing } = f;
   const t = torsoOf(a, seated, m.cloth, facing);
+  t.tied = a.extra === "tie" || a.extra === "bowtie";
   const hy = headY(seated, 0);
   if (!seated && SKIRT_DROP[m.pants] !== undefined) skirt(c, t, m.leg[0]!.base, m.pants);
   if (a.outfit === "hoodie" && facing !== "up") {
@@ -3563,7 +4020,8 @@ function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
   const outfit = (t.back && (OUTFIT_BACKS[a.outfit] ?? EXTRA_BACKS[a.outfit])) || OUTFITS[a.outfit];
   outfit(c, t);
   if (lit) chinShade(c, hy);
-  if (seated) drawSeatedLegs(c, m, t, facing);
+  if (seated)
+    drawSeatedLegs(c, m, t, facing, a.outfit === "dress" ? 4.4 : GOWNS.has(a.outfit) ? 20 : skirtFall(m.pants));
   if (lit) bodyLight(c, t, hy + HEAD_R * 0.5, 40);
 }
 
@@ -3603,11 +4061,9 @@ function paintHeadParts(
   const body = avatar.color;
   const fromBehind = facing === "up";
   const faceDx = faceDxOf(facing);
-  const drawn = avatar.face === "drawn";
-  // The head's own colour: the skin tone, or the body colour (lightened behind a drawn face so
-  // its dark features read).
-  const head = avatar.skin ?? (drawn ? lighten(body, 0.5) : body);
-  const base = head === body ? shade(body, 0.1) : head;
+  // The head's own colour: the skin tone, or the body colour lightened so the dark features read.
+  const head = avatar.skin ?? lighten(body, 0.5);
+  const base = head;
   const covered = HAIR_HIDERS.has(avatar.hat);
   const capped = HAT_COVERS.has(avatar.hat);
   const style = avatar.hair === "none" || covered ? null : HAIR[avatar.hair];
@@ -3641,8 +4097,7 @@ function paintHeadParts(
   if (style && hair) hairFront(c, style, hair);
   if (capped) c.restore();
   if (avatar.shape === "puppy" && !covered) floppyEars(c, r, facing, head);
-  const fc = drawn && !fromBehind ? faceOf(avatar, head, faceDx, blink) : null;
-  drawFace(c, f, r, faceDx, fc, mood);
+  if (!fromBehind) drawDrawnFace(c, avatar, faceOf(avatar, head, faceDx, blink), mood);
   if (mask) paintMaskHold(c, mask, r, facing, "hair", holdAt(hold), style ? 1.05 : 0.98);
   headExtraOf(avatar)?.face?.(c, r, faceDx, facing);
 }
@@ -3676,6 +4131,8 @@ function paintHeadTop(c: Ctx, f: Figure) {
     GLASSES[avatar.glasses](c, r, faceDx);
     c.restore();
   }
+  wearing.cloth = avatar.outfit_color ?? avatar.color;
+  wearing.square = avatar.shape === "blob";
   if (avatar.hat !== "none") HATS[avatar.hat](c, r, side, facing);
   headExtraOf(avatar)?.over?.(c, r, facing);
 }
@@ -3714,6 +4171,9 @@ function drawLiveHead(ctx: Ctx, a: LobbyAvatar, facing: LobbyFacing) {
     screen(ctx, r, facing, dx, motion);
     ctx.restore();
   }
+  // Flames stand up from the crown, so any hat over it puts them out.
+  if (!(a.hair === "flame" ? HAT_COVERS : HAIR_HIDERS).has(a.hat)) liveHair(a.hair)?.(ctx, r, facing, dx, motion);
+  if (a.outfit === "raincoat" && a.hat === "none") raincoatHood(ctx, r, facing, dx, motion);
   liveHat(a.hat)?.(ctx, r, facing, dx, motion);
   ctx.restore();
 }
@@ -3760,17 +4220,17 @@ function paintPart(
 
 const looks = new LookCache<FigureModel>();
 const thumbLooks = new LookCache<FigureModel>();
-const lookKeys = new WeakMap<LobbyAvatar, { key: string; initials: string; photo: string | null; font: string }>();
+const lookKeys = new WeakMap<LobbyAvatar, { key: string; photo: string | null; font: string }>();
 
 /**
- * The cache key for everything a figure's sprites depend on: the whole look, the initials, the
+ * The cache key for everything a figure's sprites depend on: the whole look, the
  * photo and the font. Memoised per avatar object, so a frame builds no strings.
  */
-export function lookKey(f: Pick<Figure, "avatar" | "initials" | "photo" | "font">): string {
+export function lookKey(f: Pick<Figure, "avatar" | "photo" | "font">): string {
   const memo = lookKeys.get(f.avatar);
-  if (memo && memo.initials === f.initials && memo.photo === f.photo && memo.font === f.font) return memo.key;
-  const key = `${JSON.stringify(f.avatar)}|${f.initials}|${f.photo ?? ""}|${f.font}`;
-  lookKeys.set(f.avatar, { key, initials: f.initials, photo: f.photo, font: f.font });
+  if (memo && memo.photo === f.photo && memo.font === f.font) return memo.key;
+  const key = `${JSON.stringify(f.avatar)}|${f.photo ?? ""}|${f.font}`;
+  lookKeys.set(f.avatar, { key, photo: f.photo, font: f.font });
   return key;
 }
 
@@ -3842,7 +4302,13 @@ function drawHead(
   const mask = maskOf(f.avatar);
   if (mask) drawMaskedHead(ctx, look, head, m, blink, mood, mask);
   else layer(ctx, look, PART_HEAD, head, m, blink, mood, 0);
-  if (liveHat(f.avatar.hat) || liveGlasses(f.avatar.glasses)) drawLiveHead(ctx, f.avatar, head.facing);
+  if (
+    liveHat(f.avatar.hat) ||
+    liveGlasses(f.avatar.glasses) ||
+    liveHair(f.avatar.hair) ||
+    f.avatar.outfit === "raincoat"
+  )
+    drawLiveHead(ctx, f.avatar, head.facing);
   if (narrow < 1) ctx.scale(1 / narrow, 1);
   if (tilt !== 0) ctx.rotate(-tilt);
   ctx.translate(-dx, -y);
@@ -3882,22 +4348,44 @@ function drawMaskedHead(
     layer(ctx, look, PART_HEAD_TOP, f, m, 0, null, 0);
 }
 
+const auraActs: AuraActs = { walk: 0, talk: 0, dir: 0 };
+const toeOf = (facing: LobbyFacing): -1 | 0 | 1 => (facing === "left" ? -1 : facing === "right" ? 1 : 0);
+/** Where in the stride the figure is: from the animation layer, or straight from the clock (as `walkStep`). */
+const phaseOf = (pose: FigurePose | null, now: number, seed: number) => pose?.phase ?? Math.asin(walkStep(now, seed));
+
+/** Clips to what is above `y` at the middle, sloping: a level on the screen, whatever the body's breath does. */
+function cutBelow(ctx: Ctx, y: number, slope: number) {
+  const { pivotY, scaleY } = bodyAnchors;
+  const at = pivotY + (y - pivotY) / scaleY;
+  const wide = 60;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-wide, -90);
+  ctx.lineTo(wide, -90);
+  ctx.lineTo(wide, at + slope * wide);
+  ctx.lineTo(-wide, at - slope * wide);
+  ctx.closePath();
+  ctx.clip();
+}
+
 /** Draws the figure with its feet at the current origin. */
 export function drawFigure(ctx: Ctx, input: Figure) {
   let f = input;
   const pose = f.pose ?? null;
-  // A sit or stand in progress: the sprite flips halfway, and the whole figure is shifted so the
-  // head moves smoothly from one height to the other instead of jumping.
+  // A sit or stand in progress: on their feet with the knees bent, going down until the thighs are nearly
+  // level, and only then the seated body, still a little above the seat. Head and feet never jump.
   let sitShift = 0;
+  let bent = 0;
   if (pose && pose.sit > 0 && pose.sit < 1) {
-    const seatedNow = pose.sit >= 0.5;
+    const seatedNow = pose.sit >= SIT_SWAP;
     if (seatedNow !== f.seated) f = { ...f, seated: seatedNow };
-    sitShift = lerp(headY(false, 0), headY(true, 0), smoothstep(pose.sit)) - headY(seatedNow, 0);
+    if (seatedNow) sitShift = (pose.sit - 1) * SIT_DROP;
+    else bent = pose.sit;
   } else if (pose && pose.sit >= 1 !== f.seated) {
     f = { ...f, seated: pose.sit >= 1 };
   }
   // A change of facing narrows the body and swaps the sprite at the narrowest moment.
-  const turn = turnOf(f.seed ?? 0, f.facing, f.now, f.reducedMotion || f.seated || (pose?.sit ?? 0) > 0.001);
+  const turn = turnOf(f.seed ?? 0, f.facing, f.now, f.reducedMotion || (pose ? pose.sit >= 1 : f.seated));
   if (turn && turn.shown !== f.facing) f = { ...f, facing: turn.shown };
   const turnX = turn && turn.open < 1 ? turnScale(turn.open) : 1;
   const { avatar, seated, walking, now, reducedMotion, facing } = f;
@@ -3910,12 +4398,19 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   const kick = !striding && !seated && !reducedMotion ? (pose?.kick ?? 0) : 0;
   const step = !striding ? kick : pose ? Math.sin(pose.phase) * stride : walkStep(now, seed);
   const bob = striding ? strideBob(step) : 0;
-  const crouch = !seated && pose ? pose.crouch : 0;
+  const crouch = !seated && pose ? pose.crouch * (1 - bent) + bent * SIT_DROP : 0;
   const side = facing === "left" ? -1 : 1;
 
-  if (avatar.aura !== "none") drawAuraBack(ctx, avatar.aura, avatar.color, t, seed);
+  // Sideways only when seen from the side; talking and walking are eased already.
+  auraActs.walk = Math.min(1, stride);
+  auraActs.talk = reducedMotion ? 0 : (f.talk ?? 0);
+  auraActs.dir = facing === "left" ? -1 : facing === "right" ? 1 : 0;
+  if (avatar.aura !== "none") drawAuraBack(ctx, avatar.aura, avatar.color, t, seed, auraActs);
 
   if (avatar.pet !== "none" && !f.lying && !f.petApart) {
+    // The pet stays on the floor when they jump.
+    const under = f.jump?.lift ?? 0;
+    if (under !== 0) ctx.translate(0, under);
     drawCompanion(ctx, {
       pet: avatar.pet,
       side,
@@ -3932,8 +4427,12 @@ export function drawFigure(ctx: Ctx, input: Figure) {
       name: avatar.pet_name,
       font: f.font,
     });
+    if (under !== 0) ctx.translate(0, -under);
   }
 
+  // Read before the body breathes, turns and squashes: a scale that moved with those crossed a step many
+  // times a second, and each crossing painted everyone's sprites again.
+  const scale = spriteScale(pixelScale(ctx));
   // Squash and stretch on the stride, a breath at rest, a lean into the walk: one transform about
   // the feet (or the seat), so every part below follows and the feet stay planted.
   ctx.save();
@@ -3964,14 +4463,15 @@ export function drawFigure(ctx: Ctx, input: Figure) {
     bodyAnchors.scaleY = sy;
   }
 
-  const scale = spriteScale(pixelScale(ctx));
-  const look = scale > 0 ? (f.pool === "thumb" ? thumbLooks : looks).get(lookKey(f), scale, null) : null;
+  const pool = f.pool !== "thumb" ? looks : scale > ROOM_SCALE ? new LookCache<FigureModel>() : thumbLooks;
+  // (A still sharper than the room's sprites is big and drawn once: its sprites are not kept.)
+  const look = scale > 0 ? pool.get(lookKey(f), scale, null) : null;
   let m: FigureModel;
   if (look) m = look.model ??= modelOf(avatar);
   else m = modelOf(avatar);
-  const mood = avatar.face === "drawn" ? (f.mood ?? null) : null;
+  const mood = f.mood ?? null;
   // Blinking stays under reduced motion: it is small and keeps the room from looking frozen.
-  const blink = blinkOf(now, seed);
+  const blink = pose?.shut ? 1 : blinkOf(now, seed);
 
   // The upper body rides the stride's bob and sinks with a crouch; the feet stay put.
   const dy = -bob + crouch;
@@ -3979,13 +4479,20 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   rig.seated = seated;
   rig.back = facing === "up";
   rig.dy = seated ? 0 : dy;
+  rig.bent = bent;
   rig.step = step;
   rig.pose = pose;
   rig.grip = seated ? null : (f.grip ?? null);
   const worn = wornOf(avatar.extra);
   rig.worn = worn;
+  rig.clothes = overlaysOf(avatar);
   // Busy hands, and a sleeper's, have put it down.
-  const busy = f.lying || f.mood === "sleep" ? 1 : f.keepHeld ? 0 : Math.max(pose ? pose.reach : 0, rig.grip ? 1 : 0);
+  const busy =
+    f.lying || f.mood === "sleep"
+      ? 1
+      : f.keepHeld
+        ? 0
+        : Math.max(pose ? pose.reach * heldShare(pose, worn, facing) : 0, rig.grip ? 1 : 0);
   rig.put = smoothstep((busy - 0.1) / 0.6);
   // Where the body is this frame, for the arms, what it carries and whatever is drawn onto it after.
   bodyAnchors.facing = facing;
@@ -4000,14 +4507,22 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   motion.seed = seed % 97;
   motion.stride = striding ? Math.min(1, stride) : 0;
   motion.phase = !striding ? 0 : pose ? pose.phase : walkPhase(now, seed);
+  motion.trail = pose?.trail ?? 0;
+  motion.cue = shoeClock.cue = f.cue ?? NO_CUE;
+  motion.jump = shoeClock.jump = f.jump && !seated ? f.jump : REST;
+  motion.cloth = m.leg[0]!.base;
+  motion.coat = avatar.outfit_color ?? avatar.color;
   motion.h = seated ? SEATED_H : TORSO_H;
   motion.seated = seated;
   motion.headY = bodyAnchors.headY - bodyAnchors.neckY;
   shoeClock.t = t;
   shoeClock.seed = motion.seed;
   shoeClock.stride = motion.stride;
+  // Behind a desk only the arms, the shoulders and the head show.
+  const cut = pose?.cut;
+  if (cut !== undefined) cutBelow(ctx, cut - sitShift, pose!.cutSlope ?? 0);
   wear(ctx, UNDER);
-  if (!seated) drawLegs(ctx, look, m, facing, step, pose);
+  if (!seated) drawLegs(ctx, look, m, facing, step, pose, crouch);
   // The head trails the body a little on each step (cos 2θ from the stride's sin θ, no trig),
   // scaled by the stride so it settles as the walk fades.
   const lag = striding ? (2 * step * step - 1) * 0.5 * Math.min(1, stride) : 0;
@@ -4017,8 +4532,16 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   if (bowed) drawHead(ctx, look, f, m, blink, mood, headAt);
   drawArmsPass(ctx, m, "before");
   wear(ctx, BEHIND);
+  // A skirt follows the hips a beat late: the cloth leans about the shoulders, most at its hem.
+  const sway =
+    striding && (SKIRT_DROP[m.pants] !== undefined || GOWN_DROP[avatar.outfit] !== undefined)
+      ? (toeOf(facing) === 0 ? Math.sin(phaseOf(pose, now, seed) - 0.7) * 0.05 : -toeOf(facing) * 0.045) * stride
+      : 0;
+  if (sway !== 0) ctx.transform(1, 0, sway, 1, -sway * TORSO_Y, 0);
   layer(ctx, look, PART_TORSO, f, m, 0, null, dy);
+  if (sway !== 0) ctx.transform(1, 0, -sway, 1, sway * TORSO_Y, 0);
   wear(ctx, CHEST);
+  if (cut !== undefined) ctx.restore();
   drawArmsPass(ctx, m, "after");
   wear(ctx, TOP);
   if (!bowed) drawHead(ctx, look, f, m, blink, mood, headAt);
@@ -4029,12 +4552,7 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   rig.worn = null;
   rig.grip = null;
   ctx.restore();
-  if (
-    avatar.aura === "sparkle" ||
-    avatar.aura === "leaves" ||
-    (avatar.aura !== "none" && avatar.aura in PACK_AURA_FRONT)
-  )
-    drawAuraFront(ctx, avatar.aura, avatar.color, t, seed);
+  if (avatar.aura !== "none") drawAuraFront(ctx, avatar.aura, avatar.color, t, seed, auraActs);
 }
 
 /** The stride a pose (or the clock) gives at `now`, for callers placing things on the body (name ring, shadow). */

@@ -422,7 +422,22 @@
     "preview_rejected": "Rejected {count, plural, one{# work item} other{# work items}}",
     "preview_assigned": "Assigned {count} work items",
     "preview_mentioned": "{count} mentions",
-    "preview_updated": "{count} work item updates"
+    "preview_updated": "{count} work item updates",
+    "kind_approval": "Approval",
+    "kind_assignment": "Assignment",
+    "kind_mention": "Mention",
+    "kind_comment": "Comment",
+    "kind_update": "Update",
+    "kind_department": "Department",
+    "kind_deadline": "Due date",
+    "kind_request": "Department request",
+    "kind_message": "Message",
+    "kind_release": "Release",
+    "kind_notice": "Notice",
+    "call_ended": "Ended",
+    "call_missed": "Missed",
+    "call_again": "Call again",
+    "changed_to": "changed to"
   },
   "changelog_ui": {
     "title": "Novidades",
@@ -515,7 +530,6 @@
     "load_older": "Load older messages",
     "empty_thread": "No messages yet. Start here.",
     "open_in_chat": "Open in Chat",
-    "files_in_chat": "Files and calls are in Chat.",
     "unread_messages": "Unread messages",
     "editing_message": "Editing message",
     "replying_to": "Replying to {name}",
@@ -557,6 +571,9 @@
     "pinned_count": "Pinned message {current} of {count}",
     "jump_to_message": "Go to message",
     "jump_to_latest": "Ir para a mensagem mais recente",
+    "new_messages_count": "{count, plural, one{# new message} other{# new messages}}",
+    "retry_named": "Try {name} again",
+    "attach_photo": "Photo or video",
     "show_pinned": "Show all pinned messages",
     "hide_pinned": "Hide pinned messages",
     "file": "File",
@@ -1173,6 +1190,8 @@
     "event_property_change_description": "Priority, labels, dates, attachments and other fields on work items you are involved in.",
     "event_chat": "Chat messages",
     "event_chat_description": "Direct messages. Email only goes out when a message stays unread for a while.",
+    "event_plaza": "Paradise Plaza",
+    "event_plaza_description": "Packs waiting for you in Plaza. At most once a week, during office hours, and it stops when you ignore it a few times.",
     "digest_title": "Daily summary",
     "digest_sections_description": "Choose what the summary contains. With every part switched off, no summary is sent.",
     "digest_terlambat": "Overdue",
@@ -1189,7 +1208,8 @@
     "inbox_approval_overdue": "{count, plural, one{Waiting for your approval, overdue by # day} other{Waiting for your approval, overdue by # days}}",
     "inbox_due_today": "Due today",
     "inbox_due_in": "{count, plural, one{Due tomorrow} other{Due in # days}}",
-    "inbox_chat_messages": "{count, plural, one{sent you a message} other{sent you # messages}}"
+    "inbox_chat_messages": "{count, plural, one{sent you a message} other{sent you # messages}}",
+    "inbox_plaza_packs": "{count, plural, one{You have # pack to open} other{You have # packs to open}}"
   },
   "appearance_ui": {
     "scheme": "Color scheme",
@@ -1837,7 +1857,9 @@
     "lobby_tools": {
       "create_failed": "Não foi possível criar o item de trabalho. Tente novamente.",
       "update_failed": "Não foi possível alterar o item de trabalho. Tente novamente.",
-      "untitled": "Sem título"
+      "untitled": "Sem título",
+      "page_outside": "Esta página abre fora do lobby.",
+      "page_failed": "Não foi possível mostrar esta página aqui. Abra-a em uma nova aba."
     },
     "destinations": {
       "arena_leaderboard": "Classificação",

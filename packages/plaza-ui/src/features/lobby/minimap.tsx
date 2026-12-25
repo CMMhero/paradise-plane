@@ -1,48 +1,48 @@
-import { type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
-import { ChevronDown, Map as MapIcon } from "lucide-react";
+import { floorOf, ROOM_PLAN, roomById, roomsOnFloor, type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
-import { cn } from "../../lib/utils";
 import type { LobbyState } from "./lobby-state";
 import { fitRoom, ROOM_TONE, toMap, toWorld, type MapFit } from "./map-model";
 import { thumbs, type ThumbRequest } from "./room-thumb";
 import { cloudCover, currentWeather } from "./weather";
 
 /**
- * A small corner map of the room you are in: a small picture of the real room (the same painter the
- * game uses), the doors, you (an arrow that points the way
+ * The small map of the room you are in, part of the room control (room-control.tsx): a small picture
+ * of the real room (the same painter the game uses), the doors, you (an arrow that points the way
  * you face) and everyone else (a dot; their name shows when you point at one). The picture is
  * painted once per room and size by `room-thumb.ts` and copied each tick; only the dots move. A tap
- * on it walks you to that spot. It folds to a small button, and remembers which in localStorage.
+ * on it walks you to that spot.
  */
 
-const KEY = "plaza-lobby-minimap";
 export const MINIMAP_BOX = { width: 156, height: 104 } as const;
 /** The dots are redrawn this often: nobody needs 60 frames of a corner map. */
 const DRAW_MS = 125;
+/** A strip round the room, where the rooms beside it lie as on the floor's plan. */
+const MARGIN = 9;
 const MAX_DPR = 2;
 
-export function readMinimapOpen(fallback: boolean, storage: Pick<Storage, "getItem"> | null = safe()): boolean {
-  try {
-    const value = storage?.getItem(KEY);
-    return value === "open" ? true : value === "closed" ? false : fallback;
-  } catch {
-    return fallback;
+/** The rooms beside this one, dimmed: what of them reaches into the strip round it. */
+function drawNextDoor(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, fit: MapFit, dpr: number) {
+  const here = ROOM_PLAN[room.id];
+  if (!here) return;
+  const [bw, bh] = [ctx.canvas.width / dpr, ctx.canvas.height / dpr];
+  for (const id of roomsOnFloor(floorOf(room.id))) {
+    const at = ROOM_PLAN[id];
+    if (!at || id === room.id) continue;
+    const { size } = roomById(id);
+    const p = toMap(fit, { x: at.x - here.x, y: at.y - here.y });
+    const [w, h] = [size.width * fit.scale, size.height * fit.scale];
+    if (p.x >= bw || p.y >= bh || p.x + w <= 0 || p.y + h <= 0) continue;
+    ctx.fillStyle = `${ROOM_TONE[id]}66`;
+    ctx.fillRect(p.x, p.y, w, h);
+    // A picture the big map has painted already; the small one asks for none of its own.
+    const picture = thumbs.any(id);
+    if (picture) {
+      ctx.globalAlpha = 0.4;
+      ctx.drawImage(picture, p.x, p.y, w, h);
+      ctx.globalAlpha = 1;
+    }
   }
 }
-function safe(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-const saveOpen = (open: boolean) => {
-  try {
-    safe()?.setItem(KEY, open ? "open" : "closed");
-  } catch {
-    // Only a convenience.
-  }
-};
 
 /**
  * The room's real picture (`room-thumb.ts`, painted lazily and shared with the full map) at the
@@ -64,6 +64,7 @@ function drawStill(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, fit: MapFi
   const tone = ROOM_TONE[room.id];
   ctx.save();
   ctx.scale(dpr, dpr);
+  drawNextDoor(ctx, room, fit, dpr);
   if (picture) ctx.drawImage(picture, fit.ox, fit.oy, fit.width, fit.height);
   else {
     ctx.fillStyle = "rgba(20,23,31,0.92)";
@@ -92,31 +93,25 @@ export type MinimapProps = {
   room: LobbyRoomDef;
   /** What the server told us; read here on a slow clock, never through React. */
   stateRef: { readonly current: LobbyState };
-  /** Open the full map. */
-  onOpenMap: () => void;
   /** A tap on the map: walk here (a point of this room). */
   onWalkTo: (point: { x: number; y: number }) => void;
-  /** Starts open on a keyboard, folded on a phone (until the person picks). */
-  defaultOpen: boolean;
-  /** Where it sits; the page keeps it clear of the chips and the panel. */
-  className?: string;
 };
 
-export function Minimap({ room, stateRef, onOpenMap, onWalkTo, defaultOpen, className }: MinimapProps) {
-  const [open, setOpen] = useState(() => readMinimapOpen(defaultOpen));
+export function Minimap({ room, stateRef, onWalkTo }: MinimapProps) {
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dots = useRef<Dot[]>([]);
-  const fit = fitRoom(room.size, MINIMAP_BOX, 2);
+  // As tall as the room's picture: a wide room leaves no blank band.
+  const box = { ...MINIMAP_BOX, height: Math.round(fitRoom(room.size, MINIMAP_BOX, MARGIN).height) + MARGIN * 2 };
+  const fit = fitRoom(room.size, box, MARGIN);
 
   useEffect(() => {
-    if (!open) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
     canvas.width = Math.round(MINIMAP_BOX.width * dpr);
-    canvas.height = Math.round(MINIMAP_BOX.height * dpr);
+    canvas.height = Math.round(box.height * dpr);
     const accent = getComputedStyle(canvas).getPropertyValue("--minimap-accent").trim() || "#e5a23d";
     const draw = () => {
       if (document.hidden) return;
@@ -159,100 +154,42 @@ export function Minimap({ room, stateRef, onOpenMap, onWalkTo, defaultOpen, clas
     draw();
     const timer = window.setInterval(draw, DRAW_MS);
     return () => window.clearInterval(timer);
-    // `fit` is derived from the room alone.
+    // `fit` and `box` are derived from the room alone.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, room, stateRef]);
-
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    saveOpen(next);
-    setHover(null);
-  };
+  }, [room, stateRef]);
 
   const at = (event: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement }) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
 
-  if (!open)
-    return (
-      // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
-      <button
-        type="button"
-        aria-label="Open the minimap"
-        aria-expanded={false}
-        onClick={() => toggle(true)}
-        className={cn(
-          "pointer-events-auto grid size-11 place-items-center rounded-full bg-surface-1/90 text-primary shadow-overlay-100 hover:bg-surface-1",
-          className,
-        )}
-      >
-        <MapIcon className="size-5" aria-hidden />
-      </button>
-    );
-
   return (
-    <div
-      role="group"
-      aria-label={`Minimap, ${room.name}`}
-      className={cn(
-        "pointer-events-auto flex flex-col gap-1 rounded-xl bg-surface-1/90 p-1.5 shadow-overlay-100",
-        className,
-      )}
-      style={{ width: MINIMAP_BOX.width + 12 }}
-    >
-      <div className="flex items-center justify-between gap-1 px-0.5">
-        <span className="min-w-0 truncate text-12 font-medium">{room.name}</span>
-        <span className="flex shrink-0 items-center">
-          {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
-          <button
-            type="button"
-            aria-label="Open the full map"
-            aria-keyshortcuts="M"
-            onClick={onOpenMap}
-            className="grid size-8 place-items-center rounded-full hover:bg-layer-1"
-          >
-            <MapIcon className="size-4" aria-hidden />
-          </button>
-          {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
-          <button
-            type="button"
-            aria-label="Fold the minimap"
-            aria-expanded
-            onClick={() => toggle(false)}
-            className="grid size-8 place-items-center rounded-full hover:bg-layer-1"
-          >
-            <ChevronDown className="size-4" aria-hidden />
-          </button>
+    <div role="group" aria-label={`Minimap, ${room.name}`} className="relative">
+      <canvas
+        ref={canvasRef}
+        aria-label="Tap the map to walk there"
+        className="block touch-manipulation rounded-md"
+        style={{ width: MINIMAP_BOX.width, height: box.height }}
+        onPointerMove={(event) => {
+          const p = at(event);
+          const near = dots.current.find((dot) => Math.hypot(dot.x - p.x, dot.y - p.y) <= 7);
+          setHover((was) => (near ? { name: near.name, x: near.x, y: near.y } : was ? null : was));
+        }}
+        onPointerLeave={() => setHover(null)}
+        onClick={(event) => {
+          const world = toWorld(fit, at(event), room.size);
+          if (world) onWalkTo(world);
+        }}
+      />
+      {hover && (
+        <span
+          role="status"
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded bg-surface-1 px-1.5 py-0.5 text-12 shadow-overlay-100"
+          style={{ left: Math.min(Math.max(hover.x, 24), MINIMAP_BOX.width - 24), top: Math.max(hover.y - 6, 14) }}
+        >
+          {hover.name}
         </span>
-      </div>
-      <div className="relative">
-        <canvas
-          ref={canvasRef}
-          aria-label="Tap the map to walk there"
-          className="block touch-manipulation rounded-md"
-          style={{ width: MINIMAP_BOX.width, height: MINIMAP_BOX.height }}
-          onPointerMove={(event) => {
-            const p = at(event);
-            const near = dots.current.find((dot) => Math.hypot(dot.x - p.x, dot.y - p.y) <= 7);
-            setHover((was) => (near ? { name: near.name, x: near.x, y: near.y } : was ? null : was));
-          }}
-          onPointerLeave={() => setHover(null)}
-          onClick={(event) => {
-            const world = toWorld(fit, at(event), room.size);
-            if (world) onWalkTo(world);
-          }}
-        />
-        {hover && (
-          <span
-            role="status"
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded bg-surface-1 px-1.5 py-0.5 text-12 shadow-overlay-100"
-            style={{ left: Math.min(Math.max(hover.x, 24), MINIMAP_BOX.width - 24), top: Math.max(hover.y - 6, 14) }}
-          >
-            {hover.name}
-          </span>
-        )}
-      </div>
+      )}
     </div>
   );
 }

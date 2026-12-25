@@ -1,6 +1,7 @@
 import type { RadioSnapshot } from "@plaza/contracts";
 import { ChevronUp, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Section } from "../../components/ui/card";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import type { Me } from "./now-playing";
@@ -23,19 +24,19 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
   const moderator = me.isAdmin || snapshot.station.owner?.sub === me.sub;
   const error = remove.error ?? upvote.error;
   return (
-    <section aria-labelledby="queue-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 @xl/page:p-5">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="queue-heading" className="text-16 font-semibold">
-          Up next
-        </h2>
-        {queue.length > 0 && (
-          <span className="text-14 text-secondary">
+    <Section
+      title="Up next"
+      aria-label="Up next"
+      action={
+        queue.length > 0 && (
+          <span className="text-13 text-secondary tabular-nums">
             {queue.length} · {queueLength(queue)}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {queue.length === 0 ? (
-        <p className="text-14 text-secondary">Empty. Add a song.</p>
+        <p className="text-14 text-secondary">The queue is empty. Add a song.</p>
       ) : (
         <ol className="-mx-2 flex flex-col gap-0.5">
           {queue.map((track) => {
@@ -104,6 +105,6 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
           {apiErrorCopy(error)}
         </p>
       )}
-    </section>
+    </Section>
   );
 }

@@ -93,8 +93,11 @@ vi.mock("@/components/member-profile/member-profile-details", () => ({
 // Plaza's own pieces are Plaza's to test; here only what Space puts around them matters.
 vi.mock("@plaza/ui/root", () => ({ PlazaRoot: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("@plaza/ui/profile-card", () => ({
-  ProfileCard: ({ view, actions }: { view: { name: string }; actions: ReactNode }) => (
-    <article data-plaza-card={view.name}>{actions}</article>
+  ProfileCard: ({ view, actions, after }: { view: { name: string }; actions: ReactNode; after?: ReactNode }) => (
+    <article data-plaza-card={view.name}>
+      {actions}
+      {after}
+    </article>
   ),
   modelOf: (view: { name: string }) => ({ name: view.name }),
   ProfileHeader: ({ card, actions }: { card: { name: string }; actions: ReactNode }) => (

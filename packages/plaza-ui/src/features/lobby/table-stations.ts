@@ -100,7 +100,7 @@ const ping: Station = {
     const both = rallying(rig);
     const hand = paddleAt(s.object, s.slot, b.t);
     p.facing = dir > 0 ? "right" : "left";
-    p.armStretch = 1.7;
+    p.near = 12;
     // They follow the ball across the table on their feet, and lean into the stroke.
     p.y += (hand.y - (s.object.y + s.object.h * 0.42)) * 0.75 * both;
     p.x += dir * hand.swing * 1.6 * both;
@@ -183,7 +183,8 @@ const foosball: Station = {
     const e = s.e.x;
     const top = s.slot === 1;
     p.facing = top ? "down" : "up";
-    p.armStretch = 2.3;
+    p.near = 16;
+    if (top) p.cut = o.y + 1;
     p.crouch = top ? 2.4 : 1.2;
     const l = b.still ? 0 : slide(b.t, 1) * e;
     const r = b.still ? 0 : slide(b.t, 2) * e;

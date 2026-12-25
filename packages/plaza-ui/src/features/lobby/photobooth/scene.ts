@@ -18,7 +18,6 @@ export type ScenePerson = {
   sub: string;
   name: string;
   avatar: LobbyAvatar;
-  initials: string;
   pose: PhotoPose;
   expression: PhotoExpression;
 };
@@ -67,7 +66,6 @@ export function drawShot(
       ctx,
       {
         avatar: person.avatar,
-        initials: person.initials,
         key: person.sub,
         pose: person.pose,
         expression: person.expression,

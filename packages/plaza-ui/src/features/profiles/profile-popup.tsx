@@ -1,7 +1,6 @@
 import { isFeatureOn } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState, type ReactNode } from "react";
-import { Link, useInRouterContext } from "react-router";
 import { PersonName, stylesOf, usePeopleStyles } from "../../components/cosmetics";
 import { Button } from "../../components/ui/button";
 import { XIcon } from "lucide-react";
@@ -11,44 +10,42 @@ import { cn } from "../../lib/utils";
 import { ProfileShowcase } from "../../pages/collection/showcase-strip";
 import { PlazaFeaturesContext, usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
+import { CustomiseButton, useCanCustomise } from "./customise/customise-page";
+import { StylePanel } from "./customise/style-panel";
+import { useStyleEditor } from "./customise/use-style-editor";
+import { PlazaLink } from "./plaza-link";
 import { ProfileCard } from "./profile-card";
 import { fetchProfile, profileErrorText, profileKey } from "./profiles-api";
-
-/**
- * "Open full page". A router link where Plaza sits inside a router (the app, Space's home board);
- * a plain link where it does not, so the popup never needs router context to render.
- */
-function FullPageLink({ to, onClose }: { to: string; onClose: () => void }) {
-  const routed = useInRouterContext();
-  return (
-    <Button asChild variant="outline" size="sm">
-      {routed ? (
-        <Link to={to} onClick={onClose}>
-          Open full page
-        </Link>
-      ) : (
-        <a href={to}>Open full page</a>
-      )}
-    </Button>
-  );
-}
 
 /**
  * The profile of one person as a sheet: a bottom sheet on a phone, a centred sheet from `sm` up.
  * The card wears their own equipped cosmetics (card style, background, border, name style): cover,
  * photo in its border, styled name, the stat tiles, then the plates. Never taller than the screen;
- * it scrolls inside, and the close button stays put while it does. Mounted only while open.
+ * it scrolls inside, and the close button stays put while it does. Mounted only while open. On your own, Customize
+ * opens the styles beside the card, or under it on a phone.
  */
 export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string; onClose: () => void }) {
   const { href } = usePlazaLocation();
   const query = useQuery({ queryKey: profileKey(sub), queryFn: () => fetchProfile(sub), retry: false });
   const styles = stylesOf(usePeopleStyles([sub]), sub);
+  const own = query.data?.is_self === true;
+  const editor = useStyleEditor(own ? sub : null);
+  const can = useCanCustomise() && own;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-0 sm:max-h-[88dvh] sm:max-w-3xl sm:pb-0"
+        className={cn(
+          "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-0 sm:max-h-[88dvh] sm:max-w-3xl sm:pb-0",
+          editor.part && "lg:max-w-6xl lg:flex-row",
+        )}
         data-testid="profile-popup"
+        // Escape puts the styles away first, the popup after.
+        onEscapeKeyDown={(event) => {
+          if (!editor.part) return;
+          event.preventDefault();
+          editor.close();
+        }}
       >
         <DialogTitle className="sr-only">{name}</DialogTitle>
         <DialogDescription className="sr-only">Profile of {name}</DialogDescription>
@@ -84,13 +81,33 @@ export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string
             {query.data && (
               <ProfileCard
                 view={query.data}
-                styles={styles}
-                actions={<FullPageLink to={href(`/profile/${encodeURIComponent(sub)}`)} onClose={onClose} />}
+                styles={own ? editor.shown : styles}
+                onEditPart={can ? editor.open : undefined}
+                onNavigate={onClose}
+                actions={
+                  <>
+                    {can && <CustomiseButton editor={editor} />}
+                    <Button asChild variant="outline">
+                      <PlazaLink to={href(`/profile/${encodeURIComponent(sub)}`)} onClick={onClose}>
+                        Open full page
+                      </PlazaLink>
+                    </Button>
+                  </>
+                }
                 after={!query.data.hold && <ProfileShowcase sub={sub} name={query.data.name} />}
               />
             )}
           </div>
         </div>
+        {editor.part && (
+          <StylePanel
+            editor={editor}
+            part={editor.part}
+            name={query.data?.display_name || name}
+            onNavigate={onClose}
+            className="h-[44dvh] shrink-0 border-t border-subtle lg:h-auto lg:w-84 lg:border-t-0 lg:border-l"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

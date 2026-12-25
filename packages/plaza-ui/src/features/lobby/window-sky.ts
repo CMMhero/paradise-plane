@@ -11,11 +11,11 @@ import { SUNRISE, type Sky } from "./sky";
  * small shapes per window: well under a millisecond for a whole room.
  */
 
-type Win = { x: number; y: number; w: number; h: number };
+type Win = { x: number; y: number; w: number; h: number; open?: boolean };
 type Ctx = CanvasRenderingContext2D;
 
 /** The glass inside a window's frame, as both the baked frame and the blinds' frame draw it. */
-export const glassOf = (win: Win): Win => ({ x: win.x + 4, y: win.y + 4, w: win.w - 8, h: win.h - 8 });
+export const glassOf = (win: Win): Win => (win.open ? win : { x: win.x + 4, y: win.y + 4, w: win.w - 8, h: win.h - 8 });
 
 /** Where the sun (or the moon) stands in the sky over the room, in room x and 0 (horizon) to 1 (zenith). */
 export function bodyAt(room: LobbyRoomDef, sky: Sky): { x: number; up: number; moon: boolean } {
@@ -111,6 +111,7 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
   }
   ctx.restore();
 
+  if (win.open) return;
   // The mullion and a reflection on the glass.
   ctx.fillStyle = "rgba(60,50,70,0.85)";
   ctx.fillRect(win.x + win.w / 2 - 2, g.y, 4, g.h);

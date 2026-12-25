@@ -27,7 +27,7 @@ beforeAll(() => {
 });
 afterAll(() => window.close());
 
-async function render({ canModerate = false, messaging = true, hasShowcase = false } = {}) {
+async function render({ canModerate = false, messaging = true, hasShowcase = false, self = false } = {}) {
   const [
     { act },
     { createRoot },
@@ -50,11 +50,12 @@ async function render({ canModerate = false, messaging = true, hasShowcase = fal
   client.setQueryData(["me"], { features: null });
   let closed = 0;
   const actions: string[] = [];
+  const yours = { inventory: () => actions.push("inventory"), look: () => actions.push("look") };
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <lobbyMessaging.LobbyMessagingProvider value={{ onMessagePerson: messaging ? () => {} : null }}>
+          <lobbyMessaging.LobbyMessagingProvider value={{ onMessagePerson: messaging ? () => {} : null, yours }}>
             <PersonCard
               sub="h"
               name="Herlambang"
@@ -64,6 +65,7 @@ async function render({ canModerate = false, messaging = true, hasShowcase = fal
               canInteract
               canModerate={canModerate}
               hasShowcase={hasShowcase}
+              self={self}
               onInteract={(action) => actions.push(action)}
               onClose={() => (closed += 1)}
             />
@@ -108,6 +110,19 @@ test("View profile opens the profile popup and keeps the card open under it", as
   await act(async () => profile.click());
   expect(document.querySelector("[data-testid=profile-popup]")).not.toBeNull();
   expect(view.closed()).toBe(0);
+  await view.unmount();
+});
+
+test("your own card opens your inventory and your look", async () => {
+  const view = await render({ self: true });
+  const labels = [...view.card.querySelectorAll("[data-person-actions] button")].map((button) => button.textContent);
+  expect(labels).toEqual(["Inventory", "Look", "View profile"]);
+  for (const button of [...view.card.querySelectorAll<HTMLElement>("[data-person-actions] button")].slice(0, 2))
+    button.click();
+  expect(view.actions).toEqual(["inventory", "look"]);
+  expect(view.closed()).toBe(2);
+  // Nothing to say to yourself.
+  expect(view.card.textContent).not.toContain("Message");
   await view.unmount();
 });
 

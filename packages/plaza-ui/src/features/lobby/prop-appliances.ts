@@ -364,28 +364,6 @@ export function picnicTable(p: Paint, x: number, y: number, w: number, h: number
   p.box(x, y + h - 1.4, w, 4.6, under(wood, 0.28), [0, 0, 2, 2]);
 }
 
-/** A round glass patio table on a steel leg, with a potted herb. */
-export function glassTable(p: Paint, x: number, y: number) {
-  p.contact(x, y + 28, 15, 4, 0.28);
-  p.ellipse(x, y + 26, 10, 3.4, IRON);
-  p.box(x - 1.8, y + 8, 3.6, 18, "#7b848e", 1);
-  p.ellipse(x, y + 2.4, 23, 16.5, "#6d8f99");
-  p.ellipse(x, y, 23, 16.5, "#a9d3dc");
-  p.ellipse(x, y, 20.6, 14.4, "#c4e4ea");
-  p.clip(
-    (c) => c.ellipse(x, y, 20.6, 14.4, 0, 0, Math.PI * 2),
-    () => glint(p, x - 21, y - 15, 42, 30, 0.4),
-  );
-  p.box(x - 4.4, y - 5, 8.8, 7.4, under("#f6f3ec"), [1, 1, 3, 3]);
-  p.box(x - 4.4, y - 5, 6, 7.2, "#f6f3ec", [1, 1, 2, 3]);
-  for (const [dx, dy, r, colour] of [
-    [-3, -7, 3.6, "#3f9159"],
-    [3, -7, 3.6, "#2f7a4b"],
-    [0, -10, 4, "#55a967"],
-  ] as const)
-    p.ellipse(x + dx, y + dy, r, r * 0.86, colour);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Lamps
 // ---------------------------------------------------------------------------------------------
@@ -512,69 +490,4 @@ export function drinkingFountain(p: Paint, { x, y, w, h }: Pick<RoomObject, "x" 
     c.moveTo(cx + 5, y + h * 0.23);
     c.lineTo(cx + 11, y + h * 0.23);
   });
-}
-
-/** A parked forklift side on, facing right: 104 wide, 78 tall, its wheels on `floor`, its left end at `x`. */
-export function forklift(p: Paint, x: number, floor: number) {
-  p.shadow(x, floor - 74, 72, 74, 14);
-  const yellow = "#efbb2c";
-  const dark = "#33383f";
-  p.contact(x + 42, floor, 46, 7, 0.34);
-  p.contact(x + 88, floor - 1, 18, 3.6, 0.26);
-  // The overhead guard's far posts, the seat and the wheel inside it.
-  for (const px of [x + 19, x + 55]) rod(p, px, floor - 36, px + 1, floor - 72, 2.4, celShade(dark, 0.3));
-  p.box(x + 18, floor - 52, 6, 17, dark, 2.4);
-  p.box(x + 18, floor - 39, 19, 6, dark, 2.4);
-  p.rect(x + 19, floor - 38.6, 15, 1, "rgba(255,255,255,0.25)");
-  rod(p, x + 50, floor - 34, x + 44, floor - 46, 2, dark);
-  p.stroke(RUBBER, 2, (c) => c.ellipse(x + 43, floor - 47, 2, 5, 0.5, 0, Math.PI * 2));
-  // The body: a heavy tail, the engine cover, the front cowl.
-  const body = (o: number) => (c: Parameters<Parameters<Paint["shape"]>[2]>[0]) => {
-    c.moveTo(x + 2, floor - 10 - o);
-    c.lineTo(x + 2, floor - 25);
-    c.quadraticCurveTo(x + 2, floor - 36, x + 13, floor - 36);
-    c.lineTo(x + 38, floor - 36);
-    c.lineTo(x + 41, floor - 22);
-    c.lineTo(x + 49, floor - 22);
-    c.lineTo(x + 51, floor - 36);
-    c.lineTo(x + 58, floor - 36);
-    c.quadraticCurveTo(x + 64, floor - 34, x + 64, floor - 26);
-    c.lineTo(x + 64, floor - 10 - o);
-    c.closePath();
-  };
-  const box = { x, y: floor - 38, w: 68, h: 34 };
-  p.shape(box, celShade(yellow, 0.28), body(0));
-  p.shape(box, yellow, body(6));
-  p.rect(x + 13, floor - 35.4, 23, 1, "rgba(255,255,255,0.6)");
-  p.box(x + 2, floor - 21, 9, 11, dark, [3, 1, 1, 3]);
-  p.box(x + 14, floor - 29, 15, 6, celShade(yellow, 0.36), 1.4);
-  p.stroke(yellow, 0.9, (c) => {
-    for (let i = 0; i < 4; i++) {
-      c.moveTo(x + 17 + i * 3, floor - 28);
-      c.lineTo(x + 17 + i * 3, floor - 24);
-    }
-  });
-  p.box(x + 1, floor - 28, 2.6, 5, "#d8383f", 1);
-  // Near posts and the roof.
-  rod(p, x + 14, floor - 35, x + 18, floor - 74, 3, dark);
-  rod(p, x + 60, floor - 35, x + 55, floor - 74, 3, dark);
-  p.box(x + 13, floor - 78, 48, 5, celShade(dark, 0.3), 2);
-  p.box(x + 13, floor - 78, 46, 3.4, shade(dark, 0.08), 2);
-  p.ellipse(x + 20, floor - 79, 2.6, 2.4, "#f28b30");
-  for (const [wx, r] of [
-    [x + 15, 8],
-    [x + 52, 10],
-  ] as const) {
-    p.ellipse(wx, floor - r + 1, r, r, RUBBER);
-    p.ellipse(wx, floor - r + 1, r * 0.56, r * 0.56, "#c4cbd2");
-    p.ellipse(wx + 0.6, floor - r + 1.6, r * 0.42, r * 0.42, "#8a939c");
-    p.ellipse(wx, floor - r + 1, r * 0.17, r * 0.17, dark);
-  }
-  // Mast, chain, carriage and forks.
-  p.box(x + 66, floor - 74, 7, 72, celShade(dark, 0.3), 1.4);
-  p.box(x + 66, floor - 74, 3.4, 72, shade(dark, 0.14), 1.4);
-  p.rect(x + 70, floor - 70, 0.9, 56, "#aeb6be");
-  p.box(x + 73, floor - 24, 4, 21, "#59616b", 1);
-  p.box(x + 75, floor - 5, 29, 3.4, "#7d8791", [0, 1, 1.4, 1]);
-  p.rect(x + 76, floor - 5, 26, 0.9, "#dbe1e6");
 }

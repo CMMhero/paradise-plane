@@ -374,14 +374,26 @@ export function drawShelving(ctx: CanvasRenderingContext2D, o: RoomObject, now: 
     ctx.fillRect(x + 2, y + 2, w - 4, 1.4);
     ctx.fillStyle = UNIT_SIDE;
     ctx.fillRect(x + w - 3, y + 4, 3, front - y - 4);
-    // Seams between the top panels, and the end cap's darker lip.
-    ctx.fillStyle = "rgba(60,64,70,0.18)";
-    for (let k = 1; k < 3; k++) ctx.fillRect(x + 2, y + ((front - y) * k) / 3, w - 5, 1.2);
-    ctx.fillStyle = "#b3b7b4";
-    ctx.fillRect(x, front - 6, w, 6);
-    ctx.fillStyle = "#bcc0bd";
+    // Three pressed panels down the top: a shaded groove round a lit field.
+    const third = (front - y - 10) / 3;
+    for (let k = 0; k < 3; k++) {
+      const py = y + 5 + k * third;
+      ctx.fillStyle = "rgba(60,64,78,0.22)";
+      ctx.fillRect(x + 5, py, w - 14, third - 5);
+      ctx.fillStyle = "#d3d8d5";
+      ctx.fillRect(x + 6.2, py + 1.4, w - 15.2, third - 6.4);
+    }
+    ctx.fillStyle = "#a9afac";
+    ctx.fillRect(x, front - 5, w, 5);
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.fillRect(x + 1, front - 5, w - 2, 1);
+    ctx.fillStyle = "#8f9995";
     ctx.beginPath();
-    ctx.roundRect(x, front, w, 52, [0, 0, 4, 4]);
+    ctx.roundRect(x, front, w, 52, [0, 0, 3, 3]);
+    ctx.fill();
+    ctx.fillStyle = "#b7beba";
+    ctx.beginPath();
+    ctx.roundRect(x, front, w - 2.4, 50.4, [0, 0, 3, 3]);
     ctx.fill();
     ctx.fillStyle = "rgba(0,0,0,0.12)";
     ctx.fillRect(x, front, w, 2);
@@ -391,16 +403,26 @@ export function drawShelving(ctx: CanvasRenderingContext2D, o: RoomObject, now: 
     ctx.fillStyle = i % 2 ? FOLDER_BLUE : FOLDER_RED;
     ctx.fillRect(x + 8, front + 6, 3, 12);
     ctx.fillStyle = "rgba(64,70,76,0.6)";
-    ctx.fillRect(x + 14, front + 9, w - 26, 1.4);
-    ctx.fillRect(x + 14, front + 13, w - 30, 1.2);
+    ctx.font = "700 6.4px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`BAY ${i + 1}`, x + w / 2 + 1, front + 12.4);
     // A pull bar down the end panel's edge, then the crank wheel: three spokes, turning while its unit moves.
     ctx.fillStyle = "#8d959c";
     ctx.fillRect(x + 3, front + 22, 2.4, 24);
     // The crank wheel: three spokes, turning while its unit moves.
     const cx = x + w / 2;
     const cy = front + 34;
+    ctx.fillStyle = "rgba(40,44,58,0.2)";
+    ctx.beginPath();
+    ctx.arc(cx + 0.8, cy + 1.2, 11.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cfd5d2";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = "#3a3f46";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(cx, cy, 9, 0, Math.PI * 2);
     ctx.stroke();

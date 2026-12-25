@@ -9,3 +9,4 @@ export * from "./use-local-storage";
 export * from "./use-outside-click-detector";
 export * from "./use-platform-os";
 export * from "./use-close-on-back";
+export * from "./use-app-window";

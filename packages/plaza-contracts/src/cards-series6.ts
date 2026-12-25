@@ -313,7 +313,7 @@ const FAMILIES: readonly Fam[] = [
       [
         "dispenser",
         "Tissue Roll Dispenser",
-        "CENTRE PULL",
+        "CENTER PULL",
         "PP",
         "uncommon",
         "A toilet roll on the dining table. It has never been a problem here.",
@@ -475,7 +475,7 @@ const FAMILIES: readonly Fam[] = [
         "fold",
         "Laptop Stand Folding",
         "15 cm",
-        "ALUMINIUM",
+        "ALUMINUM",
         "common",
         "Raise the screen to your eyes. Then buy a keyboard, which is the plan.",
       ],
@@ -483,7 +483,7 @@ const FAMILIES: readonly Fam[] = [
         "riser",
         "Laptop Stand Riser",
         "20 cm",
-        "ALUMINIUM",
+        "ALUMINUM",
         "uncommon",
         "One bent plate, one hinge, and the double chin leaves the video call.",
       ],
@@ -499,7 +499,7 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "Notify", "You see it at once. That was the problem", 15],
     ],
     rows: [
-      ["desk", "Phone Stand", "70°", "ALUMINIUM", "common", "For watching the group chat without looking like it."],
+      ["desk", "Phone Stand", "70°", "ALUMINUM", "common", "For watching the group chat without looking like it."],
     ],
   },
   {
@@ -924,7 +924,7 @@ const FAMILIES: readonly Fam[] = [
       ],
       [
         "elbow",
-        "Elbow Blank Unbevelled",
+        "Elbow Blank Unbeveled",
         "PUSHED",
         "WPB",
         "common",
@@ -986,7 +986,7 @@ const FAMILIES: readonly Fam[] = [
     type: "Consumable · Welding wire spool",
     label: "WIRE",
     moves: [
-      ["●", "Feed", "Metres a minute, until the tip clogs", 25],
+      ["●", "Feed", "Meters a minute, until the tip clogs", 25],
       ["▲", "Match the Base", "The filler must suit the steel it joins", 15],
     ],
     rows: [
@@ -1085,7 +1085,7 @@ const FAMILIES: readonly Fam[] = [
       ],
       [
         "fail",
-        "Face Not Recognised",
+        "Face Not Recognized",
         "TRY AGAIN",
         "BEFORE COFFEE",
         "epic",
@@ -1099,7 +1099,7 @@ const FAMILIES: readonly Fam[] = [
     type: "Everyday · Filtered water · no gallon to lift",
     label: "STAGES",
     moves: [
-      ["◎", "Pour", "Hot, room or cold, and nobody carries 19 litres", 25],
+      ["◎", "Pour", "Hot, room or cold, and nobody carries 19 liters", 25],
       ["▲", "Change the Filter", "The light has been orange since March", 15],
     ],
     rows: [
@@ -1160,7 +1160,7 @@ const FAMILIES: readonly Fam[] = [
         "moka",
         "Moka Pot",
         "1.5 bar",
-        "ALUMINIUM",
+        "ALUMINUM",
         "uncommon",
         "Steam pushes the water up through the coffee. A boiler with good manners.",
       ],

@@ -1,7 +1,8 @@
-import { LOBBY_ROOMS, SEASON_IDS, type LobbyRoomDef } from "@plaza/contracts";
+import { LOBBY_ROOMS, privateRoom, SEASON_IDS, type LobbyRoomDef } from "@plaza/contracts";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { roomFootprints } from "./room-art";
 import {
+  decorIn,
   drawSeasonLight,
   drawSeasonLive,
   drawSeasonOverlay,
@@ -9,6 +10,7 @@ import {
   paintSeasonDecor,
   SEASON_DECOR,
   seasonArt,
+  seasonIn,
   seasonPlan,
   type Placed,
 } from "./season-decor";
@@ -106,12 +108,29 @@ describe("seasonPlan", { timeout: 120_000 }, () => {
     }
   });
 
-  test("every room gets some decor for every season, new rooms included", () => {
-    for (const room of LOBBY_ROOMS)
+  test("every room but the musholla and the restrooms gets some decor for every season, new rooms included", () => {
+    for (const room of LOBBY_ROOMS.filter(({ id }) => id !== "musholla" && !privateRoom(id)))
       for (const season of SEASON_IDS) {
         const plan = seasonPlan(room, season);
         expect(plan.items.length + plan.swags.length, `${room.id} ${season}`).toBeGreaterThan(0);
       }
+  });
+
+  test("the main lobby's tree stands by the glass front, off the stairs' floor, and only at Christmas", () => {
+    const room = LOBBY_ROOMS.find(({ id }) => id === "hallway")!;
+    const stairs = { x: 14, y: 566, w: 530, h: 170 };
+    for (const season of SEASON_IDS) {
+      const plan = seasonPlan(room, season);
+      const trees = plan.items.filter(({ prop }) => prop === "tree");
+      expect(trees, season).toHaveLength(season === "christmas" ? 1 : 0);
+      for (const tree of trees) {
+        expect(tree).toMatchObject({ x: 780, y: 729, variant: 1 });
+        expect(overlaps(boundsOf(tree), stairs)).toBe(false);
+      }
+      // Every floor prop of the season still finds its place.
+      for (const prop of new Set(decorIn(room, season).stand))
+        expect(plan.items.filter((it) => it.prop === prop).length, `${season} ${prop}`).toBeGreaterThan(0);
+    }
   });
 
   test("the same room and season always plan the same", () => {
@@ -140,9 +159,9 @@ describe("paintSeasonDecor", () => {
       const out = paintSeasonDecor(room, season, from) as unknown as ReturnType<typeof fakeCanvas>;
       expect(out).not.toBe(from);
       expect(out.width).toBe(from.width);
-      // More furniture leaves less floor to scatter on; it only has to paint something real.
+      // More furniture and wall things leave less room for decor; it only has to paint something real.
       // Its soft shadows are sprites (light-cast.ts), so copies count too.
-      expect(out.ctx!.calls.fill + out.ctx!.calls.drawImage, season).toBeGreaterThanOrEqual(20);
+      expect(out.ctx!.calls.fill + out.ctx!.calls.drawImage, season).toBeGreaterThanOrEqual(12);
     }
   });
 
@@ -153,6 +172,63 @@ describe("paintSeasonDecor", () => {
     expect(seasonArt(room, "halloween", base(room))).toBe(a);
     expect(seasonArt(room, "easter", base(room))).not.toBe(a);
   });
+});
+
+describe("the musholla keeps only its own days", () => {
+  const room = LOBBY_ROOMS.find(({ id }) => id === "musholla")!;
+  const own = ["ramadan", "lebaran", "iduladha"];
+  for (const season of SEASON_IDS)
+    test(season, () => {
+      stubDocument();
+      const belongs = own.includes(season);
+      expect(seasonIn(room, season)).toBe(belongs ? season : null);
+      const plan = seasonPlan(room, season);
+      expect(plan.swags.length + plan.webs.length).toBe(0);
+      for (const it of plan.items) expect(["fanous", "crescentStar", "floorLantern"]).toContain(it.prop);
+      expect(plan.items.length > 0).toBe(belongs);
+      expect(plan.items.length).toBeLessThanOrEqual(3);
+      const decor = decorIn(room, season);
+      expect([decor.particles, decor.tint, decor.windows ?? null, decor.banner]).toEqual([null, null, null, null]);
+
+      // Painted still, live, lit and drifting: nothing reaches the canvas on the other days.
+      const from = base(room);
+      expect(paintSeasonDecor(room, season, from) === from).toBe(!belongs);
+      const ctx = fakeContext();
+      const frame = {
+        room,
+        season,
+        now: Date.UTC(2026, 11, 24, 14, 0),
+        reducedMotion: false,
+        camera: { x: 0, y: 0, scale: 1 },
+        view: { width: room.size.width, height: room.size.height },
+      };
+      drawSeasonOverlay(ctx, { ...frame, width: 1600, height: 900 });
+      expect(ctx.calls).toEqual({ fill: 0, fillRect: 0, drawImage: 0 });
+      drawSeasonLive(ctx, frame);
+      drawSeasonLight(ctx, { ...frame, dark: 1 });
+      const drawn = ctx.calls.fill + ctx.calls.fillRect + ctx.calls.drawImage;
+      expect(drawn > 0).toBe(belongs);
+    });
+});
+
+test("nothing ever stands on the fire stairs' landings", () => {
+  const stairs = LOBBY_ROOMS.find((room) => room.id === "stairwell")!;
+  for (const season of SEASON_IDS) {
+    const { stand, scatter } = SEASON_DECOR[season];
+    const onFloor = [...stand, scatter?.prop];
+    for (const { prop } of seasonPlan(stairs, season).items) expect(onFloor, season).not.toContain(prop);
+  }
+});
+
+test("the restrooms get a wreath at most", () => {
+  for (const room of LOBBY_ROOMS.filter(({ id }) => privateRoom(id)))
+    for (const season of SEASON_IDS) {
+      const plan = seasonPlan(room, season);
+      expect(plan.swags).toHaveLength(0);
+      expect(plan.items.length).toBeLessThanOrEqual(season === "christmas" ? 1 : 0);
+      for (const it of plan.items) expect(it.prop).toBe("wreath");
+      expect(decorIn(room, season).particles).toBeNull();
+    }
 });
 
 describe("live layer", () => {
@@ -202,7 +278,7 @@ describe("live layer", () => {
 });
 
 describe("drawSeasonOverlay", () => {
-  const frame = { width: 1600, height: 900, now: 5000, dpr: 2 };
+  const frame = { room: LOBBY_ROOMS[0]!, width: 1600, height: 900, now: 5000, dpr: 2 };
 
   test("reduced motion draws no particles", () => {
     const ctx = fakeContext();

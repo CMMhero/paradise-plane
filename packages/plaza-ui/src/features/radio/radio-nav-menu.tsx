@@ -3,6 +3,7 @@ import { LogIn, LogOut, Pause, Play, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
+import { LoadError, LoadingBlocks } from "../../components/ui/load-state";
 import { Hint } from "../../components/ui/tooltip";
 import {
   HeaderWidgetCard,
@@ -156,7 +157,7 @@ function RoomRow({
                 aria-label={`Resume ${room.station.name}`}
               >
                 <Play />
-                Paused
+                Play
               </Button>
             ) : (
               <Button
@@ -282,7 +283,12 @@ function RoomsSection({
   const { href } = usePlazaLocation();
   const rooms = useRooms();
   const list = rooms.data;
-  if (!list) return <p className="text-14 text-secondary">{rooms.isError ? "The radio did not load." : "Loading…"}</p>;
+  if (!list)
+    return rooms.isError ? (
+      <LoadError onRetry={() => void rooms.refetch()}>The radio did not load.</LoadError>
+    ) : (
+      <LoadingBlocks className="h-11" />
+    );
   return (
     <HeaderWidgetSection heading="Rooms">
       <ul className="-mx-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto px-1">

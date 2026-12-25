@@ -47,7 +47,7 @@ describe("pose table", () => {
     expect(figurePoseOf("sit", "smile", 1, 1, 0).pose.crouch).toBe(0);
     expect(figurePoseOf("jump", "smile", 1, 1, 0).pose.crouch).toBe(0);
   });
-  test("leaning goes toward the neighbour and reaches onto their side", () => {
+  test("leaning goes toward the neighbor and reaches onto their side", () => {
     const left = figurePoseOf("lean", "smile", 0, -1, 0);
     const right = figurePoseOf("lean", "smile", 0, 1, 0);
     expect(left.lean).toBeLessThan(0);
@@ -131,7 +131,7 @@ describe("layout and capture size", () => {
 });
 
 describe("filters", () => {
-  test("none leaves pixels alone, mono makes grey, sepia warms, cool leans blue", () => {
+  test("none leaves pixels alone, mono makes gray, sepia warms, cool leans blue", () => {
     expect(filterColour("none", 10, 20, 30)).toEqual([10, 20, 30]);
     const [r, g, b] = filterColour("mono", 200, 50, 20);
     expect(r).toBe(g);
@@ -192,7 +192,7 @@ function fakeDeps(over: Partial<BoothDeps> = {}) {
     now: () => clock,
     self: () => ({ sub: "ana", x: booth.stand.x, y: booth.stand.y }),
     booth: () => booth,
-    person: (sub) => ({ avatar: DEFAULT_AVATAR, initials: sub.slice(0, 2), name: sub }),
+    person: (sub) => ({ avatar: DEFAULT_AVATAR, name: sub }),
     roomName: () => "Lounge",
     walk: () => undefined,
     setTimer: (fn, ms) => timers.push({ at: clock + ms, fn }) as unknown,

@@ -48,12 +48,31 @@ async function call<T>(path: string, init: RequestInit, parse?: (body: unknown) 
 
 export const fetchCollectionMe = () => call("/collection/me", { method: "GET" }, (b) => CollectionMe.parse(b));
 
+/**
+ * A large answer (about 1,700 items), so it is kept this long. What changes it asks again by itself: a pack, the
+ * shop, a new style, and new XP through the lobby's `use-live-progress`.
+ */
+export const COLLECTION_FRESH_MS = 5 * 60_000;
+
 export function useCollectionMe() {
-  return useQuery({ queryKey: COLLECTION_ME_KEY, queryFn: fetchCollectionMe, refetchOnWindowFocus: true });
+  return useQuery({
+    queryKey: COLLECTION_ME_KEY,
+    queryFn: fetchCollectionMe,
+    staleTime: COLLECTION_FRESH_MS,
+    refetchOnWindowFocus: true,
+  });
 }
 
-export const putEquip = (body: PutEquip) =>
-  call("/collection/equip", { method: "PUT", body: JSON.stringify(body) }, (b) => EquippedStyles.parse(b));
+/** Fired on `window` once you wear something else: Space keeps its own copy of the styles and reads them again. */
+export const STYLES_CHANGED_EVENT = "plaza:styles-changed";
+
+export const putEquip = async (body: PutEquip) => {
+  const worn = await call("/collection/equip", { method: "PUT", body: JSON.stringify(body) }, (b) =>
+    EquippedStyles.parse(b),
+  );
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(STYLES_CHANGED_EVENT));
+  return worn;
+};
 
 /** What each person wears. Empty `subs` never fetches. */
 export const fetchStyles = (subs: readonly string[]) =>

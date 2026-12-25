@@ -2,7 +2,7 @@
  * Every keyboard shortcut of the lobby, in one table. The key handler, the hint badges on the
  * HUD buttons, their tooltips and the cheat sheet (opened with `?`; it has no button) all read it,
  * so a key is defined once. / opens the chat with a command started. T, G and P open the one chat panel on its Chat, Messages or People
- * tab; R opens the room picker behind the room chip.
+ * tab; M and R open the rooms and the map.
  *
  * Walking uses W A S D and the arrow keys, and the number keys play your favourite emotes, so no
  * shortcut takes those (Apps is Shift+A because A walks left). Shortcuts never fire while you
@@ -15,13 +15,13 @@ export type ShortcutId =
   | "interact"
   | "cycle"
   | "rest"
-  | "rooms"
   | "people"
   | "messages"
   | "map"
   | "apps"
   | "look"
   | "showcase"
+  | "you"
   | "collection"
   | "packs"
   | "inventory"
@@ -84,11 +84,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: "Pick another thing in reach for E (Shift+Tab goes back)",
   },
   { id: "rest", key: "z", shift: false, label: "Z", action: "Lie down on the nearest bed or hammock, or wake up" },
-  { id: "rooms", key: "r", shift: false, label: "R", action: "Switch room" },
   { id: "people", key: "p", shift: false, label: "P", action: "People online (in the chat panel)" },
   { id: "messages", key: "g", shift: false, label: "G", action: "Messages (in the chat panel)" },
-  { id: "map", key: "m", shift: false, label: "M", action: "Map of the building: tap a room to walk there" },
+  {
+    id: "map",
+    key: "m",
+    shift: false,
+    also: ["r"],
+    label: "M",
+    action: "Rooms and map: go to a room, or walk there",
+  },
   { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
+  { id: "you", key: "y", shift: false, label: "Y", action: "Your card: inventory, look, showcase and profile" },
   { id: "look", key: "l", shift: false, label: "L", action: "Your look" },
   { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: see your rarest finds beside your figure" },
   // Not B: the Konami code ends in B A, and B would open the panel halfway through it.

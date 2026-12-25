@@ -1,20 +1,22 @@
-import { ArrowLeft, ExternalLink, LogIn, LogOut, Pause, Play } from "lucide-react";
+import { ExternalLink, LogIn, LogOut, Pause, Play } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
+import { LoadError, LoadingBlocks } from "../../components/ui/load-state";
+import { PageHeader } from "../../components/ui/page-header";
 import { safeHref } from "../../lib/safe-href";
 import { ListenersList } from "./listeners-list";
 import { LiveBadge } from "./live-badge";
 import { useJoined, VolumeControl, type Me } from "./now-playing";
 import { OFF_COPY, playerStatusCopy } from "./radio-format";
 import { radioPlayer } from "./radio-player";
-import { RoomBadge } from "./rooms-grid";
+import { ROOMS_BACK, StationArt } from "./rooms-grid";
 import { useRadioSnapshot, useRooms } from "./use-radio";
 
 /**
  * A 24/7 station's page: what it is, Play or Leave, volume, and who is listening. No queue, no
  * votes: the station plays what it plays. The sound comes straight from the station.
  */
-export function LiveStationView({ station, me, onBack }: { station: string; me: Me; onBack: () => void }) {
+export function LiveStationView({ station, me }: { station: string; me: Me }) {
   const snapshot = useRadioSnapshot(station);
   // The room list carries the card details (description, source, colour); it is usually cached already.
   const info = useRooms().data?.rooms.find((room) => room.station.id === station)?.live_station ?? null;
@@ -30,63 +32,63 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
     return () => clearInterval(timer);
   }, [station, off]);
 
-  const back = (
-    <Button variant="ghost" size="sm" onClick={onBack} className="self-start">
-      <ArrowLeft />
-      Rooms
-    </Button>
-  );
   if (!data)
     return (
-      <div className="flex flex-col gap-3">
-        {back}
-        <p className={snapshot.isError ? "text-14 text-danger-primary" : "text-14 text-secondary"} role="status">
-          {snapshot.isError ? "This station is gone or does not exist." : "Loading…"}
-        </p>
+      <div className="flex flex-col gap-4">
+        <PageHeader title="Station" back={ROOMS_BACK} />
+        {snapshot.isError ? (
+          <LoadError>This station is gone or does not exist.</LoadError>
+        ) : (
+          <LoadingBlocks count={1} className="h-44" />
+        )}
       </div>
     );
   const status = player.station === station ? playerStatusCopy(player.status, player.error, player.note) : null;
-  const color = info?.color ?? "#6366f1";
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {back}
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-18 font-semibold">
-          <RoomBadge emoji={data.station.emoji} className="size-8 text-16" />
-          <span className="truncate">{data.station.name}</span>
-          <LiveBadge />
-        </h2>
-      </div>
+      <PageHeader
+        back={ROOMS_BACK}
+        title={
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 truncate">{data.station.name}</span>
+            <LiveBadge />
+          </span>
+        }
+      />
       <div className="grid gap-4 @4xl/page:grid-cols-[minmax(0,1fr)_18rem]">
-        <section
-          aria-label="Now playing"
-          className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5"
-          style={{ borderTop: `3px solid ${color}` }}
-        >
-          <div className="flex flex-col gap-1">
-            <p className="text-12 font-medium text-secondary">
-              {[info?.genre ?? data.autoplay?.preset.genre, "24/7"].filter(Boolean).join(" · ")}
-            </p>
-            {info?.description && <p className="text-16">{info.description}</p>}
-            {info?.source && (
-              <p className="text-12 text-secondary">
-                From{" "}
-                {safeHref(info.homepage_url) ? (
-                  <a
-                    href={safeHref(info.homepage_url)}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 text-accent-primary underline-offset-4 hover:underline"
-                  >
-                    {info.source}
-                    <ExternalLink className="size-3" aria-hidden />
-                  </a>
-                ) : (
-                  info.source
-                )}
-                . Played straight from the station.
+        <section aria-label="Now playing" className="flex min-w-0 flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5">
+          <div className="flex items-center gap-4">
+            <StationArt
+              emoji={data.station.emoji}
+              artwork={info?.artwork_url ?? null}
+              color={info?.color ?? null}
+              className="size-20 text-24 @xl/page:size-24"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-12 font-medium text-secondary">
+                {[info?.genre ?? data.autoplay?.preset.genre, "24/7"].filter(Boolean).join(" · ")}
               </p>
-            )}
+              {info?.description && <p className="text-16">{info.description}</p>}
+              {info?.source && (
+                <p className="text-12 text-secondary">
+                  From{" "}
+                  {safeHref(info.homepage_url) ? (
+                    <a
+                      href={safeHref(info.homepage_url)}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex items-center gap-1 text-accent-primary underline-offset-4 hover:underline"
+                    >
+                      {info.source}
+                      <ExternalLink className="size-3" aria-hidden />
+                    </a>
+                  ) : (
+                    info.source
+                  )}
+                  . Played straight from the station.
+                </p>
+              )}
+            </div>
           </div>
           {data.off ? (
             <p className="text-14 text-secondary" role="status">{`${OFF_COPY[data.off]}.`}</p>

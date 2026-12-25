@@ -2,6 +2,7 @@ import { floorOf, roomsByFloor, type LobbyFloorId, type LobbyRoomId } from "@pla
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
+import { RoomIcon } from "./line-icon";
 
 type Props = {
   /** The room the lift is in: its floor is the one you are on. */
@@ -14,7 +15,7 @@ type Props = {
 
 /**
  * The lift's panel: one big button per floor, top floor first like a real lift, each listing its
- * rooms and how many people are up there. Your own floor is lit and cannot be picked.
+ * rooms and how many people are there. Your own floor is lit and cannot be picked.
  */
 export function LiftPicker({ room, counts, onPick, onClose }: Props) {
   const here = floorOf(room);
@@ -22,7 +23,7 @@ export function LiftPicker({ room, counts, onPick, onClose }: Props) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[24rem]">
-        <DialogTitle>🛗 Lift</DialogTitle>
+        <DialogTitle>Lift</DialogTitle>
         <DialogDescription>Pick a floor. The doors open at that floor's lift.</DialogDescription>
         <ul className="flex flex-col gap-2">
           {floors.map(({ floor, rooms }) => {
@@ -51,12 +52,17 @@ export function LiftPicker({ room, counts, onPick, onClose }: Props) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-14 font-medium">{floor.name}</span>
-                    <span className="block text-12 text-secondary">
-                      {rooms.map((candidate) => `${candidate.emoji} ${candidate.name}`).join(" · ")}
+                    <span className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-12 text-secondary">
+                      {rooms.map((candidate) => (
+                        <span key={candidate.id} className="inline-flex items-center gap-1">
+                          <RoomIcon room={candidate} className="size-3.5" />
+                          {candidate.name}
+                        </span>
+                      ))}
                     </span>
                   </span>
                   <span className="text-right text-12 text-secondary tabular-nums">
-                    {current ? "You're here" : `${people} up there`}
+                    {current ? "You're here" : `${people} there`}
                   </span>
                 </Button>
               </li>

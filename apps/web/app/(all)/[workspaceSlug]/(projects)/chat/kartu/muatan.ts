@@ -56,6 +56,9 @@ export const formatDurasi = (detik: number): string => {
 
 export type TStatusPersetujuan = "menunggu" | "disetujui" | "ditolak";
 
+/** Satu kolom yang berubah: "sebelum > sesudah", atau butir yang ditambah dan dilepas. */
+export type TUbahan = { field: string; lama: string; baru: string; tambah: string[]; hapus: string[] };
+
 export type TKartuTugas = {
   aksi: string;
   aktor: string;
@@ -69,6 +72,7 @@ export type TKartuTugas = {
     judul: string;
     state: string;
     stateGroup: string;
+    prioritas: string;
     tenggat: string;
     assignees: string[];
   } | null;
@@ -79,26 +83,33 @@ export type TKartuTugas = {
     deskripsi: string;
     /** Kabar lebur (plane/utils/gabung_kabar.py): komentar baru yang terkumpul. */
     jumlahKomentar: number;
-    /** Kabar lebur: kolom yang masih berubah, sudah diringkas jadi teks. */
-    perubahan: string[];
+    /** Kolom yang berubah: satu dari kabar biasa, beberapa dari kabar lebur. */
+    perubahan: TUbahan[];
     /** Kabar lebur yang semua perubahannya dibatalkan (A -> B -> A). */
     batal: boolean;
   };
   persetujuan: { id: string; projectId: string; status: TStatusPersetujuan; pemohon: string; alasan: string } | null;
 };
 
-/** Satu entri `detail.perubahan` jadi teks pendek: "state → Done", "labels +Bug -Lama". */
-const bacaPerubahan = (v: unknown, label: TLabelSebutan): string => {
+/** Nilai kolom ini alamat berkas atau tautan, tidak terbaca sebagai "sebelum > sesudah". */
+const KOLOM_TANPA_NILAI = new Set(["attachment", "link"]);
+
+const bacaUbahan = (v: unknown, label: TLabelSebutan): TUbahan | null => {
   const p = objek(v);
-  const nama = teks(p.field).replace(/_/g, " ");
-  if (!nama) return "";
-  const satuBaris = (x: unknown) => teksDariHtml(teks(x), label).replace(/\n/g, " ");
-  if (Array.isArray(p.tambah) || Array.isArray(p.hapus)) {
-    const daftar = (x: unknown) => (Array.isArray(x) ? x.map(satuBaris).filter(Boolean) : []);
-    const butir = [...daftar(p.tambah).map((x) => `+${x}`), ...daftar(p.hapus).map((x) => `-${x}`)];
-    return butir.length > 0 ? `${nama} ${butir.join(" ")}` : nama;
-  }
-  return `${nama} → ${satuBaris(p.baru) || "-"}`;
+  const field = teks(p.field);
+  // `comment` bukan kolom: isinya sudah jadi kutipan.
+  if (!field || field === "comment" || field === "None") return null;
+  // Server menulis nilai kosong sebagai teks "None" (str(None) di Python).
+  const satuBaris = (x: unknown) =>
+    KOLOM_TANPA_NILAI.has(field) || x === "None" ? "" : teksDariHtml(teks(x), label).replace(/\n/g, " ");
+  const daftar = (x: unknown) => (Array.isArray(x) ? x.map(satuBaris).filter(Boolean) : []);
+  return {
+    field,
+    lama: satuBaris(p.lama),
+    baru: satuBaris(p.baru),
+    tambah: daftar(p.tambah),
+    hapus: daftar(p.hapus),
+  };
 };
 
 /** `label` mengganti sebutan di HTML kartu lama (lihat teks-html.ts). */
@@ -122,6 +133,7 @@ export const bacaKartuTugas = (muatan: unknown, label: TLabelSebutan): TKartuTug
           judul: teks(tugas.judul),
           state: teks(tugas.state),
           stateGroup: teks(tugas.state_group),
+          prioritas: teks(tugas.prioritas),
           tenggat: teks(tugas.tenggat),
           assignees: Array.isArray(tugas.assignees) ? tugas.assignees.map(teks).filter(Boolean) : [],
         }
@@ -132,9 +144,9 @@ export const bacaKartuTugas = (muatan: unknown, label: TLabelSebutan): TKartuTug
       verb: teks(detail.verb),
       deskripsi: teksDariHtml(teks(detail.deskripsi), label),
       jumlahKomentar: angka(detail.jumlah_komentar) ?? 0,
-      perubahan: (Array.isArray(detail.perubahan) ? detail.perubahan : [])
-        .map((p) => bacaPerubahan(p, label))
-        .filter(Boolean),
+      perubahan: (Array.isArray(detail.perubahan) && detail.perubahan.length > 0 ? detail.perubahan : [detail])
+        .map((p) => bacaUbahan(p, label))
+        .filter((p): p is TUbahan => p !== null),
       batal: detail.batal === true,
     },
     persetujuan: teks(persetujuan.id)
@@ -146,5 +158,34 @@ export const bacaKartuTugas = (muatan: unknown, label: TLabelSebutan): TKartuTug
           alasan: teks(persetujuan.alasan),
         }
       : null,
+  };
+};
+
+/** Keputusan yang diketahui dari tempat lain di percakapan: kartu hasil, atau tombol yang baru ditekan. */
+export type TPemutus = { status: Exclude<TStatusPersetujuan, "menunggu">; oleh: string; pada: string };
+
+/** Status persetujuan satu kartu; null = bukan kartu persetujuan. `diketahui` menang atas status di
+ * kartunya: riwayat lama tidak ikut ditarik ulang. */
+export const statusKartu = (
+  jenis: string | undefined,
+  kartu: TKartuTugas,
+  diketahui?: TStatusPersetujuan | undefined
+): TStatusPersetujuan | null => {
+  if (jenis !== "persetujuan") return null;
+  if (kartu.detail.verb === "approved") return "disetujui";
+  if (kartu.detail.verb === "rejected") return "ditolak";
+  return diketahui ?? kartu.persetujuan?.status ?? "menunggu";
+};
+
+export type TKartuRilis = { versi: string; tanggal: string; entri: { jenis: string; teks: string }[] };
+
+export const bacaKartuRilis = (muatan: unknown): TKartuRilis => {
+  const m = objek(muatan);
+  return {
+    versi: teks(m.versi),
+    tanggal: teks(m.tanggal),
+    entri: (Array.isArray(m.entri) ? m.entri.map(objek) : [])
+      .map((e) => ({ jenis: teks(e.type), teks: teks(e.text) }))
+      .filter((e) => e.teks),
   };
 };

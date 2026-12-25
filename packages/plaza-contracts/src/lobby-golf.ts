@@ -67,8 +67,8 @@ export const GOLF_OBJECTS: readonly RoomObject[] = [
 
 /** A bench by the rack to wait your turn on. */
 export const GOLF_SEATS: readonly Seat[] = [
-  { id: "golf-bench-1", x: 1508, y: 690, kind: "bench", facing: "down" },
-  { id: "golf-bench-2", x: 1558, y: 690, kind: "bench", facing: "down" },
+  { id: "golf-bench-1", x: 1494, y: 690, kind: "bench", facing: "down" },
+  { id: "golf-bench-2", x: 1562, y: 690, kind: "bench", facing: "down" },
 ];
 
 export const inGolfCourse = (p: { x: number; y: number }, margin = 0): boolean =>

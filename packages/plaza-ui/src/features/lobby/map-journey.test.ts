@@ -18,7 +18,7 @@ const trip = (room: Parameters<typeof startJourney>[1], to: Journey["target"], n
 };
 
 describe("a journey from the map", () => {
-  test("starts only when there is a way, and can be cancelled", () => {
+  test("starts only when there is a way, and can be canceled", () => {
     expect(startJourney({ room: "gym", at: null, label: "Gym" }, "hallway", 0)).toBe(true);
     expect(journeyNow()?.target.room).toBe("gym");
     cancelJourney();

@@ -9,6 +9,7 @@ import {
 } from "@plaza/contracts";
 import { partLabel } from "../../features/lobby/avatar-parts";
 import type { UnlockField } from "@plaza/contracts";
+import { howFor } from "./item-how";
 
 /** One thing on the shelf, joined with what the Collection says about it for this person. */
 export type ShopEntry = ShopItem & {
@@ -17,6 +18,8 @@ export type ShopEntry = ShopItem & {
   worn: boolean;
   /** Every way to get it, in words with the person's progress. */
   requirement: string;
+  /** The tile's hint: how it was got, or every way to get it. */
+  how: string;
 };
 
 export type ShopSort = "price" | "price-desc" | "name";
@@ -56,11 +59,21 @@ export function shopEntries(me: CollectionMe): ShopEntry[] {
       ),
     ].map(([key, row]) => [key, row]),
   );
+  const how = howFor(me);
   return SHOP_ITEMS.flatMap((item) => {
     const row = rows.get(item.key);
     // Not listed by the server (an older one, or an item it does not know): it cannot be sold.
     if (!row) return [];
-    return [{ ...item, name: shopName(item), owned: row.owned, worn: row.equipped, requirement: row.requirement }];
+    return [
+      {
+        ...item,
+        name: shopName(item),
+        owned: row.owned,
+        worn: row.equipped,
+        requirement: row.requirement,
+        how: how(row),
+      },
+    ];
   });
 }
 

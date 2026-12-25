@@ -422,7 +422,22 @@
     "preview_rejected": "Menolak {count} tugas",
     "preview_assigned": "Memberi {count} tugas",
     "preview_mentioned": "{count} sebutan",
-    "preview_updated": "{count} pembaruan tugas"
+    "preview_updated": "{count} pembaruan tugas",
+    "kind_approval": "Persetujuan",
+    "kind_assignment": "Penugasan",
+    "kind_mention": "Sebutan",
+    "kind_comment": "Komentar",
+    "kind_update": "Pembaruan",
+    "kind_department": "Departemen",
+    "kind_deadline": "Tenggat",
+    "kind_request": "Permintaan departemen",
+    "kind_message": "Pesan",
+    "kind_release": "Rilis",
+    "kind_notice": "Pemberitahuan",
+    "call_ended": "Selesai",
+    "call_missed": "Tak terjawab",
+    "call_again": "Telepon lagi",
+    "changed_to": "menjadi"
   },
   "changelog_ui": {
     "title": "Yang baru",
@@ -515,7 +530,6 @@
     "load_older": "Muat pesan lama",
     "empty_thread": "Belum ada pesan. Mulai dari sini.",
     "open_in_chat": "Buka di Obrolan",
-    "files_in_chat": "Lampiran dan panggilan ada di Obrolan.",
     "unread_messages": "Pesan belum dibaca",
     "editing_message": "Menyunting pesan",
     "replying_to": "Membalas {name}",
@@ -557,6 +571,9 @@
     "pinned_count": "Pesan tersemat {current} dari {count}",
     "jump_to_message": "Buka pesan",
     "jump_to_latest": "Ke pesan terbaru",
+    "new_messages_count": "{count, plural, other{# pesan baru}}",
+    "retry_named": "Ulangi {name}",
+    "attach_photo": "Foto atau video",
     "show_pinned": "Tampilkan semua pesan tersemat",
     "hide_pinned": "Sembunyikan pesan tersemat",
     "file": "Berkas",
@@ -1173,6 +1190,8 @@
     "event_property_change_description": "Prioritas, label, tanggal, lampiran, dan isian lain di tugas yang melibatkan Anda.",
     "event_chat": "Pesan obrolan",
     "event_chat_description": "Pesan langsung. Email hanya dikirim kalau pesannya lama tidak dibaca.",
+    "event_plaza": "Paradise Plaza",
+    "event_plaza_description": "Bungkus yang menunggu Anda di Plaza. Paling banyak seminggu sekali, pada jam kantor, dan berhenti jika beberapa kali Anda abaikan.",
     "digest_title": "Ringkasan harian",
     "digest_sections_description": "Pilih isi ringkasannya. Kalau semua bagian dimatikan, ringkasan tidak dikirim.",
     "digest_terlambat": "Terlambat",
@@ -1189,7 +1208,8 @@
     "inbox_approval_overdue": "{count, plural, other{Menunggu persetujuan Anda, terlambat # hari}}",
     "inbox_due_today": "Jatuh tempo hari ini",
     "inbox_due_in": "{count, plural, one{Jatuh tempo besok} other{Jatuh tempo # hari lagi}}",
-    "inbox_chat_messages": "{count, plural, one{mengirimi Anda pesan} other{mengirimi Anda # pesan}}"
+    "inbox_chat_messages": "{count, plural, one{mengirimi Anda pesan} other{mengirimi Anda # pesan}}",
+    "inbox_plaza_packs": "{count, plural, other{Ada # bungkus yang belum Anda buka}}"
   },
   "appearance_ui": {
     "scheme": "Skema warna",
@@ -1837,7 +1857,9 @@
     "lobby_tools": {
       "create_failed": "Work item gagal dibuat. Coba lagi.",
       "update_failed": "Work item tidak bisa diubah. Coba lagi.",
-      "untitled": "Tanpa judul"
+      "untitled": "Tanpa judul",
+      "page_outside": "Halaman ini dibuka di luar lobby.",
+      "page_failed": "Halaman ini tidak bisa ditampilkan di sini. Buka di tab baru."
     },
     "destinations": {
       "arena_leaderboard": "Papan peringkat",

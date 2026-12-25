@@ -85,27 +85,8 @@
 .tcg-pk {
   position: absolute;
   inset: 0;
-  background: var(--pk-bg);
+  background: var(--pk-plate);
   filter: drop-shadow(0 26px 30px rgba(0, 0, 0, 0.55));
-}
-.tcg-pk::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: color-dodge;
-  opacity: var(--pk-foil, 0.5);
-  background: repeating-linear-gradient(
-    115deg,
-    #ff2a6d 0%,
-    #ffcf3a 5%,
-    #3affb0 10%,
-    #3ac8ff 15%,
-    #b13aff 20%,
-    #ff2a6d 25%
-  );
-  background-size: 300% 300%;
-  background-position: calc(var(--px)*100%) calc(var(--py)*100%);
-  filter: var(--pk-foil-filter, brightness(0.45) contrast(1.6));
 }
 /* plastic: pillowed edges, glossy streaks that follow the tilt, wrinkles near the seals */
 .tcg-plastic {
@@ -114,22 +95,22 @@
   pointer-events: none;
   z-index: 3;
   background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent 7%, transparent 93%, rgba(0, 0, 0, 0.55)),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 5%, transparent 95%, rgba(0, 0, 0, 0.45)),
     radial-gradient(140% 70% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.35)),
     linear-gradient(
       90deg,
       transparent calc(var(--px)*40% + 4%),
-      rgba(255, 255, 255, 0.55) calc(var(--px)*40% + 9%),
+      rgba(255, 255, 255, 0.26) calc(var(--px)*40% + 9%),
       rgba(255, 255, 255, 0.08) calc(var(--px)*40% + 13%),
       transparent calc(var(--px)*40% + 20%)
     ),
     linear-gradient(
       90deg,
       transparent calc(var(--px)*30% + 58%),
-      rgba(255, 255, 255, 0.22) calc(var(--px)*30% + 61%),
+      rgba(255, 255, 255, 0.12) calc(var(--px)*30% + 61%),
       transparent calc(var(--px)*30% + 66%)
     ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 30%, transparent 75%, rgba(255, 255, 255, 0.08));
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 30%);
 }
 .tcg-plastic::after {
   content: "";
@@ -151,14 +132,8 @@
   z-index: 4;
   pointer-events: none;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.28) 0 2px,
-      rgba(255, 255, 255, 0.04) 2px 4px,
-      rgba(0, 0, 0, 0.3) 4px 6px
-    ),
-    linear-gradient(180deg, rgba(220, 235, 255, 0.35), rgba(160, 190, 230, 0.15));
-  backdrop-filter: saturate(0.6) brightness(1.15);
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, transparent 1px 3px, rgba(0, 0, 0, 0.32) 3px 5px),
+    var(--pk-metal);
 }
 .tcg-crimp.tcg-t {
   top: 0;
@@ -172,128 +147,35 @@
     0 -2px 0 rgba(0, 0, 0, 0.35),
     0 -4px 8px rgba(0, 0, 0, 0.25);
 }
-.tcg-pk-mark {
-  display: block;
-  flex: none;
-  width: 4.6cqw;
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4));
-}
-.tcg-pk-brand {
+/* The set's name is part of the picture; tier and count share the one line between it and the crimp. */
+.tcg-pk-count {
   position: absolute;
-  /* Under the tear line (11%), so the dashed guide never runs through it. */
-  top: 13cqh;
+  z-index: 3;
   left: 4cqw;
   right: 4cqw;
+  bottom: calc(7cqh + 2.4cqw);
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
-  gap: 1.4cqw;
-  z-index: 1;
-  color: var(--pk-title);
+  gap: 2.4cqw;
   white-space: nowrap;
-  overflow: hidden;
+  text-shadow: 0 0.4cqw 0.9cqw rgb(0 0 0 / 0.75);
 }
-.tcg-pk-brand b {
-  font: 800 3.2cqw/1 var(--tcg-sans);
+.tcg-pk-count em {
+  font: 800 6cqw/1 var(--tcg-cond);
+  font-style: normal;
   letter-spacing: 0.12em;
-}
-.tcg-pk-brand small {
-  font: 700 2.6cqw/1 var(--tcg-sans);
-  letter-spacing: 0.12em;
-  color: var(--pk-sub);
-}
-/*
- * The small details line sits on its own dark pill, like the note under it, so it reads on every
- * wrapper: the bright platinum one ends almost white at the foot, where light text on the bare
- * material disappears.
- */
-.tcg-pk-foot small {
-  display: table;
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 0.6cqw 2.6cqw;
-  border-radius: 99px;
-  background: var(--pk-foot-bg);
-  color: var(--pk-foot-fg);
-  font: 700 2.3cqw/1.35 var(--tcg-sans);
-  letter-spacing: 0.1em;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-}
-.tcg-pk-mark svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-/* the art window: a framed panel in the middle of the body, the valve standing out of it */
-.tcg-pk-art {
-  position: absolute;
-  left: 10cqw;
-  right: 10cqw;
-  top: 38.5cqh;
-  height: 33cqh;
-  display: grid;
-  place-items: center;
-  z-index: 1;
-  overflow: hidden;
-  border-radius: 3cqw;
-  background:
-    radial-gradient(80% 60% at 50% 45%, rgba(255, 255, 255, 0.16), transparent 70%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.38));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    inset 0 2cqw 5cqw rgba(0, 0, 0, 0.35),
-    0 0 0 1.4cqw rgba(0, 0, 0, 0.12);
-}
-.tcg-pk-art img {
-  width: 112%;
-  height: 112%;
-  object-fit: contain;
-  filter: drop-shadow(0 4cqw 6cqw rgba(0, 0, 0, 0.6));
-}
-.tcg-pk-logo {
-  position: absolute;
-  top: 17.5cqh;
-  left: 6cqw;
-  right: 6cqw;
-  text-align: center;
-  z-index: 1;
-}
-.tcg-pk-logo b {
-  display: block;
-  font: 800 16cqw/1 var(--tcg-cond);
-  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--pk-title);
-  text-shadow:
-    0 2px 0 var(--pk-title-sh),
-    0 -1px 0 rgba(255, 255, 255, 0.35),
-    0 0 18px var(--pk-glow);
-  white-space: nowrap;
-  overflow: hidden;
 }
-.tcg-pk-logo small {
+.tcg-pk-count small {
+  font: 600 5cqw/1 var(--tcg-sans);
+  color: rgb(255 255 255 / 0.86);
+}
+.tcg-note {
   display: block;
-  font: 700 2.6cqw/1 var(--tcg-sans);
-  letter-spacing: 0.2em;
-  color: var(--pk-sub);
-}
-.tcg-pk-foot {
-  position: absolute;
-  bottom: 9.5cqh;
-  left: 6cqw;
-  right: 6cqw;
-  text-align: center;
-  color: var(--pk-sub);
-  z-index: 1;
-}
-.tcg-pk-foot span {
-  display: table;
-  margin: 1cqh auto 0;
-  padding: 1.2cqw 3.4cqw;
-  border-radius: 99px;
-  background: var(--pk-foot-bg);
-  color: var(--pk-foot-fg);
-  font: 700 2.9cqw/1.2 var(--tcg-sans);
-  letter-spacing: 0.08em;
+  color: #e8ecf2;
+  font-weight: 600;
 }
 .tcg-tear-notch {
   position: absolute;
@@ -364,31 +246,27 @@
   left: 9%;
   right: 9%;
   top: calc(var(--tear) + 2%);
-  height: 70%;
+  aspect-ratio: 63 / 88;
 }
-.tcg-pk-mouth span {
+.tcg-pk-mouth > span {
   position: absolute;
   inset: 0;
-  border-radius: 3cqw;
-  background:
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.08) 0 6px, transparent 6px 12px),
-    linear-gradient(160deg, #1d2a40, #33406a 50%, #1a2236);
-  border: 1.2cqw solid #e8ecf2;
+  border-radius: 3.6cqw;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
 }
-.tcg-pk-mouth span:nth-child(2) {
+.tcg-pk-mouth > span:nth-child(2) {
   rotate: -3deg;
 }
-.tcg-pk-mouth span:nth-child(3) {
+.tcg-pk-mouth > span:nth-child(3) {
   rotate: 2.5deg;
 }
-.tcg-pack.tcg-ripped .tcg-pk-mouth span {
+.tcg-pack.tcg-ripped .tcg-pk-mouth > span {
   animation: tcg-slide-out 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
-.tcg-pack.tcg-ripped .tcg-pk-mouth span:nth-child(2) {
+.tcg-pack.tcg-ripped .tcg-pk-mouth > span:nth-child(2) {
   animation-delay: 0.06s;
 }
-.tcg-pack.tcg-ripped .tcg-pk-mouth span:nth-child(3) {
+.tcg-pack.tcg-ripped .tcg-pk-mouth > span:nth-child(3) {
   animation-delay: 0.12s;
 }
 @keyframes tcg-slide-out {
@@ -466,23 +344,28 @@
     filter: brightness(0.6);
   }
 }
-.tcg-stack .tcg-card.tcg-glow-rare .tcg-back {
+.tcg-stack .tcg-card:is(.tcg-glow-rare, .tcg-glow-big) .tcg-back {
   box-shadow:
     0 0 0 0.6cqw var(--rc),
     0 0 10cqw var(--rc);
 }
-.tcg-stack .tcg-card.tcg-glow-rare .tcg-flip.tcg-down {
+/* The glow pulses on the back itself. A filter on `.tcg-flip` would flatten its 3D: the browser then drops the back
+   and shows the face, mirrored, before the turn. */
+.tcg-stack .tcg-card.tcg-glow-rare .tcg-back {
   animation: tcg-pulse 1.4s ease-in-out infinite;
 }
 @keyframes tcg-pulse {
   50% {
-    filter: drop-shadow(0 0 22px var(--rc)) brightness(1.15);
+    box-shadow:
+      0 0 0 0.8cqw var(--rc),
+      0 0 18cqw 2cqw var(--rc);
   }
 }
+.tcg-stack .tcg-card.tcg-glow-big .tcg-back {
+  animation: tcg-pulse 1s ease-in-out infinite;
+}
 .tcg-stack .tcg-card.tcg-glow-big .tcg-flip.tcg-down {
-  animation:
-    tcg-pulse 1s ease-in-out infinite,
-    tcg-quiver 2s ease-in-out infinite;
+  animation: tcg-quiver 2s ease-in-out infinite;
 }
 @keyframes tcg-quiver {
   0%,
@@ -531,103 +414,18 @@
   }
 }
 
-/* rare entrances: each step up is bigger */
+/* A rare card waits unseen under the top one, then drops in on its back when its turn comes. */
 .tcg-stack .tcg-card.tcg-held {
   opacity: 0;
 }
-.tcg-stack .tcg-card.tcg-enter-rare {
-  animation: tcg-enterRare 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+.tcg-stack .tcg-card.tcg-arrive {
+  animation: tcg-arrive 0.38s cubic-bezier(0.2, 1.2, 0.35, 1) backwards;
 }
-@keyframes tcg-enterRare {
-  0% {
-    transform: translateY(40px) scale(0.7);
+@keyframes tcg-arrive {
+  from {
+    translate: 0 8%;
+    scale: 0.88;
     opacity: 0;
-    filter: brightness(3) drop-shadow(0 0 30px var(--rc));
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    transform: none;
-    filter: brightness(1) drop-shadow(0 0 18px var(--rc));
-  }
-}
-.tcg-stack .tcg-card.tcg-enter-epic {
-  animation: tcg-enterEpic 1.15s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-@keyframes tcg-enterEpic {
-  0% {
-    transform: scale(0.4) rotateY(-540deg);
-    opacity: 0;
-    filter: brightness(3);
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: none;
-    filter: brightness(1) drop-shadow(0 0 24px var(--rc));
-  }
-}
-.tcg-stack .tcg-card.tcg-enter-legendary {
-  animation: tcg-enterLeg 1.9s cubic-bezier(0.3, 0.7, 0.2, 1) both;
-}
-@keyframes tcg-enterLeg {
-  0% {
-    transform: scale(0.12);
-    opacity: 0;
-    filter: brightness(6) blur(8px);
-  }
-  35% {
-    transform: scale(0.18);
-    opacity: 1;
-    filter: brightness(6) blur(6px);
-  }
-  45% {
-    transform: scale(0.16) translateX(-3px);
-  }
-  50% {
-    transform: scale(0.19) translateX(3px);
-  }
-  55% {
-    transform: scale(0.17);
-  }
-  72% {
-    transform: scale(1.14) rotate(-2deg);
-    filter: brightness(1.6) blur(0);
-  }
-  86% {
-    transform: scale(0.97) rotate(1deg);
-  }
-  100% {
-    transform: none;
-    filter: brightness(1) drop-shadow(0 0 30px var(--rc));
-  }
-}
-.tcg-stack .tcg-card.tcg-enter-mythic {
-  animation: tcg-enterMyth 2.3s cubic-bezier(0.3, 0.7, 0.2, 1) both;
-}
-@keyframes tcg-enterMyth {
-  0% {
-    transform: scale(0.1) rotateY(0);
-    opacity: 0;
-    filter: brightness(6) blur(10px) hue-rotate(0);
-  }
-  30% {
-    transform: scale(0.2) rotateY(0);
-    opacity: 1;
-    filter: brightness(5) blur(6px) hue-rotate(180deg);
-  }
-  70% {
-    transform: scale(1.18) rotateY(720deg);
-    filter: brightness(1.8) blur(0) hue-rotate(360deg);
-  }
-  85% {
-    transform: scale(0.96) rotateY(720deg);
-  }
-  100% {
-    transform: rotateY(720deg);
-    filter: brightness(1) drop-shadow(0 0 34px #ff9ad5);
   }
 }
 .tcg-rays {
@@ -709,7 +507,7 @@
   .tcg-pack.tcg-ripped .tcg-pk-top,
   .tcg-pack.tcg-ripped .tcg-pk-body,
   .tcg-pack.tcg-ripped .tcg-pk-edge,
-  .tcg-pack.tcg-ripped .tcg-pk-mouth span {
+  .tcg-pack.tcg-ripped .tcg-pk-mouth > span {
     animation-duration: 0.01s !important;
     animation-delay: 0s !important;
   }
@@ -798,8 +596,8 @@
   height: 18px;
 }
 /* Browser full screen: the stage is the whole screen. */
-.tcg-frame:fullscreen > .tcg-stage,
-.tcg-frame-fake > .tcg-stage {
+.tcg-screen:fullscreen > .tcg-stage,
+.tcg-screen-fake > .tcg-stage {
   height: 100vh;
   margin: 0;
   border: 0;
@@ -807,16 +605,16 @@
 }
 /* The fallback where the browser has no element full screen (iPhone). A query container would hold a fixed layer
    inside itself on older browsers, so the page stops being one while the layer is up. */
-.plaza-page:has(.tcg-frame-fake),
+.plaza-page:has(.tcg-screen-fake),
 .plaza-page:has(.wr-root) {
   container-type: normal;
 }
-.tcg-frame-fake {
+.tcg-screen-fake {
   position: fixed;
   inset: 0;
   z-index: 60;
 }
-.tcg-frame-fake > .tcg-stage {
+.tcg-screen-fake > .tcg-stage {
   height: 100dvh;
 }
 @media (max-width: 640px) {
@@ -837,25 +635,18 @@
 }
 
 /*
- * Pack tiers, a ladder of materials: standard is bronze, premium silver (a violet cast), deluxe gold,
- * elite platinum (ice white with a prismatic foil), the God Pack a rainbow cosmos. Each kind only
- * sets variables; the rules below read them, for the stage's wrapper and the small `.pk-mini`.
- * Motion scales with the tier: lower tiers fade in, higher ones flare, glow and sweep.
+ * Pack tiers: one near-black plate, framed and engraved in the tier's metal. Bronze, silver, gold, platinum (cold
+ * white on blue-black), and the God Pack: white gold on the brand's deep red. An item pack is the same in steel, with
+ * the pack's own colour as its accent, like the backs of the item cards. Each kind only sets variables, for the
+ * stage's wrapper and the small `.pk-mini`; how it arrives scales with the tier.
  */
 .tcg-pack,
 .pk-mini,
 .daily-pack {
-  --pk-bg: linear-gradient(160deg, #3a2210, #8a5326 35%, #2c1a0c 70%, #b4733a);
-  --pk-title: #ffe0b8;
-  --pk-title-sh: #5a3210;
-  --pk-sub: #f0d2b0;
-  --pk-glow: rgba(205, 127, 50, 0.5);
-  --pk-badge: linear-gradient(90deg, #d99a5b, #f6c995, #d99a5b);
-  --pk-badge-fg: #2a1608;
-  /* The foot's pills: dark enough under light text on every wrapper (4.5:1 or better). */
-  --pk-foot-bg: rgba(12, 8, 4, 0.6);
-  --pk-foot-fg: #ffffff;
-  --pk-foil: 0.3;
+  --pk-plate: #17100b;
+  --pk-metal: linear-gradient(115deg, #7c4a22, #e6b07c 30%, #97602f 52%, #f0c9a0 74%, #85522a);
+  --pk-title: #f7dcc0;
+  --pk-glow: rgba(205, 127, 50, 0.45);
   --pk-in: 0.45s;
   --pk-from: 0.92;
   --pk-over: 1;
@@ -865,129 +656,84 @@
 .tcg-pack[data-kind="premium"],
 .pk-mini[data-kind="premium"],
 .daily-pack[data-kind="premium"] {
-  --pk-bg: linear-gradient(160deg, #2a2347, #7d78a8 35%, #241d3f 70%, #b9b4d8);
-  --pk-title: #eef0ff;
-  --pk-title-sh: #4a3d7a;
-  --pk-sub: #d9ccff;
-  --pk-glow: rgba(190, 170, 255, 0.55);
-  --pk-badge: linear-gradient(90deg, #e9edf5, #c9b8ff, #e9edf5);
-  --pk-badge-fg: #1a1d22;
-  --pk-foil: 0.5;
+  --pk-plate: #13161b;
+  --pk-metal: linear-gradient(115deg, #77808d, #eef1f5 30%, #929ca9 52%, #dfe4ea 74%, #7f8996);
+  --pk-title: #eef1f5;
+  --pk-glow: rgba(200, 210, 225, 0.4);
   --pk-in: 0.8s;
   --pk-from: 0.85;
+  --pk-over: 1;
+  --pk-flare: 1;
   --pk-rest: 10px;
 }
 .tcg-pack[data-kind="deluxe"],
 .pk-mini[data-kind="deluxe"],
 .daily-pack[data-kind="deluxe"] {
-  --pk-bg: linear-gradient(160deg, #4a2f05, #c98a10 32%, #5a3a06 68%, #f3c453);
-  --pk-title: #fff6d2;
-  --pk-title-sh: #7a5410;
-  --pk-sub: #fff0b8;
-  --pk-glow: rgba(255, 214, 102, 0.7);
-  --pk-badge: linear-gradient(90deg, #ffd86b, #fff3c4, #ffb36b, #fff3c4, #ffd86b);
-  --pk-badge-fg: #3a2504;
-  --pk-foil: 0.6;
-  --pk-foil-filter: brightness(0.6) contrast(1.5) saturate(1.3);
+  --pk-plate: #17110a;
+  --pk-metal: linear-gradient(115deg, #9a7020, #ffe59c 30%, #bb8a2a 52%, #fff0c0 74%, #a57a24);
+  --pk-title: #ffeebc;
+  --pk-glow: rgba(240, 190, 80, 0.55);
   --pk-in: 1s;
   --pk-from: 0.7;
   --pk-over: 1.08;
   --pk-flare: 1.8;
-  --pk-rest: 16px;
+  --pk-rest: 14px;
   --pk-pulse: 3.2s;
   --pk-glow-lo: 8px;
-  --pk-glow-hi: 24px;
+  --pk-glow-hi: 22px;
 }
 .tcg-pack[data-kind="elite"],
 .pk-mini[data-kind="elite"],
 .daily-pack[data-kind="elite"] {
-  --pk-bg: linear-gradient(160deg, #1b2a3a, #9fb8cc 30%, #2a3a4c 62%, #e8f4ff);
-  --pk-title: #f4fbff;
-  --pk-title-sh: #3d5a74;
-  --pk-sub: #dff1ff;
-  --pk-glow: rgba(170, 225, 255, 0.75);
-  --pk-badge: linear-gradient(90deg, #f4fbff, #aee3ff, #d9c8ff, #aee3ff, #f4fbff);
-  --pk-badge-fg: #10202e;
-  --pk-foot-bg: rgba(14, 30, 46, 0.82);
-  --pk-foil: 0.85;
-  --pk-foil-filter: brightness(0.7) contrast(1.4) saturate(1.2);
+  --pk-plate: #0b131b;
+  --pk-metal: linear-gradient(115deg, #9db4c6, #ffffff 26%, #b9d0e0 48%, #f3fbff 70%, #a7bfd1);
+  --pk-title: #f6fcff;
+  --pk-glow: rgba(170, 215, 245, 0.5);
   --pk-in: 1.2s;
   --pk-from: 0.6;
   --pk-over: 1.1;
   --pk-flare: 2.2;
-  --pk-rest: 20px;
+  --pk-rest: 16px;
   --pk-pulse: 2.9s;
-  --pk-glow-lo: 12px;
-  --pk-glow-hi: 32px;
+  --pk-glow-lo: 10px;
+  --pk-glow-hi: 26px;
 }
 .tcg-pack[data-kind="god"],
 .pk-mini[data-kind="god"],
 .daily-pack[data-kind="god"] {
-  --pk-bg: linear-gradient(160deg, #10062a, #3a1f8a 30%, #0b1030 62%, #5a2a9a);
-  --pk-title: #fff6d2;
-  --pk-title-sh: #7a5410;
-  --pk-sub: #ffe9ff;
-  --pk-glow: rgba(255, 214, 102, 0.8);
-  --pk-badge: linear-gradient(90deg, #ff6a9d, #ffd86b, #6affc0, #6ad0ff, #c58aff, #ff6a9d);
-  --pk-badge-fg: #1a0b30;
-  --pk-foil: 0.9;
-  --pk-foil-filter: brightness(0.75) contrast(1.5) saturate(1.5);
+  --pk-plate: #43060c;
+  --pk-metal: linear-gradient(115deg, #c99b4a, #fff6dd 26%, #e0b76a 48%, #fffaf0 72%, #cfa355);
+  --pk-title: #fff3d2;
+  --pk-glow: rgba(255, 214, 130, 0.6);
   --pk-in: 1.5s;
   --pk-from: 0.4;
   --pk-over: 1.14;
   --pk-flare: 3;
-  --pk-rest: 22px;
+  --pk-rest: 20px;
   --pk-pulse: 2.6s;
-  --pk-glow-lo: 14px;
-  --pk-glow-hi: 36px;
+  --pk-glow-lo: 12px;
+  --pk-glow-hi: 30px;
 }
-.tcg-pk-kind {
-  display: inline-block;
-  max-width: 100%;
-  margin-top: 1.2cqh;
-  padding: 0.8cqw 2.6cqw;
-  border-radius: 99px;
-  font: 800 2.7cqw/1.2 var(--tcg-sans);
-  font-style: normal;
-  letter-spacing: 0.16em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--pk-badge-fg);
-  background: var(--pk-badge);
-  box-shadow: 0 0 10px var(--pk-glow);
+.tcg-pack[data-kind="wardrobe"],
+.pk-mini[data-kind="wardrobe"] {
+  --pk-plate: #230f1c;
+  --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
+  --pk-title: #ffe9f3;
+  --pk-glow: rgba(220, 100, 160, 0.4);
 }
-/* the crest: a big embossed watermark behind the art, and a count medallion in the corner */
-.tcg-pk-crest {
-  color: var(--pk-title);
-  filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.5)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55));
+.tcg-pack[data-kind="gadget"],
+.pk-mini[data-kind="gadget"] {
+  --pk-plate: #0a2125;
+  --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
+  --pk-title: #e6fbfb;
+  --pk-glow: rgba(70, 180, 190, 0.4);
 }
-.tcg-pk > .tcg-pk-crest {
-  position: absolute;
-  left: 50%;
-  top: 44cqh;
-  width: 64cqw;
-  height: 64cqw;
-  translate: -50% 0;
-  opacity: 0.2;
-  z-index: 0;
-}
-/* foil sheen sweeping across the wrapper, from deluxe up */
-.tcg-pack[data-tier="3"] .tcg-pk::after,
-.tcg-pack[data-tier="4"] .tcg-pk::after,
-.tcg-pack[data-tier="5"] .tcg-pk::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  mix-blend-mode: overlay;
-  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
-  background-size: 260% 100%;
-  animation: tcg-sheen 3.6s ease-in-out infinite;
-}
-.tcg-pack[data-tier="5"] .tcg-pk::before {
-  animation: tcg-cosmos 7s linear infinite;
+.tcg-pack[data-kind="style"],
+.pk-mini[data-kind="style"] {
+  --pk-plate: #25170a;
+  --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
+  --pk-title: #fff0dc;
+  --pk-glow: rgba(220, 150, 70, 0.4);
 }
 .tcg-pack:not(.tcg-ripped) .tcg-tilt {
   animation: tcg-pkIn var(--pk-in) cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -1031,53 +777,17 @@
 }
 @keyframes tcg-sheen {
   0%,
-  35% {
-    background-position: 130% 0;
+  30% {
+    background-position:
+      100% 0,
+      0 0;
   }
-  70%,
+  75%,
   100% {
-    background-position: -30% 0;
+    background-position:
+      0% 0,
+      0 0;
   }
-}
-@keyframes tcg-cosmos {
-  to {
-    filter: var(--pk-foil-filter) hue-rotate(360deg);
-  }
-}
-
-/* Item packs (2.44): one material each, on the same wrapper and mini pack. */
-.tcg-pack[data-kind="wardrobe"],
-.pk-mini[data-kind="wardrobe"] {
-  --pk-bg: linear-gradient(160deg, #4a1438, #c8457e 35%, #3a1046 70%, #f08cb8);
-  --pk-title: #fff0f7;
-  --pk-title-sh: #6a1b45;
-  --pk-sub: #ffd3e6;
-  --pk-glow: rgba(240, 120, 175, 0.55);
-  --pk-badge: linear-gradient(90deg, #ffc2dc, #fff0f7, #ffc2dc);
-  --pk-badge-fg: #4a1438;
-  --pk-foil: 0.45;
-}
-.tcg-pack[data-kind="gadget"],
-.pk-mini[data-kind="gadget"] {
-  --pk-bg: linear-gradient(160deg, #0b3a40, #2aa1a8 35%, #0a2f3a 70%, #7fe0e0);
-  --pk-title: #ecfeff;
-  --pk-title-sh: #0b4a50;
-  --pk-sub: #c9f5f5;
-  --pk-glow: rgba(80, 210, 215, 0.55);
-  --pk-badge: linear-gradient(90deg, #a5f0f0, #ecfeff, #a5f0f0);
-  --pk-badge-fg: #0b3a40;
-  --pk-foil: 0.45;
-}
-.tcg-pack[data-kind="style"],
-.pk-mini[data-kind="style"] {
-  --pk-bg: linear-gradient(160deg, #4a2a06, #e0912a 35%, #5a2a10 70%, #ffd27a);
-  --pk-title: #fff8e6;
-  --pk-title-sh: #6a3a08;
-  --pk-sub: #ffe8b8;
-  --pk-glow: rgba(255, 190, 90, 0.6);
-  --pk-badge: linear-gradient(90deg, #ffd88a, #fff8e6, #ffd88a);
-  --pk-badge-fg: #4a2a06;
-  --pk-foil: 0.55;
 }
 
 /*
@@ -1104,7 +814,7 @@
   gap: 3cqw;
   padding: 14cqw 6cqw;
   text-align: center;
-  background: var(--pk-bg);
+  background: var(--pk-plate);
   color: var(--pk-title);
   -webkit-mask:
     conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--pk-tooth) 51% repeat-x,
@@ -1118,39 +828,37 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 3;
   background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.4), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.4)),
-    linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.28) 50%, transparent 62%);
+    linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.07) 50%, transparent 62%);
 }
 .pk-mini-body::after {
   /* the crimped seals, top and bottom: ridged bands with a shadow line where they meet the body */
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 3;
   background:
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 7% / 100% 1px no-repeat,
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 93% / 100% 1px no-repeat,
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.18) 1px 3px) top / 100% 7%
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.25) 1px 3px) top / 100% 7%
       no-repeat,
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.18) 1px 3px) bottom / 100% 7%
-      no-repeat;
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.25) 1px 3px) bottom / 100% 7%
+      no-repeat,
+    var(--pk-metal) top / 100% 7% no-repeat,
+    var(--pk-metal) bottom / 100% 7% no-repeat;
 }
-.pk-mini .tcg-pk-crest {
-  width: 52%;
-  height: auto;
-}
-.pk-mini b {
-  font: 800 13cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
-  letter-spacing: 0.06em;
-  text-shadow: 0 1px 0 var(--pk-title-sh);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.pk-mini span {
-  font: 600 10.5cqw/1.1 var(--tcg-sans, system-ui, sans-serif);
-  color: var(--pk-sub);
+/* Only on a mini shown large; in a list the page beside it writes the size. */
+.pk-mini-count {
+  position: absolute;
+  z-index: 4;
+  inset: auto 4cqw 15.4cqw;
+  font: 700 6.6cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.9);
+  text-shadow: 0 0.4cqw 0.9cqw rgb(0 0 0 / 0.8);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1158,40 +866,10 @@
     animation: none !important;
     filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
   }
-  .tcg-pack .tcg-pk::before,
-  .tcg-pack .tcg-pk::after {
-    animation: none !important;
-  }
 }
 :root[data-gerak="kurangi"] .tcg-pack:not(.tcg-ripped) .tcg-tilt {
   animation: none !important;
   filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
-}
-:root[data-gerak="kurangi"] .tcg-pack .tcg-pk::before,
-:root[data-gerak="kurangi"] .tcg-pack .tcg-pk::after {
-  animation: none !important;
-}
-
-/* Above mythic: the same spin-in, slower, ending in the tier's own glow. */
-.tcg-stack .tcg-card.tcg-enter-exotic {
-  animation:
-    tcg-enterMyth 2.6s cubic-bezier(0.3, 0.7, 0.2, 1) both,
-    tcg-glowExotic 1.2s 2.6s ease-out forwards;
-}
-.tcg-stack .tcg-card.tcg-enter-class2500 {
-  animation:
-    tcg-enterMyth 3s cubic-bezier(0.3, 0.7, 0.2, 1) both,
-    tcg-glowClass 1.2s 3s ease-out forwards;
-}
-@keyframes tcg-glowExotic {
-  to {
-    filter: drop-shadow(0 0 40px #2fd6c3);
-  }
-}
-@keyframes tcg-glowClass {
-  to {
-    filter: drop-shadow(0 0 48px #ff5a36);
-  }
 }
 
 /* The flip from the back (2.44): a flash on the face as it turns up, stronger for rarer cards. */
@@ -1207,7 +885,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tcg-stack .tcg-card.tcg-revealed .tcg-front {
-    animation: none;
+  .tcg-stack .tcg-card.tcg-arrive,
+  .tcg-stack .tcg-card.tcg-revealed .tcg-front,
+  .tcg-stack .tcg-card .tcg-back,
+  .tcg-stack .tcg-card .tcg-flip.tcg-down {
+    animation: none !important;
   }
 }

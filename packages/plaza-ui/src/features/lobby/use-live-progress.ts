@@ -36,7 +36,13 @@ export const progressMark = ({ unlocks, season }: Pick<LobbyMe, "unlocks" | "sea
  */
 export function useLiveProgress() {
   const client = useQueryClient();
-  const { data } = useQuery({ queryKey: LOBBY_ME_KEY, queryFn: fetchLobbyMe, refetchInterval: PROGRESS_EVERY_MS });
+  const { data } = useQuery({
+    queryKey: LOBBY_ME_KEY,
+    queryFn: fetchLobbyMe,
+    refetchInterval: PROGRESS_EVERY_MS,
+    // The page opens on the session's own answer, seconds old at most: not asked for again on the way in.
+    staleTime: PROGRESS_EVERY_MS / 2,
+  });
   const seen = useRef<string | null>(null);
   useEffect(() => {
     if (!data) return;

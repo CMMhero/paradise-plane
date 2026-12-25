@@ -234,9 +234,10 @@ function frameItems(room: LobbyRoomDef, wallBottom: number): WallItem[] {
       out.push({
         id: `door:${door.id}`,
         source: "door",
-        x: door.x - 10,
+        // A fire door is a narrow leaf (wall-slots.ts `topDoorFrames`).
+        x: door.x - (door.kind === "fire" ? 3 : 10),
         y: wallBottom - 96,
-        w: door.w + 20,
+        w: door.w + (door.kind === "fire" ? 6 : 20),
         h: 96,
         mounted: false,
         rank: 1,

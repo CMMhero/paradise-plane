@@ -106,7 +106,7 @@ export const AVATAR_BORDERS: readonly CosmeticDef[] = withWays("border", [
 /** How the person's name is written. `plain` is the default. */
 export const NAME_STYLES: readonly CosmeticDef[] = withWays("name_style", [
   item("plain", "Plain", "common", rule.always()),
-  item("accent", "Accent colour", "common", rule.level(L.starter)),
+  item("accent", "Accent color", "common", rule.level(L.starter)),
   item("outline", "Outline", "uncommon", rule.level(L.basic)),
   item("gold", "Gold", "uncommon", rule.level(L.regular)),
   item("dusk", "Dusk gradient", "rare", rule.level(L.keen)),

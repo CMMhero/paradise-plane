@@ -74,7 +74,7 @@ export function PartPicture({
   label,
 }: {
   picture: Picture;
-  round: Pick<PartRound, "cover" | "look" | "focus" | "over">;
+  round: Pick<PartRound, "cover" | "look" | "focus" | "over" | "points">;
   label: string;
 }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -111,7 +111,13 @@ export function PartPicture({
     };
   }
   return (
-    <div ref={stage} className="pz-stage" role="img" aria-label={label}>
+    <div
+      ref={stage}
+      className="pz-stage"
+      data-named={(round.over && round.points > 0) || undefined}
+      role="img"
+      aria-label={label}
+    >
       <svg width="0" height="0" className="absolute" aria-hidden>
         <filter id="pz-silhouette" colorInterpolationFilters="sRGB">
           <feColorMatrix values="0 0 0 0 .08  0 0 0 0 .1  0 0 0 0 .12  0 0 0 1 0" />

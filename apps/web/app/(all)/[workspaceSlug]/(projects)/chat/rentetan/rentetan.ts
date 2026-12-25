@@ -9,6 +9,7 @@ import type { TPesan } from "@/services/chat.service";
 import type { TGolonganKartu, TRingkasRentetan } from "../../../../../../core/lib/rentetan-kartu";
 import { JEDA_RENTETAN_MS, golonganKartu } from "../../../../../../core/lib/rentetan-kartu";
 import type { TBaris } from "../baris";
+import type { TPemutus } from "../kartu/muatan";
 
 /**
  * Penggabungan terjadi saat MENGGAMBAR: tiap kartu tetap satu pesan di server,
@@ -21,8 +22,6 @@ import type { TBaris } from "../baris";
  * menghasilkan permintaan persetujuan dan kartu "updated" berselang-seling.
  */
 
-export type TKeputusan = "disetujui" | "ditolak";
-
 export type TBarisRentetan = {
   jenis: "rentetan";
   /** Tetap sama walau rentetannya bertambah di atas atau di bawah (lihat `kunciRentetan`). */
@@ -31,13 +30,15 @@ export type TBarisRentetan = {
   pesan: TPesan[];
   dariSaya: boolean;
   /** Keputusan yang diketahui dari kartu hasil di percakapan ini, per id persetujuan. */
-  putusan: ReadonlyMap<string, TKeputusan>;
+  putusan: ReadonlyMap<string, TPemutus>;
   /** Blok hasil yang permintaannya tepat bersebelahan: yang disetujui tidak dijabarkan ulang. */
   ringkas: boolean;
 };
 
-export type TBarisTampil = TBaris | TBarisRentetan;
 type TBarisPesan = Extract<TBaris, { jenis: "pesan" }>;
+/** Kartu permintaan tunggal ikut membawa keputusannya kalau kartu hasilnya ada di percakapan ini. */
+type TBarisPesanTampil = TBarisPesan & { pemutus?: TPemutus | undefined };
+export type TBarisTampil = Exclude<TBaris, TBarisPesan> | TBarisPesanTampil | TBarisRentetan;
 
 const medan = (v: unknown, kunci: string): unknown =>
   v && typeof v === "object" ? (v as Record<string, unknown>)[kunci] : undefined;
@@ -88,7 +89,7 @@ export const satukanRentetan = (
 ): TBarisTampil[] => {
   const hasil: TButir[] = [];
   const terbuka = new Map<string, TKelompok>();
-  const putusan = new Map<string, TKeputusan>();
+  const putusan = new Map<string, TPemutus>();
   let batas: TBaris | null = null;
 
   for (const b of baris) {
@@ -134,7 +135,11 @@ export const satukanRentetan = (
       batas = null;
     }
     if (golongan === "hasil" && idPersetujuan(b.pesan))
-      putusan.set(idPersetujuan(b.pesan), verbPesan(b.pesan) === "rejected" ? "ditolak" : "disetujui");
+      putusan.set(idPersetujuan(b.pesan), {
+        status: verbPesan(b.pesan) === "rejected" ? "ditolak" : "disetujui",
+        oleh: b.pesan.pengirim ?? "",
+        pada: b.pesan.created_at,
+      });
   }
 
   const kelompok = hasil.filter((b): b is TKelompok => adalahKelompok(b) && b.baris.length > 1);
@@ -149,7 +154,11 @@ export const satukanRentetan = (
 
   const tampil = hasil.map((b, i): TBarisTampil => {
     if (!adalahKelompok(b)) return b;
-    if (b.baris.length === 1) return b.baris[0];
+    if (b.baris.length === 1) {
+      const [satu] = b.baris;
+      const pemutus = b.golongan === "minta" ? putusan.get(idPersetujuan(satu.pesan)) : undefined;
+      return pemutus ? Object.assign({}, satu, { pemutus }) : satu;
+    }
     return {
       jenis: "rentetan",
       kunci: kunci[kelompok.indexOf(b)],

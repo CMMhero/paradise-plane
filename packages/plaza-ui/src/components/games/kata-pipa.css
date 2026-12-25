@@ -1,13 +1,80 @@
 /* Plain CSS, not Tailwind utilities: Space's Tailwind theme has no keyframes for these. */
 @media (prefers-reduced-motion: no-preference) {
-  .pz-shake {
+  html:not([data-gerak="kurangi"]) .pz-shake {
     animation: pz-shake 0.4s ease-in-out;
   }
-  .pz-reveal {
-    animation: pz-reveal 0.2s ease-out both;
+  html:not([data-gerak="kurangi"]) .pz-typed {
+    animation: pz-typed 0.12s ease-out;
+  }
+  /* The guess is on its way: a slow wave over what was sent, so the tap is answered before the server is. */
+  html:not([data-gerak="kurangi"]) .pz-sent {
+    animation: pz-sent 0.9s ease-in-out calc(var(--i, 0) * 80ms) infinite;
+  }
+  html:not([data-gerak="kurangi"]) .pz-turn {
+    animation: pz-turn-tile 0.42s ease-in-out calc(var(--i, 0) * 95ms) both;
+  }
+  html:not([data-gerak="kurangi"]) .pz-turn > [data-mark] {
+    animation: pz-turn-glyph 0.42s step-end calc(var(--i, 0) * 95ms) both;
+  }
+  html:not([data-gerak="kurangi"]) .pz-hop {
+    animation: pz-hop 0.42s cubic-bezier(0.3, 0.7, 0.4, 1) calc(var(--i, 0) * 70ms) both;
   }
 }
 
+@keyframes pz-typed {
+  45% {
+    scale: 1.08;
+  }
+}
+@keyframes pz-sent {
+  30% {
+    opacity: 0.55;
+    transform: translateY(-2px);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Until a tile is edge on it still looks typed; its colour only shows on the way back down. */
+@keyframes pz-turn-tile {
+  0% {
+    transform: perspective(300px) rotateX(0);
+    border-color: var(--border-strong);
+    background-color: transparent;
+    color: var(--txt-primary);
+  }
+  49.9% {
+    border-color: var(--border-strong);
+    background-color: transparent;
+    color: var(--txt-primary);
+  }
+  50% {
+    transform: perspective(300px) rotateX(-90deg);
+  }
+  100% {
+    transform: perspective(300px) rotateX(0);
+  }
+}
+@keyframes pz-turn-glyph {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+@keyframes pz-hop {
+  35% {
+    transform: translateY(-22%);
+  }
+  65% {
+    transform: translateY(0) scale(1.04, 0.94);
+  }
+  82% {
+    transform: translateY(-5%);
+  }
+}
 @keyframes pz-shake {
   0%,
   100% {
@@ -20,12 +87,5 @@
   40%,
   80% {
     transform: translateX(6px);
-  }
-}
-
-@keyframes pz-reveal {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
   }
 }

@@ -155,7 +155,7 @@ describe("holidays and special days", () => {
     expect(specialDaysOn("2026-12-31").map((day) => day.kind)).toEqual(["special"]);
   });
 
-  test("a grid picks up the days of the neighbouring months it shows", () => {
+  test("a grid picks up the days of the neighboring months it shows", () => {
     // December 2026's grid reaches 2027-01-01 (Tahun Baru) and 2026-11-30.
     const byDay = specialDaysByDay(monthMatrix(2026, 11));
     expect(byDay.get("2027-01-01")!.map((day) => day.name)).toEqual(["Tahun Baru Masehi"]);

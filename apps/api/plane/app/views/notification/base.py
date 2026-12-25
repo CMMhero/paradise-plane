@@ -25,6 +25,7 @@ from plane.db.models import (
 )
 from plane.utils.paginator import BasePaginator
 from plane.utils.inbox_chat import ENTITY_CHAT
+from plane.utils.inbox_plaza import ENTITY_PLAZA
 from plane.utils.sinyal_data import siarkan_notifikasi
 from plane.utils.preferensi_email import SAKLAR_NOTIFIKASI, dikunci, kunci_admin, saklar_efektif, terapkan_perubahan
 from plane.utils.order_queryset import NOTIFICATION_ORDER_BY_ALLOWLIST, sanitize_order_by
@@ -69,8 +70,8 @@ class NotificationViewSet(BaseViewSet, BasePaginator):
             saring_kabar_privat(
                 Notification.objects.filter(workspace__slug=slug, receiver_id=request.user.id), request.user
             )
-            # Kustomisasi Paradise: baris DM (plane/utils/inbox_chat.py) ikut tampil.
-            .filter(entity_name__in=["issue", ENTITY_CHAT])
+            # Kustomisasi Paradise: baris DM (plane/utils/inbox_chat.py) dan Plaza (inbox_plaza.py) ikut tampil.
+            .filter(entity_name__in=["issue", ENTITY_CHAT, ENTITY_PLAZA])
             .annotate(is_inbox_issue=Exists(intake_issue))
             .annotate(is_intake_issue=Exists(intake_issue))
             .annotate(

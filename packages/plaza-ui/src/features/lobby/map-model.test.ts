@@ -1,28 +1,24 @@
-import { LOBBY_FLOORS, LOBBY_ROOMS, roomById, roomsOnFloor, type LobbyRoomId } from "@plaza/contracts";
+import { LOBBY_FLOORS, LOBBY_ROOMS, roomById, roomsOnFloor, ROOM_PLAN } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   allPois,
   fitRoom,
-  hitMap,
+  doorsOf,
   layoutMap,
   matchesQuery,
-  MIN_TILE,
-  POI_HIT,
-  POI_LABEL,
-  POI_STYLE,
-  poiSpot,
   poisOf,
   roomRoute,
   tilesOf,
   toMap,
   toWorld,
+  wayOn,
 } from "./map-model";
 
 describe("world to minimap", () => {
   const size = { width: 1920, height: 768 };
   const box = { width: 156, height: 104 };
 
-  test("fits the room in the box, keeps the proportions and centres it", () => {
+  test("fits the room in the box, keeps the proportions and centers it", () => {
     const fit = fitRoom(size, box, 2);
     expect(fit.width).toBeLessThanOrEqual(box.width - 4 + 1e-9);
     expect(fit.height).toBeLessThanOrEqual(box.height - 4 + 1e-9);
@@ -55,13 +51,13 @@ describe("world to minimap", () => {
 });
 
 describe("places", () => {
-  test("the building marks a computer, a TV, mini golf, reception and the lift somewhere", () => {
+  test("the search knows a computer, a TV, mini golf, reception and the lift somewhere", () => {
     const kinds = new Set(allPois().map((poi) => poi.kind));
     for (const kind of ["computer", "tv", "minigolf", "reception", "lift", "gym", "meeting", "photo"] as const)
       expect(kinds.has(kind), kind).toBe(true);
   });
 
-  test("a row of machines is one icon, and every place sits inside its room", () => {
+  test("a row of machines is one place, and every place sits inside its room", () => {
     const gym = poisOf(roomById("gym")).filter((poi) => poi.kind === "gym");
     expect(gym.length).toBeLessThan(roomById("gym").objects.filter((o) => o.kind === "exercise").length);
     for (const poi of allPois()) {
@@ -74,100 +70,65 @@ describe("places", () => {
   });
 });
 
-describe("how places are drawn", () => {
-  test("every kind has a label, a colour and a shape, and no emoji", () => {
-    for (const kind of Object.keys(POI_LABEL) as (keyof typeof POI_LABEL)[]) {
-      expect(POI_STYLE[kind].colour).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(["dot", "square", "diamond", "ring"]).toContain(POI_STYLE[kind].shape);
-    }
-    expect(Object.keys(POI_STYLE).sort()).toEqual(Object.keys(POI_LABEL).sort());
-    for (const poi of allPois()) expect(poi).not.toHaveProperty("emoji");
-  });
-});
-
-describe("the full map layout and hit testing", () => {
+describe("the full map layout", () => {
   const layout = layoutMap(900);
   const tiles = tilesOf(layout);
-  const pois = allPois();
 
-  test("every room has one tile, in proportion, inside the width, floors top first", () => {
-    expect(tiles.map((t) => t.room).sort()).toEqual(LOBBY_ROOMS.map((r) => r.id).sort());
+  test("every room but the shaft of the stairs lies where the plan has it, wall to wall, floors top first", () => {
+    expect(tiles.map((t) => t.room).sort()).toEqual(
+      LOBBY_ROOMS.filter((r) => ROOM_PLAN[r.id])
+        .map((r) => r.id)
+        .sort(),
+    );
+    const at = (id: string) => tiles.find((tile) => tile.room === id)!;
     for (const tile of tiles) {
       expect(tile.x).toBeGreaterThanOrEqual(0);
       expect(tile.x + tile.w).toBeLessThanOrEqual(layout.width + 1);
-      const room = roomById(tile.room);
-      expect(tile.w / tile.h).toBeCloseTo(room.size.width / room.size.height, 0);
+      expect(tile.scale).toBe(layout.scale);
+      expect(tile.w).toBeCloseTo(roomById(tile.room).size.width * tile.scale, -0.5);
     }
+    // Rooms that share a wall share it on the map.
+    expect(at("cafe").x + at("cafe").w).toBe(at("garden").x);
+    expect(at("garden").x + at("garden").w).toBe(at("gym").x);
+    expect(at("rest").y + at("rest").h).toBe(at("garden").y);
     expect(layout.floors.map((f) => f.floor)).toEqual([...LOBBY_FLOORS].reverse().map((f) => f.id));
-    // Tiles of one floor never overlap.
     for (const floor of layout.floors)
       for (const a of floor.tiles)
         for (const b of floor.tiles)
           if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
   });
 
-  test("no tile is smaller than a finger across its short side, and its places stay inside it", () => {
-    const phone = layoutMap(320, ["l3"]);
-    for (const tile of tilesOf(phone)) {
-      expect(Math.min(tile.w, tile.h), tile.room).toBeGreaterThanOrEqual(MIN_TILE - 1);
-      expect(tile.x + tile.w).toBeLessThanOrEqual(320 + 1);
-      const room = roomById(tile.room);
-      expect(tile.w).toBeCloseTo(room.size.width * tile.scale, 0);
-      for (const poi of pois.filter((p) => p.room === tile.room)) {
-        const spot = poiSpot(phone, poi)!;
-        expect(spot.x).toBeGreaterThanOrEqual(tile.x);
-        expect(spot.x).toBeLessThanOrEqual(tile.x + tile.w + 1);
-      }
-    }
-  });
-
-  test("a narrow width wraps tiles and still fits; one floor can be drawn alone", () => {
-    const narrow = layoutMap(320, ["l3"]);
+  test("a narrow width still fits; one floor can be drawn alone, and then bigger", () => {
+    const narrow = layoutMap(320, ["l2"]);
     expect(narrow.floors).toHaveLength(1);
     expect(
       tilesOf(narrow)
         .map((t) => t.room)
         .sort(),
-    ).toEqual([...roomsOnFloor("l3")].sort());
+    ).toEqual([...roomsOnFloor("l2")].sort());
     for (const tile of tilesOf(narrow)) expect(tile.x + tile.w).toBeLessThanOrEqual(320 + 1);
+    expect(narrow.scale).toBeGreaterThan(layoutMap(320).scale);
   });
 
-  test("a press inside a room tile hits that room; in the gaps it hits nothing", () => {
-    for (const tile of tiles) {
-      // A spot of the tile away from any place icon.
-      const free = { x: tile.x + 2, y: tile.y + tile.h - 2 };
-      const hit = hitMap(layout, free, []);
-      expect(hit, tile.room).toEqual({ kind: "room", room: tile.room });
-    }
-    expect(hitMap(layout, { x: -5, y: -5 }, pois)).toBeNull();
+  test("every door between two rooms is one opening, in the wall they share", () => {
+    const openings = doorsOf(tiles);
+    expect(openings.filter(({ key }) => /cafe|garden|gym/.test(key))).toHaveLength(4);
+    const gate = openings.find(({ key }) => key === "cafe-garden")!;
+    const cafe = tiles.find((tile) => tile.room === "cafe")!;
+    expect(gate.x + gate.w / 2).toBeCloseTo(cafe.x + cafe.w);
   });
 
-  test("a place icon wins over its room, within the touch reach, and the nearest wins", () => {
-    const poi = pois.find((p) => p.kind === "tv")!;
-    const spot = poiSpot(layout, poi)!;
-    expect(hitMap(layout, spot, pois)).toMatchObject({ kind: "poi" });
-    const near = hitMap(layout, { x: spot.x + POI_HIT - 1, y: spot.y }, [poi]);
-    expect(near).toEqual({ kind: "poi", poi });
-    const far = hitMap(layout, { x: spot.x + POI_HIT + 4, y: spot.y }, [poi]);
-    // Outside the reach it falls back to the room tile (or nothing), never to a place.
-    expect(far?.kind).not.toBe("poi");
-    // Two places: the closer one is chosen.
-    const a = pois[0]!;
-    const sa = poiSpot(layout, a)!;
-    const hit = hitMap(layout, sa, pois);
-    expect(hit).toMatchObject({ kind: "poi" });
-  });
-
-  test("places on a floor that is not drawn have no spot and cannot be hit", () => {
-    const one = layoutMap(900, ["ground"]);
-    const upstairs = pois.find((p) => p.room === ("gym" as LobbyRoomId))!;
-    expect(poiSpot(one, upstairs)).toBeNull();
-    expect(hitMap(one, { x: 10, y: 10 }, [upstairs])?.kind).not.toBe("poi");
+  test("a walk is drawn through the doors, and goes on at the lift of the next floor", () => {
+    const [line] = wayOn(tiles, "cafe", null, "gym", null);
+    expect(line).toHaveLength(4);
+    for (let i = 1; i < line!.length; i++) expect(line![i]!.x).toBeGreaterThan(line![i - 1]!.x);
+    expect(wayOn(tiles, "office", null, "garden", null)).toHaveLength(2);
+    expect(wayOn(tiles, "gym", null, "gym", null)).toHaveLength(1);
   });
 });
 
 describe("routes between rooms", () => {
-  test("no hops to where you are; a neighbour is one door", () => {
+  test("no hops to where you are; a neighbor is one door", () => {
     expect(roomRoute("office", "office")).toEqual([]);
     const route = roomRoute("office", "library")!;
     expect(route).toHaveLength(1);
@@ -177,7 +138,7 @@ describe("routes between rooms", () => {
   test("another floor goes through the landing rooms and the lift, then doors", () => {
     const route = roomRoute("hallway", "gym")!;
     expect(route[0]).toMatchObject({ kind: "lift", from: "hallway", floor: "l3", to: "rest" });
-    expect(route.at(-1)).toMatchObject({ kind: "door", from: "rest", to: "gym" });
+    expect(route.at(-1)).toMatchObject({ kind: "door", from: "garden", to: "gym" });
     // Every hop starts where the last ended.
     route.forEach((hop, i) => i > 0 && expect(hop.from).toBe(route[i - 1]!.to));
   });

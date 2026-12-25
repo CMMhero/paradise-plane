@@ -250,9 +250,9 @@ export function parkedVehicles(nowMs: number): VehiclePose[] {
     lift: 0,
   });
   return [
-    still("pickup", "pickup", 640, 268, 1, "#e9e4d8"),
+    still("pickup", "pickup", 640, 268, 1, "#f4f5f4"),
     still("van", "van", 900, 262, -1, "#f4f6f8"),
-    still("flatbed", "flatbed", 1210, 268, 1, "#3f7d52"),
+    still("flatbed", "flatbed", 1210, 268, 1, "#8cc63e"),
     // The other colour from the one on the road now.
     still("yard-truck", "boxtruck", 1200, 538, -1, truckColour(index + 1)),
   ];

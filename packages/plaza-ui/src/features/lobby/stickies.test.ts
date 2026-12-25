@@ -29,7 +29,7 @@ test("pads never share a desk with a gadget or the phone", () => {
   }
 });
 
-test("each pad keeps one look; its loose notes are other colours", () => {
+test("each pad keeps one look; its loose notes are other colors", () => {
   const keys = roomById("office").objects.filter(isStickyPad).map(padKey);
   expect(new Set(keys).size).toBe(keys.length);
   for (const key of [...keys, "a@1,2", "stickies@760,228", "x@0,0"]) {

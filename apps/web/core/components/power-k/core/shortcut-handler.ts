@@ -42,11 +42,9 @@ export function isTypingInInput(target: EventTarget | null): boolean {
 
 /**
  * Global shortcut handler
- * Handles all keyboard shortcuts: single keys, sequences, and modifiers
+ * Handles keyboard shortcuts with Cmd/Ctrl or Alt
  */
 export class ShortcutHandler {
-  private sequence = "";
-  private sequenceTimeout: number | null = null;
   private registry: IPowerKCommandRegistry;
   private getContext: () => TPowerKContext;
   private openPalette: () => void;
@@ -72,7 +70,6 @@ export class ShortcutHandler {
     if (!this.isEnabled) return;
 
     const key = e.key.toLowerCase();
-    const hasModifier = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
 
     // Special: Cmd+K always opens command palette
     if ((e.metaKey || e.ctrlKey) && key === "k") {
@@ -86,14 +83,8 @@ export class ShortcutHandler {
       return;
     }
 
-    // Handle modifier shortcuts (Cmd+Delete, Cmd+Shift+,, etc.)
-    if (hasModifier) {
-      this.handleModifierShortcut(e);
-      return;
-    }
-
-    // Handle single key shortcuts and sequences (c, p, gm, op, etc.)
-    this.handleKeyOrSequence(e, key);
+    // Kustomisasi Paradise: plain letters are for typing, only Cmd/Ctrl and Alt combinations run commands
+    if (e.metaKey || e.ctrlKey || e.altKey) this.handleModifierShortcut(e);
   };
 
   /**
@@ -106,61 +97,6 @@ export class ShortcutHandler {
     if (command && this.canExecuteCommand(command)) {
       e.preventDefault();
       this.executeCommand(command);
-    }
-  }
-
-  /**
-   * Handle single key shortcuts or build sequences (c, gm, op, etc.)
-   */
-  private handleKeyOrSequence(e: KeyboardEvent, key: string): void {
-    // Add key to sequence
-    this.sequence += key;
-
-    // Check if sequence matches a command (e.g., "gm", "op")
-    const sequenceCommand = this.registry.findByKeySequence(this.getContext(), this.sequence);
-    if (sequenceCommand && this.canExecuteCommand(sequenceCommand)) {
-      e.preventDefault();
-      this.executeCommand(sequenceCommand);
-      this.resetSequence();
-      return;
-    }
-
-    // If sequence is one character, check for single-key shortcut
-    if (this.sequence.length === 1) {
-      const singleKeyCommand = this.registry.findByShortcut(this.getContext(), key);
-      if (singleKeyCommand && this.canExecuteCommand(singleKeyCommand)) {
-        e.preventDefault();
-        this.executeCommand(singleKeyCommand);
-        this.resetSequence();
-        return;
-      }
-    }
-
-    // Reset sequence after 1 second of no typing
-    this.scheduleSequenceReset();
-  }
-
-  /**
-   * Schedule sequence reset
-   */
-  private scheduleSequenceReset(): void {
-    if (this.sequenceTimeout) {
-      window.clearTimeout(this.sequenceTimeout);
-    }
-
-    this.sequenceTimeout = window.setTimeout(() => {
-      this.resetSequence();
-    }, 1000);
-  }
-
-  /**
-   * Reset key sequence
-   */
-  private resetSequence(): void {
-    this.sequence = "";
-    if (this.sequenceTimeout) {
-      window.clearTimeout(this.sequenceTimeout);
-      this.sequenceTimeout = null;
     }
   }
 
@@ -211,7 +147,6 @@ export class ShortcutHandler {
    * Cleanup
    */
   destroy(): void {
-    this.resetSequence();
     this.isEnabled = false;
   }
 }

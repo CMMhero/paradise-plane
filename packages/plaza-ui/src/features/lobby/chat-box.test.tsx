@@ -12,6 +12,7 @@ beforeAll(() => {
     HTMLElement: window.HTMLElement,
     HTMLFormElement: window.HTMLFormElement,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLTextAreaElement: window.HTMLTextAreaElement,
     Element: window.Element,
     SVGElement: window.SVGElement,
     Node: window.Node,
@@ -71,16 +72,21 @@ async function mount(isAdmin: boolean, extra: Record<string, unknown> = {}) {
       />,
     ),
   );
-  const input = host.querySelector("input")!;
+  const input = host.querySelector<HTMLTextAreaElement>("#lobby-chat")!;
   const type = async (value: string) =>
     React.act(async () => {
-      Reflect.set(window.HTMLInputElement.prototype, "value", value, input);
+      Reflect.set(window.HTMLTextAreaElement.prototype, "value", value, input);
       input.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event);
     });
-  const key = async (name: string) =>
+  const key = async (name: string, more: object = {}) =>
     React.act(async () => {
       input.dispatchEvent(
-        new window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }) as unknown as Event,
+        new window.KeyboardEvent("keydown", {
+          key: name,
+          bubbles: true,
+          cancelable: true,
+          ...more,
+        }) as unknown as Event,
       );
     });
   const options = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent ?? "");
@@ -118,7 +124,7 @@ test("a line shows in the bubble its sender wore; a classic one stays plain text
   const [bubble, ...rest] = [...host.querySelectorAll("[data-bubble]")];
   expect(rest).toEqual([]);
   expect(bubble!.getAttribute("data-bubble")).toBe("neon");
-  expect(bubble!.textContent).toBe("neon words");
+  expect(bubble!.textContent).toBe("neon words10:00");
   expect(host.querySelector('[role="log"]')!.textContent).toContain("plain words");
   await unmount();
 });
@@ -159,7 +165,7 @@ test("admins see moderation; Esc hides the palette without closing the chat", as
   await box.unmount();
 });
 
-async function submitForm(input: HTMLInputElement) {
+async function submitForm(input: HTMLTextAreaElement) {
   const React = await import("react");
   await React.act(async () => {
     input.form!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }) as unknown as Event);
@@ -243,7 +249,138 @@ test("a line that mentions you stands out, with your name marked", async () => {
   const line = { id: "1", sub: "ana", name: "Ana Putri", text: "ping @Me Myself now", at: "2026-12-23T03:00:00Z" };
   const box = await mount(false, { lines: [{ ...line, mentions: [{ sub: "me", name: "Me Myself" }] }] });
   const marked = [...box.host.querySelectorAll("li span")].find((span) => span.textContent === "@Me Myself");
-  expect(marked?.className).toContain("font-semibold");
-  expect(marked?.closest("li")?.className).toContain("bg-accent-primary/10");
-  expect(marked?.closest("li")?.textContent).toContain("ping @Me Myself now");
+  expect(marked?.className).toContain("bg-warning-primary");
+  expect(marked?.closest(".border-warning-strong")?.textContent).toContain("ping @Me Myself now");
+  await box.unmount();
+});
+
+test("Enter sends, Shift+Enter does not; an emoji goes in at the cursor", async () => {
+  const React = await import("react");
+  const box = await mount(false);
+  await box.type("hello");
+  await box.key("Enter", { shiftKey: true });
+  expect(box.onSend).not.toHaveBeenCalled();
+  await box.key("Enter");
+  expect(box.onSend).toHaveBeenCalledWith("hello");
+  expect(box.input.value).toBe("");
+  await box.type("nice");
+  box.input.setSelectionRange(0, 0);
+  await React.act(async () => box.host.querySelector<HTMLButtonElement>('[aria-label="Insert an emoji"]')!.click());
+  await React.act(async () => document.querySelector<HTMLButtonElement>('[aria-label="👍"]')!.click());
+  expect(box.input.value).toBe("👍nice");
+  await box.unmount();
+});
+
+test("yours on the right, the others with their name once and the time at the last", async () => {
+  const at = "2026-12-25T09:00:00.000Z";
+  const box = await mount(false, {
+    unread: 1,
+    lines: [
+      { id: "1", sub: "ana", name: "Ana Putri", text: "one", at },
+      { id: "2", sub: "ana", name: "Ana Putri", text: "two https://a.co/b", at },
+      { id: "3", sub: "me", name: "Me", text: "mine", at },
+      { id: "4", sub: "budi", name: "Budi", text: "hi", at },
+    ],
+  });
+  const text = box.host.querySelector('[role="log"]')!.textContent!;
+  expect(text.match(/16:00/g)).toHaveLength(3);
+  expect(box.host.querySelectorAll('[data-testid="person-avatar"]')).toHaveLength(2);
+  expect(box.host.querySelector("a")?.getAttribute("rel")).toBe("noopener noreferrer");
+  const rows = [...box.host.querySelectorAll('[role="log"] > li')];
+  expect(rows.find((row) => row.textContent?.includes("mine"))?.className).toContain("justify-end");
+  expect(rows.findIndex((row) => row.textContent === "New messages")).toBeLessThan(
+    rows.findIndex((row) => row.textContent?.includes("Budi")),
+  );
+  await box.unmount();
+});
+
+const said = (id: number, sub = "ana", more: object = {}) => ({
+  id: String(id),
+  sub,
+  name: sub,
+  text: `line ${id}`,
+  at: "2026-12-25T09:00:00.000Z",
+  ...more,
+});
+
+/** A log 200 px high with 1000 px in it: happy-dom lays nothing out. */
+function sized(host: HTMLElement) {
+  const view = host.querySelector('[role="log"]')!.parentElement!;
+  Object.defineProperty(view, "scrollHeight", { value: 1000, configurable: true });
+  Object.defineProperty(view, "clientHeight", { value: 200, configurable: true });
+  return view;
+}
+
+test("the log follows new lines at the end; scrolled up it stays and counts them, and your own line goes to the end", async () => {
+  const React = await import("react");
+  const lines = [said(1), said(2)];
+  const { host, rerender, unmount } = await mount(false, { lines });
+  const view = sized(host);
+  const scrollTo = async (top: number) =>
+    React.act(async () => {
+      view.scrollTop = top;
+      view.dispatchEvent(new window.Event("scroll") as unknown as Event);
+    });
+  const button = () => [...host.querySelectorAll("button")].find((one) => /new message/.test(one.textContent ?? ""));
+
+  await rerender({ lines: [...lines, said(3)] });
+  expect(view.scrollTop).toBe(1000);
+  await scrollTo(300);
+  await rerender({ lines: [said(2), said(3), said(4)] });
+  expect(view.scrollTop).toBe(300);
+  expect(button()?.textContent).toContain("1 new message");
+  await rerender({ lines: [said(3), said(4), said(5), said(6)] });
+  expect(button()?.textContent).toContain("3 new messages");
+  await React.act(async () => button()!.click());
+  expect(view.scrollTop).toBe(1000);
+  expect(button()).toBeUndefined();
+
+  await scrollTo(300);
+  await rerender({ lines: [said(6), said(7, "me")] });
+  expect(view.scrollTop).toBe(1000);
+  await unmount();
+});
+
+test("pasted files upload, show in the tray, can be tried again, and go out with the line", async () => {
+  const React = await import("react");
+  const { setApiClient } = await import("../../lib/api-client");
+  let refuse = true;
+  const asked: string[] = [];
+  const file = { id: "f".repeat(32), name: "notes.pdf", kind: "file", size: 2048 };
+  setApiClient({
+    apiBase: "/plaza/api",
+    fetch: async (path: string, init?: RequestInit) => {
+      asked.push(`${init?.method} ${path}`);
+      return refuse ? Response.json({ error: "failed" }, { status: 500 }) : Response.json(file, { status: 201 });
+    },
+  });
+  const { host, input, rerender, onSend, unmount } = await mount(false);
+  const paste = new window.Event("paste", { bubbles: true, cancelable: true });
+  Object.assign(paste, { clipboardData: { files: [new File(["%PDF-"], "notes.pdf", { type: "application/pdf" })] } });
+  const wait = () => React.act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  await React.act(async () => void input.dispatchEvent(paste as unknown as Event));
+  await wait();
+  expect(host.textContent).toContain("Did not upload");
+  expect(host.textContent).toContain("Disappears with the chat");
+  const send = () => host.querySelector<HTMLButtonElement>('[aria-label="Send"]')!;
+  expect(send().disabled).toBe(true);
+
+  refuse = false;
+  await React.act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Try notes.pdf again"]')!.click());
+  await wait();
+  expect(send().disabled).toBe(false);
+  await React.act(async () => send().click());
+  expect(onSend).toHaveBeenCalledWith("", undefined, [file]);
+  expect(host.querySelector('[aria-label="Files to send"]')).toBeNull();
+  // Sent, so closing the chat takes nothing back from the server.
+  expect(asked).toEqual(["POST /lobby/files", "POST /lobby/files"]);
+
+  // In the log: its sender removes it, and without words there is no filler text.
+  await rerender({ lines: [said(1, "me", { text: "shared a file", noText: true, files: [file] })] });
+  expect(host.textContent).toContain("notes.pdf");
+  expect(host.textContent).not.toContain("shared a file");
+  expect(host.querySelector('[aria-label="Remove notes.pdf from the chat"]')).not.toBeNull();
+  await rerender({ lines: [said(1, "me", { files: [{ ...file, gone: true }] })] });
+  expect(host.textContent).toContain("No longer available");
+  await unmount();
 });

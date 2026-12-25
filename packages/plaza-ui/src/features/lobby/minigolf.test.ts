@@ -277,7 +277,7 @@ describe("scoring", () => {
     bests = updateBests(bests, 2, 3, 11);
     expect(bests).toMatchObject({ round: 9, rounds: 2, holes: [3, null, 2] });
     expect(bestsLine(NO_BESTS)).toContain("No rounds yet");
-    expect(bestsLine(bests)).toBe("⛳ Best round 9 · holes 3 / – / 2");
+    expect(bestsLine(bests)).toBe("Best round 9 · holes 3 / – / 2");
   });
 });
 
@@ -442,7 +442,7 @@ describe("sizes", () => {
     expect(stepBall(straight, moving(cup.x - (CUP_R + 0.4), cup.y + 0, 40, 0)).event).toBeNull();
   });
 
-  test("a slow ball that rolls across the cup drops in, even off-centre", () => {
+  test("a slow ball that rolls across the cup drops in, even off-center", () => {
     const cup = straight.cup;
     for (const offset of [0, 4, 8, 11]) {
       const end = simulate(straight, moving(cup.x - 40, cup.y + offset, 120, 0));
@@ -511,7 +511,7 @@ describe("the power and range indicator", () => {
     expect(bank.points[bank.points.length - 1]!.y).toBeGreaterThan(hit.y);
   });
 
-  test("max power: drags past the full pull clamp at 100%, labelled MAX", () => {
+  test("max power: drags past the full pull clamp at 100%, labeled MAX", () => {
     const hard = aimFromDrag(-DRAG_FULL_WORLD * 4, 0)!;
     expect(hard.power).toBe(1);
     expect(hard.max).toBe(true);
@@ -597,7 +597,7 @@ describe("a shot in the browser state machine", () => {
     expect(Math.abs(rolled - shotRange(0.55)) / shotRange(0.55)).toBeLessThan(0.02);
   });
 
-  test("a power under the minimum, or a cancelled drag, is no stroke", () => {
+  test("a power under the minimum, or a canceled drag, is no stroke", () => {
     resetGolf();
     startRound(1_000);
     frame(stanceFor(GOLF_HOLES[0]!.tee, 0), 1_000);

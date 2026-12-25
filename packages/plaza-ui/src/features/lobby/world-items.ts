@@ -324,19 +324,19 @@ function wordsOf({ item, sub, n }: Play, key: string): { text: string; ms: numbe
     return { text: pick(item.lines, key), ms: item.play === "ball8" ? 2_800 : 1_800 };
   switch (item.play) {
     case "duck":
-      return { text: item.id === "golden-duck" ? "🐤 Squeak! ✨" : "🦆 Squeak!", ms: 1_200 };
+      return { text: item.id === "golden-duck" ? "Golden squeak!" : "Squeak!", ms: 1_200 };
     case "cube": {
-      if (heldCube(sub).solved()) return { text: "🧊 Solved!", ms: 2_400 };
+      if (heldCube(sub).solved()) return { text: "Solved!", ms: 2_400 };
       return { text: `Twist ${(n ?? 1) % CUBE_SOLVE}/${CUBE_SOLVE}`, ms: 1_000 };
     }
     case "snow":
-      return { text: "❄️", ms: 1_400 };
+      return { text: "Let it snow!", ms: 1_400 };
     case "ball8":
-      return { text: `🎱 ${pick(BALL_ANSWERS, key)}`, ms: 2_800 };
+      return { text: pick(BALL_ANSWERS, key), ms: 2_800 };
     case "pet":
-      return { text: `💗 ${pick(PET_LINES, key)}`, ms: 1_600 };
+      return { text: pick(PET_LINES, key), ms: 1_600 };
     case "hoop":
-      return { text: hoopScores(key) ? "🏀 Swish!" : "🏀 Clank!", ms: 1_800 };
+      return { text: hoopScores(key) ? "Swish!" : "Clank!", ms: 1_800 };
     default:
       return null;
   }
@@ -411,8 +411,12 @@ export function itemDue(now = Date.now()): boolean {
   return !rig?.press || (toyOf(rig.item).due?.(rig, rig.state, now) ?? now >= rig.until);
 }
 
+/** Who plays on a preview stage (look-stage.tsx), out of any room: no sound, and no words over a real room. */
+export const STAGE_SUB = "look-stage";
+
 /** Yours is full loud; someone else's is quieter, and gone across a big room. */
 function loudness(sub: string, at: Point): number {
+  if (sub === STAGE_SUB) return 0;
   const frame = playFrame();
   if (!frame || frame.you === sub) return 1;
   if (!frame.self) return 0;
@@ -648,7 +652,7 @@ export function itemFrame(f: HeldFrame): Rig | null {
   const word = rig.word;
   if (word && (f.reduced || rig.since >= word.at)) {
     rig.word = null;
-    say(word.text, overHead(rig), word.ms, f.now);
+    if (f.sub !== STAGE_SUB) say(word.text, overHead(rig), word.ms, f.now);
   }
   return rig;
 }

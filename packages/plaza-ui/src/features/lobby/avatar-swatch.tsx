@@ -4,22 +4,13 @@ import { useId } from "react";
 /**
  * A character's head as a small SVG, for lists. Matches the canvas drawing.
  */
-export function AvatarSwatch({
-  avatar,
-  initials,
-  size = 28,
-}: {
-  avatar: LobbyAvatar;
-  initials: string;
-  size?: number;
-}) {
+export function AvatarSwatch({ avatar, size = 28 }: { avatar: LobbyAvatar; size?: number }) {
   const r = AVATAR_RADIUS;
   // A square viewBox, so the square width x height box never stretches or letterboxes the head.
   const box = (r + 2) * 2 + 6;
   const clip = useId();
   const lit = `${clip}-lit`;
   const ear = "rgba(0,0,0,0.18)";
-  const drawn = avatar.face === "drawn";
   const head = avatar.skin ?? avatar.color;
   const eye = "#1b1612";
   return (
@@ -66,34 +57,27 @@ export function AvatarSwatch({
       ) : (
         <circle r={r} fill={`url(#${lit})`} />
       )}
-      {drawn && (
-        <>
-          {[-1, 1].map((side) => (
-            <g key={side}>
-              <ellipse cx={side * r * 0.35} cy={-r * 0.1} rx={r * 0.1} ry={r * 0.14} fill={eye} />
-              <circle cx={side * r * 0.35 + r * 0.04} cy={-r * 0.16} r={r * 0.04} fill="#fff" />
-            </g>
-          ))}
+      <>
+        {[-1, 1].map((side) => (
+          <g key={side}>
+            <ellipse cx={side * r * 0.35} cy={-r * 0.1} rx={r * 0.1} ry={r * 0.14} fill={eye} />
+            <circle cx={side * r * 0.35 + r * 0.04} cy={-r * 0.16} r={r * 0.04} fill="#fff" />
+          </g>
+        ))}
+        <path
+          d={`M${-r * 0.3} ${r * 0.3} Q0 ${r * 0.62} ${r * 0.3} ${r * 0.3}`}
+          fill="none"
+          stroke={eye}
+          strokeWidth={r * 0.1}
+          strokeLinecap="round"
+        />
+        {avatar.hair !== "none" && (
           <path
-            d={`M${-r * 0.3} ${r * 0.3} Q0 ${r * 0.62} ${r * 0.3} ${r * 0.3}`}
-            fill="none"
-            stroke={eye}
-            strokeWidth={r * 0.1}
-            strokeLinecap="round"
+            d={`M${-r} ${-r * 0.1} A${r} ${r} 0 0 1 ${r} ${-r * 0.1} Q0 ${-r * 0.55} ${-r} ${-r * 0.1} Z`}
+            fill={avatar.hair_color}
           />
-          {avatar.hair !== "none" && (
-            <path
-              d={`M${-r} ${-r * 0.1} A${r} ${r} 0 0 1 ${r} ${-r * 0.1} Q0 ${-r * 0.55} ${-r} ${-r * 0.1} Z`}
-              fill={avatar.hair_color}
-            />
-          )}
-        </>
-      )}
-      {!drawn && (
-        <text textAnchor="middle" dominantBaseline="central" y={1} fill="#fff" fontWeight={700} fontSize={r * 0.95}>
-          {initials}
-        </text>
-      )}
+        )}
+      </>
     </svg>
   );
 }

@@ -16,6 +16,7 @@
  * tetap diputuskan API Space. Bagian murni (pemetaan) ada di lobby-tools-map.ts.
  */
 
+import type { ComponentType } from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
@@ -65,7 +66,10 @@ import {
   tautanLobby,
   wikiCariLobby,
 } from "./lobby-tools-map";
+import type { TLobbyDestination } from "./lobby-destinations";
+import { LobbyPage, type TLobbyPageProps } from "./lobby-page";
 import { useLobbyScreen } from "./lobby-screen";
+import { useLobbyDestinations } from "./use-lobby-destinations";
 import { usePlazaLobbyPhone } from "./lobby-phone";
 import { LobbyStickyNotes } from "./lobby-stickies";
 import { LobbyCreateWorkItem, LobbyWikiReader, LobbyWorkItemDetail } from "./lobby-work-panels";
@@ -88,12 +92,18 @@ const BATAS_PAPAN = 100;
 const daftarIsu = (respons: { results?: unknown } | null | undefined): TBaseIssue[] =>
   Array.isArray(respons?.results) ? (respons.results as TBaseIssue[]) : [];
 
+/** `destinations` dan `HostPage` baru ada di tipe Plaza setelah salinan vendored disinkronkan berikutnya. */
+type TLobbyTools = HostLobbyTools & {
+  destinations: readonly TLobbyDestination[];
+  HostPage: ComponentType<TLobbyPageProps>;
+};
+
 /**
  * Dipanggil dari komponen `observer` (halaman Plaza). Mengembalikan
  * `undefined` sampai pengguna Space dimuat. Bagian yang modulnya dimatikan di
  * God Mode ditinggalkan, dan lobby menyembunyikan bagian itu.
  */
-export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
+export function usePlazaLobbyTools(slug: string): TLobbyTools | undefined {
   const { t } = useTranslation();
   const { isModuleEnabled } = useParadiseModules();
   const { data: currentUser } = useUser();
@@ -129,7 +139,9 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
   // Catatan rilis: sama dengan widget Changelog di Home, jumlah rilis 0 (God Mode) mematikannya.
   const catatanRilis = useAturan().get("CHANGELOG_RELEASES_SHOWN") > 0;
   // Screen (peramban mini lobby) dan file share NAS: lobby-screen.ts.
-  const layar = useLobbyScreen(slug, userId, { chat, wiki, stickies });
+  const { layar, aplikasi } = useLobbyScreen(slug, userId, { chat, wiki, stickies });
+  // Daftar "Go to" di komputer dan layar dekat lift: menu Space sendiri (lobby-destinations.ts).
+  const destinations = useLobbyDestinations(slug, aplikasi);
   // Telepon meja: panggilan Obrolan Space (lobby-phone.ts). Objeknya stabil.
   const phone = usePlazaLobbyPhone(slug);
 
@@ -383,7 +395,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
 
     if (phone) tools.phone = phone;
 
-    return { ...tools, ...layar };
+    return { ...tools, ...layar, destinations, HostPage: LobbyPage };
   }, [
     slug,
     userId,
@@ -399,6 +411,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
     memberStore,
     issueProject,
     layar,
+    destinations,
     phone,
   ]);
 }

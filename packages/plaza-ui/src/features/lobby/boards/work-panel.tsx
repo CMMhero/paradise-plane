@@ -25,7 +25,8 @@ export function WorkPanel({
         closeTitle={closeTitle}
         compact={compact}
       />
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      {/* Its own box per panel: the next one starts at its top, not where "Go to" was scrolled. */}
+      <div key={tool} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <LobbyToolsPanel tool={tool} />
       </div>
     </div>

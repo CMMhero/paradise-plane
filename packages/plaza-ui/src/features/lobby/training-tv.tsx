@@ -57,7 +57,7 @@ export function drawTrainingTv(ctx: CanvasRenderingContext2D, o: RoomObject, now
   }
   if (drawWatchTv(ctx, watchBox(o), now)) return;
   if (readPlay<boolean>("tvOn", false)) return drawTv(ctx, watchBox(o), now);
-  drawShareIdle(ctx, trainingGlass(o), now, shareScreenDef("training", o.id)?.idle ?? "Training room", true);
+  drawShareIdle(ctx, trainingGlass(o), now, shareScreenDef("training", o.id)?.idle ?? "Training room");
 }
 
 /** The TV's panel: presenting and watching together, one tab each. A live share opens on Present. */
@@ -75,7 +75,7 @@ export function TrainingTvPanel(props: ObjectPanelProps) {
           onValueChange={(value) => value && setTab(value as "present" | "watch")}
           aria-label="Training TV"
         >
-          <ToggleGroupItem value="present">{live ? "🔴 Presentation" : "Present"}</ToggleGroupItem>
+          <ToggleGroupItem value="present">{live ? "Presentation" : "Present"}</ToggleGroupItem>
           <ToggleGroupItem value="watch">Watch together</ToggleGroupItem>
         </ToggleGroup>
       </div>

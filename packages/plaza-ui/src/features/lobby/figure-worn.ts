@@ -1,6 +1,18 @@
 import type { LobbyFacing } from "@plaza/contracts";
 import { onCanvasReset } from "./canvas-reset";
-import { drawSprite, lightPass, paintSprite, pixelScale, spriteScale, type Box, type Sprite } from "./figure-kit";
+import {
+  drawSprite,
+  lightPass,
+  paintSprite,
+  pixelScale,
+  ROOM_SCALE,
+  spriteScale,
+  type Box,
+  type Sprite,
+} from "./figure-kit";
+import { NO_CUE, type Cue } from "./live-cues";
+import { REST, type Leap } from "./jump";
+import { lerp } from "./procedural";
 
 /**
  * The things a figure carries and wears on its body (bags, capes, wings, a cup in the hand), hung
@@ -51,7 +63,19 @@ export type Motion = {
   seated: boolean;
   /** The head's centre, from the torso's top. */
   headY: number;
+  /** What hangs lags behind a start, a stop or a turn by this much, radians. */
+  trail?: number;
+  /** Where they are in a jump; left out on the floor. Read it with `leapOf`. */
+  jump?: Leap;
+  /** What they are doing that worn things answer to (live-cues.ts); left out when nothing does. */
+  cue?: Cue;
+  /** The color of their pants or skirt, for one that moves. */
+  cloth?: string;
+  /** And of what they have on top. */
+  coat?: string;
 };
+export const cueOf = (m: { cue?: Cue }): Cue => m.cue ?? NO_CUE;
+export const leapOf = (m: { jump?: Leap }): Leap => m.jump ?? REST;
 
 type Hang = "torso" | "hand" | "off" | "head";
 type PieceBase = {
@@ -66,6 +90,8 @@ type PieceBase = {
   over?: boolean;
   /** Bounces a beat after the body, in units (a loaded backpack). */
   bounce?: number;
+  /** Shown only while this holds (a deck on the back, or under the feet in a jump). */
+  when?: (m: Motion) => boolean;
 };
 export type StillPiece = PieceBase & {
   box: Box;
@@ -185,13 +211,14 @@ export const SWING_MAX = 0.42;
  */
 export function swingOf(m: Motion, view: View, hand: boolean, slotDir: number): number {
   const idle = m.t === 0 ? 0 : Math.sin(m.t / 1100 + m.seed) * 0.018;
-  if (m.stride <= 0.001) return idle;
+  const trail = m.trail ?? 0;
+  if (m.stride <= 0.001) return Math.max(-SWING_MAX, Math.min(SWING_MAX, idle + trail));
   const side = view === "near" || view === "far";
   const lag = m.phase - 0.75;
   let a: number;
   if (side) a = (hand ? -slotDir * Math.cos(m.phase - 0.35) * 0.24 : Math.sin(lag * 2) * 0.07) + (hand ? 0.12 : 0.16);
   else a = Math.sin(lag) * (hand ? 0.13 : 0.1);
-  return Math.max(-SWING_MAX, Math.min(SWING_MAX, a * Math.min(1, m.stride) + idle));
+  return Math.max(-SWING_MAX, Math.min(SWING_MAX, a * Math.min(1, m.stride) + idle + trail));
 }
 
 /** The late bounce of something strapped on: up a beat after the body, never through it. */
@@ -217,10 +244,13 @@ const FACING_AT: Record<LobbyFacing, number> = { down: 0, up: 1, left: 2, right:
 function spriteFor(ctx: Ctx, p: StillPiece, view: View, facing: LobbyFacing, scale: number): Sprite | null {
   let cache = sprites.get(p);
   if (!cache) sprites.set(p, (cache = new Map()));
-  const key = (generation * 16 + scale * 2) * 16 + VIEW_AT[view] * 4 + FACING_AT[facing];
+  const sheet = generation * 64 + scale * 2;
+  const key = sheet * 16 + VIEW_AT[view] * 4 + FACING_AT[facing];
   let sprite = cache.get(key);
   if (sprite === undefined) {
     if (cache.size >= MAX_CACHED) cache.clear();
+    // Big ones are kept at one scale only.
+    if (scale > ROOM_SCALE) for (const k of cache.keys()) if (Math.floor(k / 16) !== sheet) cache.delete(k);
     sprite = paintSprite(ctx, p.box, scale, (c) => {
       p.paint(c, view);
       if (p.flat) return;
@@ -236,6 +266,7 @@ function spriteFor(ctx: Ctx, p: StillPiece, view: View, facing: LobbyFacing, sca
 
 /** Draws one piece round its anchor (the origin is already there, mirrored when facing left). */
 function drawPiece(ctx: Ctx, p: Piece, view: View, facing: LobbyFacing, m: Motion, slotDir: number) {
+  if (p.when && !p.when(m)) return;
   const swing = p.swing ? swingOf(m, view, p.at === "hand" || p.at === "off", slotDir) * p.swing : 0;
   const drop = p.bounce ? bounceOf(m) * p.bounce : 0;
   const moved = swing !== 0 || drop !== 0;
@@ -310,3 +341,37 @@ export const flapOf = (m: Motion, restMs = 900, walkRate = 2): number =>
     ? 0
     : lerpAngle(Math.sin((m.t / restMs) * TAU + m.seed), Math.sin(m.phase * walkRate), Math.min(1, m.stride));
 const lerpAngle = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** How a pair of wings moves: its root below the neck, the rest flap's length (ms) and size, and its strokes in a jump. */
+export type WingBeat = { y: number; rest: number; amp: number; beats: number; power: number };
+const beating: [number, number] = [0, 0];
+/**
+ * Wings in a jump: how far up they are held, radians, and how much of this shows over their rest, 0 to 1. Up for
+ * the wind-up, `beats` strong strokes on the way up, held out to glide down, flared for the landing. Reused.
+ */
+function wingBeat(m: Motion, beats: number, power: number): [number, number] {
+  const j = leapOf(m);
+  beating[1] = Math.min(1, j.wind + j.fly + j.land);
+  const up = 1 - Math.max(0, j.rise);
+  const flutter = Math.sin(m.t / 62) * 0.12 * (1 - Math.abs(j.rise)) ** 3;
+  const stroke = j.ms <= 0 || j.land > 0 ? 1 : Math.cos(up * beats * TAU);
+  beating[0] = lerp(stroke * power, 0.14, Math.max(0, -j.rise)) + flutter * j.fly;
+  return beating;
+}
+
+/** Puts the context at one wing's root, turned and spread for this moment: draw the wing on +x. The caller saves and restores. */
+export function placeWing(c: Ctx, v: View, m: Motion, dir: -1 | 1, o: WingBeat): void {
+  const flap = flapOf(m, o.rest, 2);
+  const [beat, open] = wingBeat(m, o.beats, o.power);
+  if (v === "near" || v === "far") {
+    // Both wings swept back off the shoulder blades, the far one ahead of the near one and smaller.
+    c.translate(-7.6 + (dir < 0 ? 2.4 : 0), o.y - (dir < 0 ? 1.6 : 0));
+    const wide = lerp(0.94 + flap * o.amp * 0.5, 1.08, open);
+    c.scale(-(dir < 0 ? 0.72 : 0.9) * wide, dir < 0 ? 0.86 : 1);
+    c.rotate(lerp(flap * o.amp, 0.12 - beat, open));
+    return;
+  }
+  c.translate(dir * 3.4, o.y);
+  c.scale(dir * lerp(0.96 + flap * o.amp * 0.7, 1.16, open), 1);
+  c.rotate(lerp(-flap * o.amp, 0.16 - beat, open));
+}

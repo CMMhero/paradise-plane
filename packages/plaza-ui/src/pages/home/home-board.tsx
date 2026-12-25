@@ -20,6 +20,7 @@ import {
 } from "@plaza/contracts";
 import { Eye, EyeOff, LayoutGrid, Settings2, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { PacksNote } from "../../components/cards/packs-note";
 import { Button } from "../../components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../../components/ui/sheet";
 import { Hint } from "../../components/ui/tooltip";
@@ -234,6 +235,7 @@ export function HomeBoardView({
   return (
     <section className="flex flex-col gap-3" aria-label="Home widgets">
       {!draft && !hideWrapped && <WrappedHome />}
+      {!draft && <PacksNote />}
       {(draft || ownButton) && (
         <header className="flex flex-wrap items-center justify-end gap-2">
           {draft ? (

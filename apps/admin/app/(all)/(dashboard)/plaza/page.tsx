@@ -5,6 +5,7 @@
  * See the LICENSE file for details.
  */
 
+import { useCallback, useState } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 import { Loader } from "@plane/ui";
@@ -19,9 +20,10 @@ import { useInstance } from "@/hooks/store";
 // types
 import type { Route } from "./+types/page";
 // local
+import { CollectionStudio } from "./collection-studio";
 import { PlazaForm } from "./form";
 import { DailyPackSettings } from "./daily-pack-settings";
-import { GiftPacks } from "./gift-packs";
+import { GiftPacks, type GiftPick } from "./gift-packs";
 import { KataPipaAnswers } from "./kata-pipa-answers";
 import { PackSimulation } from "./pack-simulation";
 import { PlazaCatalog } from "./plaza-catalog";
@@ -30,6 +32,13 @@ const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
   const { s } = useGodmodeStrings();
   const t = s.settings;
   const { formattedConfig, fetchInstanceConfigurations } = useInstance();
+
+  const [picked, setPicked] = useState<GiftPick | null>(null);
+  // "Send this pack" in the studio fills in the gift form and goes there; sending stays a step of its own.
+  const giveAway = useCallback((pack: Pick<GiftPick, "kind" | "category">) => {
+    setPicked({ kind: pack.kind, category: pack.category, at: Date.now() });
+    document.getElementById(plazaAnchor("gifts"))?.scrollIntoView({ block: "start" });
+  }, []);
 
   useSWR("INSTANCE_CONFIGURATIONS", () => fetchInstanceConfigurations());
 
@@ -52,11 +61,18 @@ const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
             <DailyPackSettings enabled={formattedConfig.PLAZA_ENABLED === "1"} />
           </Section>
           <Section
+            id={plazaAnchor("collection")}
+            title={PLAZA_SECTION_TEXT.collection.title}
+            description={PLAZA_SECTION_TEXT.collection.help}
+          >
+            <CollectionStudio enabled={formattedConfig.PLAZA_ENABLED === "1"} onSend={giveAway} />
+          </Section>
+          <Section
             id={plazaAnchor("gifts")}
             title={PLAZA_SECTION_TEXT.gifts.title}
             description={PLAZA_SECTION_TEXT.gifts.help}
           >
-            <GiftPacks enabled={formattedConfig.PLAZA_ENABLED === "1"} />
+            <GiftPacks enabled={formattedConfig.PLAZA_ENABLED === "1"} picked={picked} />
           </Section>
           <Section
             id={plazaAnchor("simulation")}

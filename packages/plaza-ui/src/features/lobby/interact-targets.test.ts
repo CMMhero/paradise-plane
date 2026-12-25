@@ -200,8 +200,8 @@ describe("targetAtTap", () => {
 });
 
 describe("sitting, and what the old buttons offered", () => {
-  const withLink = LOBBY_ROOMS.find((room) => room.areas.some((area) => area.link))!;
-  const area = withLink.areas.find((candidate) => candidate.link)!;
+  const withLink = LOBBY_ROOMS.find((room) => room.areas.length > 0)!;
+  const area = withLink.areas[0]!;
   const inArea = { x: area.x + area.w / 2, y: area.y + area.h / 2 };
   const desk = LOBBY_ROOMS.flatMap((room) => room.seats.map((seat) => ({ room, seat }))).find(
     ({ seat }) => seat.kind === "desk",
@@ -252,7 +252,7 @@ describe("sitting, and what the old buttons offered", () => {
       pets: [],
     });
     const link = standing.find((target) => target.kind === "link")!;
-    expect(link).toMatchObject({ label: area.link!.label, path: area.link!.path });
+    expect(link).toMatchObject({ label: area.link.label, path: area.link.path });
     const sitting = collectTargets({
       room: withLink,
       pos: inArea,
@@ -318,7 +318,7 @@ describe("what E and the big button do first", () => {
 
   test("in the lounge, facing the sofa sits you down, and facing the display case beside it opens that", () => {
     const lounge = roomById("lounge");
-    const sofa = lounge.seats.find((seat) => seat.id === "sofa-top-1")!;
+    const sofa = lounge.seats.find((seat) => seat.id === "sofa-top-2")!;
     const vitrine = lounge.objects.find((object) => object.bind === "vitrine")!;
     // Everywhere between the two where both are on offer.
     for (let x = sofa.x - 50; x < sofa.x - 10; x += 5)

@@ -1,7 +1,7 @@
 import type { CollectionMe, PutEquip } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IdCard, Layers, Shirt, Trophy, type LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -11,6 +11,8 @@ import { Tabs, TabsContent } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
+import { useEmbedded } from "../../features/lobby/apps/embedded";
+import { scrollToTopOf } from "../../lib/scroll-to-top-of";
 import { useCardsMe } from "../../lib/cards-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
 import { BOOK_TABS, tabCount, tabFromParam, tabName, type BookTab } from "./book-pages";
@@ -22,6 +24,7 @@ import { CoverButton } from "./cover-picker";
 import { ALL_FILTER_KEYS } from "./filter-state";
 import { BookModeContext, useMeasuredBookMode } from "./book-mode";
 import { BookPagerExtra } from "./flip-book";
+import { howFor } from "./item-how";
 import { PacksRow } from "./packs-row";
 import { PROGRESS_SECTIONS, percent, type StyleKind } from "./collection-model";
 import { ProgressRing } from "./progress-ring";
@@ -97,6 +100,13 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
   const hubRef = useRef<HTMLDivElement>(null);
   const mode = useMeasuredBookMode(hubRef);
   const narrow = mode === "single";
+  // In the lobby's panel a thing that opens one bookmark (the trophy shelf) goes to the book, past the packs.
+  const embedded = useEmbedded() !== null;
+  const bookRef = useRef<HTMLDivElement>(null);
+  const [toBook] = useState(embedded && requested !== null);
+  useEffect(() => {
+    if (toBook) scrollToTopOf(bookRef.current);
+  }, [toBook]);
   // The book's cover is the card book's cover, so every bookmark opens the same binder.
   const cardsMe = useCardsMe().data;
   const cover = cardsMe?.cover ?? "bara";
@@ -113,10 +123,15 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
     onSuccess: () => queries.invalidateQueries({ queryKey: COLLECTION_ME_KEY }),
     onError: (error) => setEquipError(equipErrorMessage(error)),
   });
-  const onEquip = (kind: StyleKind, id: string) => {
-    setEquipError(null);
-    write.mutate({ [kind]: id });
-  };
+  const { mutate } = write;
+  const onEquip = useCallback(
+    (kind: StyleKind, id: string) => {
+      setEquipError(null);
+      mutate({ [kind]: id });
+    },
+    [mutate],
+  );
+  const how = useMemo(() => howFor(data), [data]);
 
   const selectTab = (key: string) =>
     setParams(
@@ -132,7 +147,7 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
     );
 
   return (
-    <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending}>
+    <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending} how={how}>
       <BookModeContext.Provider value={mode}>
         <div ref={hubRef} className="cb-hub flex flex-col gap-4" data-testid="collection-hub" data-mode={mode}>
           <PageHeader
@@ -159,7 +174,7 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
             >
               {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
               tools over the book and its pages inside it (the panel is display: contents in the frame's grid). */}
-              <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
+              <div ref={bookRef} className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
                 <TabsPrimitive.List aria-label="Collection" className="cb-marks">
                   {BOOK_TABS.map((entry) => {
                     const Icon = MARK_ICON[entry.key];

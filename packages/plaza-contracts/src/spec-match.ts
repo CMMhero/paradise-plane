@@ -2,8 +2,7 @@ import { z } from "zod";
 
 /**
  * Spec Match's catalog of what can be ordered: items, sizes, ratings, material grades and ends,
- * and which combinations are valid. Shared so the browser offers only valid picks and the server
- * refuses anything else. These are game rules built on common ASME and ASTM practice, kept
+ * and which combinations are valid. The server makes its inquiries from them. These are game rules built on common ASME and ASTM practice, kept
  * narrower than the standards; docs/minigames.md lists every claim for the product team to check.
  */
 
@@ -174,15 +173,6 @@ const SCHEDULES: Record<SteelFamily, readonly SpecRating[]> = {
   stainless: ["sch10s", "sch40s", "sch80s"],
 };
 
-/** Every value of `field` that some valid spec has, given the fields already chosen. */
-export function optionsFor<F extends SpecField>(field: F, chosen: Partial<SpecGuess>): SpecGuess[F][] {
-  return VALID_SPECS.filter((spec) =>
-    SPEC_FIELDS.every((other) => other === field || chosen[other] === undefined || chosen[other] === spec[other]),
-  )
-    .map((spec) => spec[field])
-    .filter((value, i, all) => all.indexOf(value) === i);
-}
-
 function ratingsFor(item: SpecItem, size: SpecSize, family: SteelFamily): readonly SpecRating[] {
   const def: ItemDef = ITEMS[item];
   if (def.classes) {
@@ -233,106 +223,3 @@ export const valueLabel = (field: SpecField, value: string): string => {
   if (field === "material") return MATERIALS[value as SpecMaterial].label;
   return ENDS[value as SpecEnd].label;
 };
-
-export const SpecMark = z.enum(["match", "close", "wrong"]);
-export type SpecMark = z.infer<typeof SpecMark>;
-/** `up`: the answer is larger than the guess (bigger size, higher rating). */
-export const SpecFieldMark = z.object({ mark: SpecMark, dir: z.enum(["up", "down"]).nullable() });
-export type SpecFieldMark = z.infer<typeof SpecFieldMark>;
-export const SpecMarks = z.object({
-  item: SpecFieldMark,
-  size: SpecFieldMark,
-  rating: SpecFieldMark,
-  material: SpecFieldMark,
-  end: SpecFieldMark,
-});
-export type SpecMarks = z.infer<typeof SpecMarks>;
-
-/**
- * Per-field feedback. Close means: an item of the same family, the neighbouring size, a rating
- * of the same kind, the same steel in another product form, or a joint of the same kind.
- */
-export function markSpec(guess: SpecGuess, answer: SpecGuess): SpecMarks {
-  const same = <F extends SpecField>(field: F) => guess[field] === answer[field];
-  const mark = (match: boolean, close: boolean, dir: "up" | "down" | null = null): SpecFieldMark => ({
-    mark: match ? "match" : close ? "close" : "wrong",
-    dir: match ? null : dir,
-  });
-  const sizeGap = sizeIndex(answer.size) - sizeIndex(guess.size);
-  const g = RATINGS[guess.rating];
-  const a = RATINGS[answer.rating];
-  const ratingDir = g.kind === a.kind && a.rank !== g.rank ? (a.rank > g.rank ? "up" : "down") : null;
-  return {
-    item: mark(same("item"), ITEMS[guess.item].family === ITEMS[answer.item].family),
-    size: mark(same("size"), Math.abs(sizeGap) === 1, sizeGap > 0 ? "up" : "down"),
-    rating: mark(same("rating"), g.kind === a.kind, ratingDir),
-    material: mark(same("material"), MATERIALS[guess.material].family === MATERIALS[answer.material].family),
-    end: mark(same("end"), ENDS[guess.end].kind === ENDS[answer.end].kind),
-  };
-}
-
-/** What the customer asks for, one phrase per value. `docs/minigames.md` shows the key to players. */
-export const CLUE_PHRASES = {
-  item: {
-    "gate-valve": "Isolate the line with a multi-turn valve that sits fully open or fully shut",
-    "globe-valve": "Regulate (throttle) the flow",
-    "ball-valve": "Shut the line off with a quarter turn",
-    "check-valve": "Stop the flow running backwards, with a hinged disc",
-    "butterfly-valve": "A slim valve whose disc turns a quarter turn in the bore",
-    "weld-neck-flange": "A flange with a long tapered hub, butt-welded to the pipe",
-    "slip-on-flange": "A flange the pipe slides into, welded in place",
-    "blind-flange": "Close off a flanged end so it can be opened again later",
-    elbow: "Turn the line through 90 degrees",
-    tee: "Take a same-size branch off the line",
-    cap: "Close the end of the line for good",
-    pipe: "Straight seamless pipe for the run",
-  },
-  rating: {
-    cl150: "Low-pressure duty",
-    cl300: "Moderate-pressure duty",
-    cl600: "High-pressure duty",
-    cl900: "Very high-pressure duty",
-    cl1500: "Severe-pressure duty",
-    cl2500: "Extreme-pressure duty",
-    cl3000: "Small-bore part, normal rating",
-    cl6000: "Small-bore part, heavy rating",
-    sch10s: "Light wall",
-    sch40: "Medium wall",
-    sch40s: "Medium wall",
-    sch80: "Heavy wall",
-    sch80s: "Heavy wall",
-    sch160: "Very heavy wall",
-  },
-  family: {
-    carbon: "Plain carbon steel",
-    stainless: "316-type stainless steel",
-    "low-temp": "Carbon steel for low-temperature service",
-  },
-  end: {
-    rf: "Bolted joint, raised-face flanges",
-    ff: "Bolted to a flat-faced mating flange",
-    rtj: "Bolted joint with a metal ring gasket",
-    bw: "Butt-welded in",
-    sw: "Socket-welded in",
-    pe: "Plain ends, to go into socket-weld fittings",
-    npt: "Screwed in (taper thread)",
-    wafer: "Clamped between two flanges by the line bolts",
-    lug: "Bolted to its own threaded lugs, so one side can come off",
-  },
-} as const satisfies {
-  item: Record<SpecItem, string>;
-  rating: Record<SpecRating, string>;
-  family: Record<SteelFamily, string>;
-  end: Record<SpecEnd, string>;
-};
-
-/** The clue lines for a spec, in reveal order. The size line is the plain size. */
-export function clueLines(spec: SpecGuess, service: string): { field: SpecField; text: string }[] {
-  return [
-    { field: "item", text: `${service}. ${CLUE_PHRASES.item[spec.item]}.` },
-    { field: "size", text: `${spec.size}-inch line (${sizeLabel(spec.size)}).` },
-    { field: "rating", text: `${CLUE_PHRASES.rating[spec.rating]}.` },
-    { field: "material", text: `${CLUE_PHRASES.family[MATERIALS[spec.material].family]}.` },
-    { field: "end", text: `${CLUE_PHRASES.end[spec.end]}.` },
-  ];
-}

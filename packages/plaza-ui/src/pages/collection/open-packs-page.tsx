@@ -89,7 +89,7 @@ export function OpenPacksPage() {
       )}
       {me.data && current === null && (
         <Card className="flex flex-col items-start gap-3">
-          <p className="text-14">No packs waiting. Every level-up drops one.</p>
+          <p className="text-14">No packs waiting. Every level-up brings one.</p>
           <Button asChild variant="outline">
             <Link to={href("/collection")}>Back to the collection</Link>
           </Button>

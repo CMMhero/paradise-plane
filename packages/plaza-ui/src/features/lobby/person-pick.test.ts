@@ -118,7 +118,7 @@ describe("person card placement", () => {
   const card = { width: 240, height: 180 };
   const phone = { width: 390, height: 780 };
 
-  test("centred above the head when it fits", () => {
+  test("centered above the head when it fits", () => {
     expect(placeCard({ x: 200, y: 400 }, card, phone)).toEqual({ left: 80, top: 400 - 12 - 180, above: true });
   });
 

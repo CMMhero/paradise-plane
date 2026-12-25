@@ -1,5 +1,6 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { canvasEpoch, releaseCanvas } from "./canvas-reset";
+import { shadeAt, shadowStrength } from "./clouds";
 import type { ViewBox } from "./cull";
 import { apart, beamPoint, boundsOf, FAINT, patchOf, sunOf, type Sun } from "./light";
 import { litBoxes, NIGHT, paintNight, paintSunlight } from "./light-bake";
@@ -200,7 +201,9 @@ export function drawSunlit(ctx: Ctx, room: LobbyRoomDef, now: number, still: boo
       paintSunlight(c, panes, lightPlan(room).casters, floor, sun, GLOSSY_FLOORS.has(room.id)),
     );
     if (canvas) {
-      ctx.globalAlpha = Math.min(1, sunLevel);
+      // A cloud over the building dims the patch slowly and lets it come back.
+      const cloud = shadeAt(room, room.size.width / 2, 0, still ? 0 : now) * shadowStrength(currentWeather(), now);
+      ctx.globalAlpha = Math.min(1, sunLevel) * (1 - 0.7 * cloud);
       copy(ctx, canvas, SUN_SCALE, sunBoxes, room.size.width, reach);
       ctx.globalAlpha = 1;
     }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { rackRunShape } from "./rack-run.ts";
-import { SpecGuess, SpecMarks } from "./spec-match.ts";
+import { SPEC_FIELDS } from "./spec-match.ts";
 
 /** Daily games (module M4). Every route is under `/api/games/` and needs a signed-in user. */
 
@@ -98,20 +98,74 @@ export const GroupUpToday = z.object({
 });
 export type GroupUpToday = z.infer<typeof GroupUpToday>;
 
-export const SPEC_MATCH_MAX_TRIES = 6;
+const SpecFieldName = z.enum(SPEC_FIELDS);
+
+/** A choice for one piece. `note` is the same thing in other words, on the easier inquiries; `art` a card picture. */
+export const SpecOption = z.object({
+  value: z.string(),
+  label: z.string(),
+  note: z.string().nullable(),
+  art: z.string().nullable(),
+});
+export type SpecOption = z.infer<typeof SpecOption>;
 
 /**
- * Spec Match today. `clues` holds the lines unlocked so far (three at the start, one more after
- * each of the first two guesses); `hidden_clues` counts the rest. `answer` stays null until the end.
+ * One piece of the item line. `value` is the right choice once found, `tried` the wrong ones so far. `tell` explains
+ * the inquiry's words in one line, after a wrong choice or once it is right.
+ */
+export const SpecPiece = z.object({
+  field: SpecFieldName,
+  options: z.array(SpecOption).min(2),
+  tried: z.array(z.string()),
+  value: z.string().nullable(),
+  tell: z.string().nullable(),
+});
+export type SpecPiece = z.infer<typeof SpecPiece>;
+
+/** An inquiry as it came in. A stretch of text names the pieces it gives when it may be pointed at. `line` is ours, once done. */
+export const SpecInquiry = z.object({
+  text: z.array(z.object({ t: z.string(), fields: z.array(SpecFieldName) })),
+  /** Every piece of this item line, in the order they are asked; `pieces` holds the ones reached. */
+  fields: z.array(SpecFieldName),
+  pieces: z.array(SpecPiece).min(1),
+  line: z.string().nullable(),
+});
+export type SpecInquiry = z.infer<typeof SpecInquiry>;
+
+/** "Same thing?": two ways to write something. `right` and `tell` come with the answer. */
+export const SpecSame = z.object({
+  a: z.string(),
+  b: z.string(),
+  answer: z.boolean().nullable(),
+  right: z.boolean().nullable(),
+  tell: z.string().nullable(),
+});
+export type SpecSame = z.infer<typeof SpecSame>;
+
+/** Kept at what tabs from before 2.48 accept; they show the clue, which asks for a reload. */
+const OLD_SPEC_TRIES = 6;
+
+/**
+ * Spec Match today: customers' inquiries to put into our own words, one piece at a time, then the bonus questions.
+ * `inquiries` and `same` hold what has been reached; the totals say how many there are. A slip is a wrong choice;
+ * opening the lookup card is one, and a bonus round without a mistake takes one back.
  */
 export const SpecMatchToday = z.object({
   game: z.literal("spec-match"),
   ...todayBase,
-  max_tries: z.literal(SPEC_MATCH_MAX_TRIES),
-  clues: z.array(z.object({ field: z.enum(["item", "size", "rating", "material", "end"]), text: z.string() })),
-  hidden_clues: z.int().nonnegative(),
-  guesses: z.array(z.object({ spec: SpecGuess, marks: SpecMarks })),
-  answer: SpecGuess.nullable(),
+  inquiries: z.array(SpecInquiry).default([]),
+  inquiry_total: z.int().nonnegative().default(0),
+  same: z.array(SpecSame).default([]),
+  same_total: z.int().nonnegative().default(0),
+  slips: z.int().nonnegative().default(0),
+  looked_up: z.boolean().default(false),
+  /** Finished today by the rules from before 2.48: there is a result and nothing to look back at. */
+  old_rules: z.boolean().default(false),
+  max_tries: z.literal(OLD_SPEC_TRIES),
+  clues: z.array(z.object({ field: SpecFieldName, text: z.string() })),
+  hidden_clues: z.literal(0),
+  guesses: z.array(z.never()),
+  answer: z.null(),
 });
 export type SpecMatchToday = z.infer<typeof SpecMatchToday>;
 
@@ -278,8 +332,18 @@ export type SambungPipaMove = z.infer<typeof SambungPipaMove>;
 export const GroupUpMove = z.object({ words: z.array(z.string().min(1).max(40)).length(4) });
 export type GroupUpMove = z.infer<typeof GroupUpMove>;
 
-export const SpecMatchMove = SpecGuess;
-export type SpecMatchMove = SpecGuess;
+/** A piece of the inquiry on the desk, the lookup card opened, or an answer in the bonus round. */
+export const SpecMatchMove = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("pick"),
+    inquiry: z.int().nonnegative(),
+    field: SpecFieldName,
+    value: z.string().min(1).max(40),
+  }),
+  z.object({ type: z.literal("lookup") }),
+  z.object({ type: z.literal("same"), question: z.int().nonnegative(), same: z.boolean() }),
+]);
+export type SpecMatchMove = z.infer<typeof SpecMatchMove>;
 
 export const FittingFitMove = z.object({ item: z.string().min(1).max(60), bin: z.string().min(1).max(60) });
 export type FittingFitMove = z.infer<typeof FittingFitMove>;
