@@ -67,6 +67,7 @@ export function CustomImageBlock(props: CustomImageBlockProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const containerRect = useRef<DOMRect | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const hasResized = useRef(false);
   const [hasErroredOnFirstLoad, setHasErroredOnFirstLoad] = useState(false);
   const [hasTriedRestoringImageOnce, setHasTriedRestoringImageOnce] = useState(false);
   // extension options
@@ -177,6 +178,7 @@ export function CustomImageBlock(props: CustomImageBlockProps) {
     e.preventDefault();
     e.stopPropagation();
     setIsResizing(true);
+    hasResized.current = true;
 
     if (containerRef.current) {
       containerRect.current = containerRef.current.getBoundingClientRect();
@@ -204,6 +206,7 @@ export function CustomImageBlock(props: CustomImageBlockProps) {
   const handleImageMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
+      hasResized.current = false;
       // A tap on a touch screen opens the image full screen (handleImageClick);
       // selecting the node would only paint the blue highlight over it.
       if (isTouchDevice || isCoarsePointer()) {
@@ -219,10 +222,13 @@ export function CustomImageBlock(props: CustomImageBlockProps) {
     [editor, getPos, isTouchDevice]
   );
 
-  // Same gallery the "full screen" toolbar button opens on desktop.
+  // One click or tap opens the gallery, like an image in Chat; download and "new tab" are in there.
   const handleImageClick = useCallback(
     (e: React.MouseEvent) => {
-      if (!isTouchDevice && !isCoarsePointer()) return;
+      // letting go of the resize handle over the image ends in a click too
+      if (hasResized.current) return;
+      // with a modifier the click only selects the image
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       // a tap on the resize handle or the toolbar keeps doing its own thing
       if (e.target instanceof Element && e.target.closest("[data-image-gallery-src]")) return;
       const container = containerRef.current;
@@ -234,7 +240,7 @@ export function CustomImageBlock(props: CustomImageBlockProps) {
       if (!gallery?.open(item, container) && resolvedImageSrc)
         window.open(resolvedImageSrc, "_blank", "noopener,noreferrer");
     },
-    [gallery, isTouchDevice, resolvedImageSrc]
+    [gallery, resolvedImageSrc]
   );
 
   const isDuplicating = isImageDuplicating(status);
