@@ -271,9 +271,9 @@ describe("after wearing something else in Plaza", () => {
   });
 });
 
-describe("the background behind the app", () => {
-  const worn = (over: object) => ({ ...PLAZA_DEFAULT_STYLES, background: "cyber", ...over });
+const worn = (over: object) => ({ ...PLAZA_DEFAULT_STYLES, background: "cyber", ...over });
 
+describe("the background behind the app", () => {
   it("shows only for the person who switched it on and wears one, and never in the lobby or on the display", () => {
     expect(plazaAppBackground(worn({}), "/ws/projects")).toBeNull();
     expect(plazaAppBackground(worn({ app_background: true }), "/ws/projects")).toBe("cyber");
