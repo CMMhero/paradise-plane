@@ -1329,7 +1329,8 @@ class TestPengingatBungkus:
         assert self._baris(org.staf).get().data["issue_activity"]["new_value"] == "6"
         # Yang sudah dibaca adalah riwayat orangnya: tetap ada.
         self._baris(org.staf).update(created_at=timezone.now() - timedelta(days=8), read_at=timezone.now())
-        self._kirim(org)
+        # Jumlah lain: isi yang sama dalam detik yang sama ditolak sebagai putar ulang.
+        assert self._kirim(org, packs=5).status_code == 200
         assert self._baris(org.staf).count() == 2
 
     def test_saklar_mati(self, plaza, org):
